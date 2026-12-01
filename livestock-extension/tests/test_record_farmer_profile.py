@@ -162,8 +162,12 @@ def test_the_first_tab_shows_the_mirrored_details_read_only():
     assert all(w["widget-readonly"] for w in widgets)
     paths = {w["widget-data-path"] for w in widgets}
     assert paths == {f"{LIVESTOCK_REGISTER}.{column}" for column in projection.MIRRORED_PROFILE_FIELDS.values()}
-    assert "'livestock_livestock_tab','livestock_livestock_farmer_profile_section_04',15)" in sql
+    assert "'livestock_farmer_profile_tab','livestock_livestock_farmer_profile_section_04',10)" in sql
     assert "identity" not in schema["section-id"]
+    # Farmer identity (name/ids) also moves off the Livestock tab, onto the same
+    # Farmer tab, so no farmer field is left behind on livestock_livestock_tab.
+    assert "'livestock_farmer_profile_tab', \"section_order\" = 5" in sql
+    assert "'b925c124-853b-5f2f-aca0-ade3e7c37803'" in sql
 
 
 def test_every_mirrored_column_is_on_the_livestock_record():

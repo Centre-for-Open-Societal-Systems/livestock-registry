@@ -1,6 +1,6 @@
 {
   "registry": {
-    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/3ff24531fc1b8395b79f8c62c7d197f4da9dbedc/repository/",
+    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/3c94556378733e931d372174a93fb3af1f6f60e6/repository/",
     "name": "openg2p-livestock-registry",
     "version": "1.0.0-dev.22",
     "sha256": "96677daa26115acb0ced69d2ee78b51fef0de73fa90a66c3e2462d04807aeb8d",
@@ -10,23 +10,23 @@
     "promotionReady": true,
     "values": {
       "path": "environments/dev/values/livestock.yaml",
-      "sha256": "faaf24e8416a41ad14d9162a73c28d13238f6d507514d0e9969919740927559e",
-      "url": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/3ff24531fc1b8395b79f8c62c7d197f4da9dbedc/environments/dev/values/livestock.yaml"
+      "sha256": "9cd0b363328f63a6c7471c05ccfe870430b809c448835f7da2eb0a67a94b8c4c",
+      "url": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/3c94556378733e931d372174a93fb3af1f6f60e6/environments/dev/values/livestock.yaml"
     },
     "platformVersion": "1.2.2-rc.614"
   },
   "dashboard": {
-    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/0b25fcc12b89019d06cc4a050030f4b9d3e73ef6/repository/",
+    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/18f5bca0e5ce56fb430a031c0c4c7dede3c0dd15/repository/",
     "name": "livestock-registry-dashboard",
     "version": "0.1.2",
     "sha256": "c1a5cce9b82070b782aefa954b74a11907ace7babafe90ad913614fe0d4c9ff0",
     "environment": "dev",
     "namespace": "livestock",
     "release": "livestock-registry-dashboard",
-    "promotionReady": false,
+    "promotionReady": true,
     "values": {
       "path": "environments/dev/values/livestock-dashboard.yaml",
-      "sha256": "a9e01c57cb6fab44adbdc88098ecac175f52f94c4a449fcfaea31d3626aea5be"
+      "sha256": "4137c7b41c9f3284f9daeeaa7f2959b8c0e6873321e2b5fb25a81469e60e6d36"
     }
   }
 }
