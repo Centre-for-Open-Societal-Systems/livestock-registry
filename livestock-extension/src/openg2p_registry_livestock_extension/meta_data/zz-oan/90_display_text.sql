@@ -7,7 +7,9 @@
 -- 2. Messages: dates in the DD/MM/YYYY the form uses, the Fayda FAN and
 --    veterinarian messages name the field as it is labelled, the retag date
 --    message names Date of retagging.
--- 3. The first Livestock tab reads Livestock record, the intake tab is a key.
+-- 3. The Livestock tab's label and the "Farmer Details" section title fixed to
+--    say what they actually show now that Farmer identity has its own tab; the
+--    intake tab is a key.
 -- 4. Register descriptions and subjects in sentence case; register mnemonics,
 --    list headers and status codes get display text through the domain
 --    translations, which override the platform's Title Case list headers.
@@ -107,7 +109,7 @@ SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) |
  "validation_fayda_fan_id": "Fayda FAN: enter exactly 16 digits, spaces allowed. For a 12-digit FIN use the Fayda FIN field.",
  "validation_rule_fan_format": "{label}: enter exactly 16 digits, spaces allowed. For a 12-digit FIN use the Fayda FIN field.",
  "validation_veterinarian_name": "Veterinarian: use 1-100 letters, spaces, hyphens or apostrophes.",
- "livestock_livestock_tab": "Livestock record",
+ "livestock_livestock_tab": "Livestock",
  "ls_livestock_record": "Farmer and holding",
  "livestock_intake_tab": "Livestock intake",
  "Livestock Intake": "Livestock intake",
