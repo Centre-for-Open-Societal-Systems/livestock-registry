@@ -162,7 +162,7 @@ def test_the_first_tab_shows_the_mirrored_details_read_only():
     assert all(w["widget-readonly"] for w in widgets)
     paths = {w["widget-data-path"] for w in widgets}
     assert paths == {f"{LIVESTOCK_REGISTER}.{column}" for column in projection.MIRRORED_PROFILE_FIELDS.values()}
-    assert "'livestock_livestock_tab','livestock_livestock_farmer_profile_section_04',15)" in sql
+    assert "'livestock_farmer_profile_tab','livestock_livestock_farmer_profile_section_04',10)" in sql
     assert "identity" not in schema["section-id"]
 
 
