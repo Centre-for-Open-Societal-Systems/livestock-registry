@@ -24,11 +24,11 @@ WHERE "tab_id" IN (
 -- keeps its own text.
 UPDATE "public"."registry_languages"
 SET "domain_translation" = ('{
- "livestock_livestock_tab": "Farmer",
+ "livestock_livestock_tab": "Livestock",
  "livestock_animal_tab": "Livestock",
  "livestock_health_event_tab": "Health & vaccination",
  "livestock_vital_event_tab": "Breeding & vital events",
  "livestock_import_batch_tab": "Audit",
  "livestock_farmer_tab": "Farmer",
- "livestock_farmer_profile_tab": "Farmer Profile"
+ "livestock_farmer_profile_tab": "Farmer"
 }'::jsonb || COALESCE("domain_translation"::jsonb, '{}'::jsonb))::json;
