@@ -43,8 +43,8 @@ without a join, and mirrors the Fayda FAN into the platform's
 `link_foundational_id` — the column that exists for "this record belongs to a
 person held elsewhere".
 
-`farmer_id` is validated as `FR-` followed by exactly twelve digits in both
-the Farmer and Livestock register services, e.g. `FR-123456789012`.
+`farmer_id` is validated as `FR-` followed by exactly ten digits (or exactly twelve, for IDs issued earlier) in both
+the Farmer and Livestock register services, e.g. `FR-1234567890` or `FR-123456789012`.
 
 ### Enriched from the Farmer Registry
 

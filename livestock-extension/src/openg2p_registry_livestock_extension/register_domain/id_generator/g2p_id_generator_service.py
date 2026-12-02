@@ -3,7 +3,7 @@
 The platform allocates the numeric part; this only decides what it is wrapped in.
 The Farmer register keeps the `FR-` prefix. Its internally generated functional
 ID is separate from the externally supplied `farmer_id`, which the domain
-services validate as `FR-` followed by twelve digits.
+services validate as `FR-` followed by ten digits (or twelve, for IDs issued earlier).
 
 Note the OAN ID on a livestock holding is a different identifier: it is built from the
 farmer code and first name (e.g. FR-123456789012-ABEBE-001) by the Odoo module's
