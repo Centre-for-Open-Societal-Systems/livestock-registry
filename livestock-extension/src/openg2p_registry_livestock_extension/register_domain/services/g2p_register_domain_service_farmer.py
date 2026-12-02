@@ -21,8 +21,9 @@ from ...farmer_reference.profile import FarmerReferenceError, validate_identity_
 _logger = logging.getLogger("g2p-register-domain-service")
 
 
-# Farmer Registry IDs use FR- followed by exactly 12 digits.
-_FARMER_ID_PATTERN = re.compile(r"^FR-[0-9]{12}$")
+# Farmer Registry IDs use FR- followed by exactly 10 digits (current) or exactly
+# 12 digits (issued earlier, still valid). Any other length is rejected.
+_FARMER_ID_PATTERN = re.compile(r"FR-(?:[0-9]{10}|[0-9]{12})")
 # Exactly 16 digits (the Fayda FAN carries no letter prefix), as enforced by
 # _check_fayda_fan_id_format in
 # g2p_livestock_registry/models/livestock_registry.py.
@@ -104,9 +105,9 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
         value = record.get("farmer_id")
         if value is None or str(value).strip() == "":
             return
-        if not _FARMER_ID_PATTERN.match(str(value).strip().upper()):
+        if not _FARMER_ID_PATTERN.fullmatch(str(value).strip().upper()):
             validation_error(
-                "Farmer ID: enter FR- followed by exactly 12 digits, for example FR-123456789012"
+                "Farmer ID: enter FR- followed by exactly 10 digits (or, for older IDs, exactly 12 digits), for example FR-1234567890"
             )
 
     def _validate_fayda_fan_id(self, record: dict) -> None:

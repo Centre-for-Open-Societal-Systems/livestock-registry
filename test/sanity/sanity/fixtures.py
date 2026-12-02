@@ -29,7 +29,7 @@ FARMER_FOUNDATIONAL_ID = "SANITY-UIN-0001"
 # for this registry that record is the livestock registration itself.
 FARMER = {
     "farmer_name": "Sanity E2E Testfarmer",
-    # FR- + exactly 12 digits, the format the livestock domain service validates.
+    # FR- + exactly 10 or 12 digits (this one is 12, issued earlier), the format the livestock domain service validates.
     "farmer_id": "FR-900000000001",
     "fayda_fan_id": "SANITY-FAYDA-0001",
     "oan_id": "FR-900000000001-SANITY-001",

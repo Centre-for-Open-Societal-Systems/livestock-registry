@@ -69,13 +69,13 @@ LABELS = {
 MESSAGES = {
     "validation_rule_name_format": "{label}: use 1-100 letters, spaces, hyphens or apostrophes. Remove digits and other symbols.",
     "validation_rule_amharic_name_format": "{label}: use 1-100 Ethiopic letters, spaces, hyphens or apostrophes. Remove digits and other symbols.",
-    "validation_rule_farmer_id_format": "{label}: enter FR- followed by exactly 12 digits, preserving leading zeroes.",
+    "validation_rule_farmer_id_format": "{label}: enter FR- followed by exactly 10 digits (or exactly 12 for older IDs), preserving leading zeroes.",
     "validation_rule_fin_format": "{label}: enter exactly 12 digits. Use the FAN field for a 16-digit FAN.",
     "validation_rule_fan_format": "{label}: enter exactly 16 digits, optionally separated by spaces. Use the FIN field for a 12-digit FIN.",
     "validation_rule_date_format": "{label}: enter a real date. API/import dates use Gregorian YYYY-MM-DD; correct the date before saving.",
     "validation_rule_date_min": "{label}: the date is before 1900. Enter a date on or after 1900-01-01.",
     "validation_rule_date_future": "{label}: the date is in the future. Enter today or an earlier date.",
-    "validation_rule_farmer_id_required": "{label}: enter the farmer's Farmer Registry ID (FR- followed by 12 digits).",
+    "validation_rule_farmer_id_required": "{label}: enter the farmer's Farmer Registry ID (FR- followed by 10 digits, or 12 for older IDs).",
     "validation_rule_fayda_one_of": "Fayda ID: enter the 16-digit FAN or the 12-digit FIN.",
     "validation_rule_fayda_id_format": "{label}: enter the 16-digit FAN or the 12-digit FIN, digits only.",
 }
