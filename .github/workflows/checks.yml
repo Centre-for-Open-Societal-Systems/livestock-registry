@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: pip install pytest==8.4.2 pytest-cov==7.1.0 ruff==0.17.2 PyYAML==6.0.2 Jinja2 httpx PyJWT cryptography 'sqlalchemy[asyncio]>=2' aiosqlite orjson
+      - run: pip install pytest==8.4.2 pytest-cov==7.1.0 ruff==0.17.2 PyYAML==6.0.2 Jinja2 httpx PyJWT cryptography 'sqlalchemy[asyncio]>=2' aiosqlite orjson jsonschema==4.26.0
       - name: Source and deployment contracts
         run: bash ci/validate.sh
       - name: livestock-connector chart renders the pinned release
