@@ -1,5 +1,4 @@
 import logging
-import re
 
 from openg2p_registry_core.models import G2PRegisterChangeRequest
 from openg2p_registry_core.services import G2PRegisterDomainService
@@ -11,11 +10,14 @@ from .local_date import local_today
 from .admin_area_sync import sync_admin_area
 from .audit_snapshot import AuditSnapshotMixin
 
+from .identifier_rules import title_case_label as _label
 from .domain_validation_utils import (
     compose_farmer_name,
     is_blank,
     parse_date,
     sync_farmer_identity_to_livestock,
+    validate_farmer_id,
+    validate_mobile_number,
     validation_error,
 )
 
@@ -47,22 +49,6 @@ def _stage_order_to_state():
     """
     return {}
 
-
-# Farmer Registry IDs use FR- followed by exactly 10 digits (current) or exactly
-# 12 digits (issued earlier, still valid). Any other length is rejected.
-_FARMER_ID_PATTERN = re.compile(r"FR-(?:[0-9]{10}|[0-9]{12})")
-
-
-def _label(field: str) -> str:
-    """Field name as the officer sees it: mobile_number -> Mobile Number."""
-    return field.replace("_", " ").title()
-
-
-# Ethiopian mobile numbers only, matching _check_mobile_numbers in gen1's
-# g2p_crop_registry/model/crop_registry.py: +251 or a leading 0, followed by
-# 7 or 9 (the only leading digits Ethiopian mobile numbers use) and 8 more
-# digits, e.g. +251911223344 or 0911223344.
-_MOBILE_NUMBER_PATTERN = re.compile(r"^(\+251[79]\d{8}|0[79]\d{8})$")
 
 # Livestock's own register_id and Farmer's, from g2p_register_definitions.sql.
 # Farmer and Livestock are SIBLING top-level registers (both master_register_id
@@ -132,13 +118,7 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
             self._validate_not_in_future(record, "registration_date")
 
     def _validate_farmer_id(self, record: dict) -> None:
-        value = record.get("farmer_id")
-        if value is None or str(value).strip() == "":
-            return
-        if not _FARMER_ID_PATTERN.fullmatch(str(value).strip().upper()):
-            validation_error(
-                "Farmer ID: enter FR- followed by exactly 10 digits (or, for older IDs, exactly 12 digits), for example FR-1234567890"
-            )
+        validate_farmer_id(record)
 
     def _validate_fayda_fan_id(self, record: dict) -> None:
         value = record.get("fayda_fan_id")
@@ -150,14 +130,7 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
             validation_error("Fayda ID (FAN): enter exactly 16 digits, optionally spaced in four groups. Use the FIN field for a 12-digit FIN")
 
     def _validate_mobile_number(self, record: dict, field: str) -> None:
-        value = record.get(field)
-        if value is None or str(value).strip() == "":
-            return
-        if not _MOBILE_NUMBER_PATTERN.match(str(value).strip()):
-            validation_error(
-                f"{_label(field)}: enter an Ethiopian mobile number, "
-                "for example +251911223344 or 0911223344"
-            )
+        validate_mobile_number(record, field)
 
     def _validate_not_in_future(self, record: dict, field: str) -> None:
         value = parse_date(record.get(field))

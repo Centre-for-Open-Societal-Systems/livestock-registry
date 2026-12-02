@@ -1,5 +1,4 @@
 import logging
-import re
 import uuid
 from datetime import datetime, timezone
 
@@ -10,6 +9,7 @@ from openg2p_registry_core.models import (
 from openg2p_registry_core.services import G2PRegisterDomainService
 from sqlalchemy import and_, func, select
 
+from .identifier_rules import EAR_TAG_PATTERN
 from .local_date import local_today
 from .plain_text import name_part
 from .audit_snapshot import AuditSnapshotMixin
@@ -51,10 +51,6 @@ _logger = logging.getLogger("g2p-register-domain-service")
 # extension's own domain service.
 VITAL_EVENT_REGISTER_ID = "76811bf6-07df-5ed4-9466-13b782f627fe"
 ANIMAL_REGISTER_ID = "041a9f79-2142-548a-a15b-a4c76fc9f6f7"
-
-# ET followed by exactly 10 digits — same format G2PRegisterDomainServiceAnimal
-# enforces on a manually-entered ear tag (_EAR_TAG_PATTERN there).
-_EAR_TAG_PATTERN = re.compile(r"^ET(\d{10})$")
 
 # field -> human label used in the "Please provide the ... " message, mirroring
 # the fields marked "widget-required" on the Vital Event Details form.
@@ -657,7 +653,7 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
                 await session.execute(select(model.ear_tag_id).where(model.ear_tag_id.like("ET%")))
             ).scalars().all()
             for tag in tags:
-                match = _EAR_TAG_PATTERN.match((tag or "").strip().upper())
+                match = EAR_TAG_PATTERN.match((tag or "").strip().upper())
                 if match:
                     max_num = max(max_num, int(match.group(1)))
 
@@ -672,7 +668,7 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
             ).scalars().all()
             for reserved in reservations:
                 for tag in (reserved or "").split(","):
-                    match = _EAR_TAG_PATTERN.match(tag.strip().upper())
+                    match = EAR_TAG_PATTERN.match(tag.strip().upper())
                     if match:
                         max_num = max(max_num, int(match.group(1)))
 

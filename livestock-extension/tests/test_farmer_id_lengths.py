@@ -28,18 +28,20 @@ def text(*parts):
 
 
 def compiled_pattern(source):
-    match = re.search(r'_FARMER_ID_PATTERN = re\.compile\(r"([^"]+)"\)', source)
-    assert match, "service no longer defines _FARMER_ID_PATTERN"
+    match = re.search(r'FARMER_ID_PATTERN = re\.compile\(r"([^"]+)"\)', source)
+    assert match, "identifier_rules no longer defines FARMER_ID_PATTERN"
     return re.compile(match.group(1))
 
 
 @pytest.mark.parametrize("service", ["g2p_register_domain_service_farmer.py",
                                      "g2p_register_domain_service_livestock.py"])
 def test_domain_service_pattern_takes_exactly_ten_or_twelve_digits(service):
-    source = text("register_domain", "services", service)
+    # G2R-663: both services check through the one shared validator, whose pattern lives in identifier_rules.
+    assert "validate_farmer_id(record)" in text("register_domain", "services", service)
+    source = text("register_domain", "services", "identifier_rules.py")
     pattern = compiled_pattern(source)
-    # Both services strip, upper-case and then require a full match.
-    assert "_FARMER_ID_PATTERN.fullmatch(str(value).strip().upper())" in source
+    # The shared check strips, upper-cases and then requires a full match.
+    assert "FARMER_ID_PATTERN.fullmatch(str(value).strip().upper())" in source
     for value in ACCEPTED:
         assert pattern.fullmatch(value.strip().upper()), value
     for value in REFUSED:
