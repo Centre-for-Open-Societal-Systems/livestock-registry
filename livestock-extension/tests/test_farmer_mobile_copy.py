@@ -45,5 +45,5 @@ def test_refusals_name_the_field_in_plain_words(module_name, cls):
     assert "mobile_number" not in str(refused.value)
     with pytest.raises(Exception) as refused:
         service._validate_farmer_id({"farmer_id": "FR-1"})
-    assert str(refused.value).count("Farmer ID: enter FR- followed by exactly 12 digits") == 1
+    assert str(refused.value).count("Farmer ID: enter FR- followed by exactly 10 digits") == 1
     assert "farmer_id" not in str(refused.value)

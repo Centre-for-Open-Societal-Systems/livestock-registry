@@ -45,7 +45,7 @@ No registry code was modified in runs 1 and 2. Fixes found in run 3 are in their
 - Approval: default OpenG2P pattern, two sequential stages with fixed reviewers (`*.default` policies, `on_empty=block`). The geographic routing tested in run 1 is deferred (`configuration/deferred-geographic/`). Reviewers on dev are configuration (Asmit, 28 Oct).
 - Location: one native `geo-hierarchy` widget with a holding-location map (#88), values from Master Data P-codes.
 - Fayda eSignet verification popup with read-only FIN; manual FAN works without a provider.
-- Field format rules (names, Farmer ID `FR-` + 12 digits, FAN 16, FIN 12, dates) and extension unit tests.
+- Field format rules (names, Farmer ID `FR-` + 10 digits (or 12 for older IDs), FAN 16, FIN 12, dates) and extension unit tests.
 - Verified: API chain end to end in both runs (approval in either order, reject paths, dedup, admin edit → change request → history, DCI by FID in run 1); browser login and the first three sections in run 2.
 
 ## 3. Bugs

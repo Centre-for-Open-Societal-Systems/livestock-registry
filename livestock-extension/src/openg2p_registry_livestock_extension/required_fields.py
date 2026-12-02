@@ -27,7 +27,7 @@ MESSAGES = {
     "required_fill_in": "{section}: fill in {fields}",
     "required_fill_in_row": "{section}, row {row}: fill in {fields}",
     "required_add_row": "{section}: add at least one row",
-    "required_farmer_id": "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 12 digits)",
+    "required_farmer_id": "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 digits, or 12 for older IDs)",
     "required_fayda_id": "Fayda ID: enter the 16-digit FAN or the 12-digit FIN",
 }
 

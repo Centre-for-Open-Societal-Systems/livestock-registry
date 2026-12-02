@@ -5,7 +5,7 @@ Every intake form of the Livestock registry starts with one section, **Farmer lo
 
 | Field | Rule |
 | --- | --- |
-| Farmer ID | Required. FR- followed by 12 digits. |
+| Farmer ID | Required. FR- followed by 10 digits, or 12 for IDs issued earlier. |
 | Fayda ID (FAN or FIN) | Required. A 16-digit FAN (spaces allowed) or a 12-digit FIN. |
 
 There is no FIN display, no Verify with Fayda button and no Farmer reference status on the
