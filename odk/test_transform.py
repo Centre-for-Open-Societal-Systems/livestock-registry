@@ -130,6 +130,7 @@ def main():
     check(out["ls_vital_event_details"][0]["disease_type"] == "not_a_disease", "unknown disease was relabelled", failures)
 
     check_breed_map(template, base, failures)
+    check_without_fayda(template, base, failures)
 
     if failures:
         print("FAIL")
@@ -137,6 +138,23 @@ def main():
             print(" -", f)
         sys.exit(1)
     print(f"OK: {len(subs)} sample submissions + targeted cases")
+
+
+def check_without_fayda(template, base, failures):
+    """Form v11: the Fayda ID is optional. A farmer without one (the question left
+    blank, so ODK omits it or sends null) is sent with the Farmer ID alone."""
+    for blank in ("omitted", None, ""):
+        farmer = dict(base["farmer"])
+        if blank == "omitted":
+            farmer.pop("fayda_fan_id", None)
+        else:
+            farmer["fayda_fan_id"] = blank
+        out = render(template, {**base, "farmer": farmer})
+        for section in ("livestock_farmer_lookup", "ls_livestock_location"):
+            row = out[section][0]
+            check(row["farmer_id"] == farmer["farmer_id"], f"no Fayda ID ({blank!r}): {section} farmer_id {row['farmer_id']!r}", failures)
+            check(row["fayda_fan_id"] is None and row["fayda_fin"] is None,
+                  f"no Fayda ID ({blank!r}): {section} has FAN {row['fayda_fan_id']!r} / FIN {row['fayda_fin']!r}", failures)
 
 
 def check_breed_map(template, base, failures):
