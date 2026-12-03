@@ -1,4 +1,4 @@
-"""The Livestock intake form starts with Farmer lookup: Farmer ID and one Fayda ID.
+"""The Livestock intake form starts with Farmer lookup: Farmer ID and an optional Fayda ID.
 
 The metadata replays (register metadata, then the overlays that run after it) must
 leave exactly two widgets on the first section of the intake form,
@@ -96,13 +96,16 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(section.section_mnemonic, LOOKUP)
             fields = [w for w in widgets(section.section_ui_schema)]
             self.assertEqual([w["widget-id"] for w in fields], ["farmer_id", "fayda_id"])
-            self.assertTrue(all(w["widget-required"] is True and w["widget"] == "text" for w in fields))
+            self.assertTrue(all(w["widget"] == "text" for w in fields))
+            # The Farmer ID is required; the Fayda ID is optional.
+            self.assertEqual([w["widget-required"] for w in fields], [True, False])
             self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda ID (FAN or FIN)"])
             self.assertNotIn("identity_verification", str(section.section_ui_schema))
 
             tab = await session.get(G2PIntakeFormUITab, "0ebdc221-187d-5df6-9dc3-c6f4c4ee160e")
             for typed, fan, fin in (("001234567890", None, "001234567890"),
-                                    ("0012 3456 7890 1234", "0012345678901234", None)):
+                                    ("0012 3456 7890 1234", "0012345678901234", None),
+                                    ("", None, None)):
                 submission = await service.save_intake_form_submission_with_session(
                     None, LOOKUP, [{"farmer_id": "FR-000000000001", "fayda_id": typed}],
                     section.section_register_id, tab.form_id, REGISTER, "synthetic-lookup-test", session)

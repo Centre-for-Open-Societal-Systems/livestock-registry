@@ -15,8 +15,8 @@ platform:
 - save: a blank `fayda_id` posted for a record that already has a stored FIN
   or FAN (in the database, or still carried by the posted record itself) is an
   unchanged box, not a clearing. The blank key is dropped so the stored value
-  stays and the "Fayda ID required" check is not raised for it. A record with
-  nothing stored keeps the blank value and is refused as before, and a typed
+  stays. A record with nothing stored keeps the blank value and is saved
+  without a Fayda ID (the Farmer ID alone identifies the farmer), and a typed
   value, different or not, is split and stored as before.
 
 Put it first in the intake service's bases.

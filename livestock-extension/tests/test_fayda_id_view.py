@@ -102,12 +102,13 @@ class SaveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rules.clean_records(sent), [])
         self.assertEqual((sent[0]["fayda_fin"], sent[0]["fayda_fan_id"]), (None, FAN))
 
-    async def test_blank_box_with_nothing_stored_is_still_refused(self):
+    async def test_blank_box_with_nothing_stored_saves_a_farmer_without_a_fayda_id(self):
         for rows in ({}, {"r1": Row()}):
             payload = [{"internal_record_id": "r1", "farmer_id": "FR-906129387150", "fayda_id": ""}]
             sent = await self.save(payload, rows)
             self.assertIn("fayda_id", sent[0])
-            self.assertTrue(rules.clean_records(sent))
+            self.assertEqual(rules.clean_records(sent), [])
+            self.assertEqual((sent[0]["fayda_fin"], sent[0]["fayda_fan_id"]), (None, None))
 
     async def test_a_new_record_does_not_borrow_another_records_value(self):
         payload = [{"internal_record_id": "new", "fayda_id": ""}]

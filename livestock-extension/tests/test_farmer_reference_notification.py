@@ -27,10 +27,15 @@ class NotificationTests(unittest.TestCase):
             {**self.event,'fayda_fan_id':1234567890123456}):
             with self.subTest(event=event),self.assertRaises(ValueError): notification.notification_identity(event)
 
-    def test_missing_required_identity_is_rejected(self):
+    def test_missing_farmer_id_is_rejected(self):
+        event=dict(self.event)
+        del event['farmer_id']
+        with self.assertRaises(ValueError): notification.notification_identity(event)
+
+    def test_a_farmer_without_a_fayda_id_is_notified_by_farmer_id(self):
         event=dict(self.event)
         del event['fayda_fan_id']
-        with self.assertRaises(ValueError): notification.notification_identity(event)
+        self.assertEqual(notification.notification_identity(event),('FR-000000000001',None))
 
     def test_update_requires_one_matching_internal_identity(self):
         def payload(rows): return ChangeRequestRequestPayload(internal_record_id='local',change_payload=rows)

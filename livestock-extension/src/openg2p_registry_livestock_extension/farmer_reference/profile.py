@@ -124,8 +124,10 @@ def normalize_fin(value: object) -> str:
 def intake_identity(record: Mapping, *, required=True, require_farmer=False) -> dict:
     """Validate declared IDs without asserting source approval or onboarding.
 
-    FIN and FAN remain separate. A signed source response may resolve an omitted
-    Farmer ID; a supplied Farmer ID must still match that same source person.
+    The Farmer ID is the primary identifier; a Fayda ID (FAN or FIN) is optional,
+    since many farmers have none yet. `required` asks for at least one of the
+    three IDs. FIN and FAN remain separate. A signed source response may resolve
+    an omitted Farmer ID; a supplied Farmer ID must still match that same person.
     """
     result = {}
     for field, normalizer in (("farmer_id", normalize_farmer_id),
@@ -133,23 +135,33 @@ def intake_identity(record: Mapping, *, required=True, require_farmer=False) -> 
         value = record.get(field)
         if value is not None and (not isinstance(value, str) or value.strip()):
             result[field] = normalizer(value)
-    if required and not (result.get("fayda_fan_id") or result.get("fayda_fin")):
-        raise FarmerReferenceError("Fayda ID: enter the 16-digit FAN or the 12-digit FIN")
+    if required and not result:
+        raise FarmerReferenceError("FARMER_REFERENCE_FARMER_ID_REQUIRED")
     if require_farmer and not result.get("farmer_id"):
         raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_IDENTITY_REQUIRED")
     return result
 
 
-def reference_identity(record: Mapping, *, preferred_identifier=None) -> tuple[str, str]:
-    """The approved source Farmer ID and exact identifier held by its ledger.
+def reference_identity(record: Mapping, *, preferred_identifier=None) -> tuple[str, str | None]:
+    """The approved source Farmer ID and the Fayda identifier held by its ledger.
 
-    Existing ledgers retain their FIN/FAN kind when the source supplies both;
-    identity rotation still requires a signed current-source UPDATE and approval.
+    The identifier is None for a farmer without a Fayda ID: the Farmer ID alone
+    identifies them. Existing ledgers retain their FIN/FAN kind when the source
+    supplies both; identity rotation still requires a signed current-source
+    UPDATE and approval.
     """
     values = intake_identity(record, require_farmer=True)
     preferred_field = "fayda_fin" if isinstance(preferred_identifier, str) and len(preferred_identifier) == 12 else "fayda_fan_id"
-    identifier = values.get(preferred_field) or values.get("fayda_fan_id") or values.get("fayda_fin")
+    identifier = values.get(preferred_field) or values.get("fayda_fan_id") or values.get("fayda_fin") or None
     return values["farmer_id"], identifier
+
+
+def fayda_rotated(held: str | None, current: str | None) -> bool:
+    """A different Fayda ID of the same kind (FAN to FAN, FIN to FIN) than the ledger holds.
+
+    Adding a first Fayda ID, or a farmer without one, is not a rotation.
+    """
+    return bool(held and current and held != current and len(held) == len(current))
 
 
 def matches_declared_identity(declared: Mapping, approved: Mapping) -> bool:
@@ -280,6 +292,11 @@ def merge_profile(approved: Mapping, proposed: Mapping) -> dict:
     forbidden = set(proposed) - PROFILE_FIELDS
     if forbidden:
         raise FarmerReferenceError("FARMER_REFERENCE_FIELD_OUTSIDE_ALLOWLIST")
+    # A Fayda ID may be added or rotated, never cleared: removing an approved
+    # identifier is not a profile update.
+    for field in ("fayda_fan_id", "fayda_fin"):
+        if field in proposed and approved.get(field) and proposed[field] in (None, ""):
+            raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_IDENTITY_REQUIRED")
     result = {field: deepcopy(value) for field, value in approved.items() if field in PROFILE_FIELDS}
     result.update(deepcopy(dict(proposed)))
     validate_identity_fields(result)
@@ -304,7 +321,8 @@ def prepare_update(approved: Mapping, source: Mapping, *, expected_source_id: st
     if (type(applied_version) is not int or applied_version < 0 or
             type(fetched_version) is not int or fetched_version <= applied_version):
         raise FarmerReferenceError("FARMER_REFERENCE_STALE_SOURCE_VERSION")
-    if "farmer_id" not in source or not (source.get("approved_uid") or source.get("approved_fin")):
+    # The Farmer ID is required; a Fayda ID is optional.
+    if "farmer_id" not in source:
         raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_IDENTITY_REQUIRED")
     # Farmer ID remains stable; an approved UID rotation is on the same source
     # person and must not change the local reference or recreate domain intakes.

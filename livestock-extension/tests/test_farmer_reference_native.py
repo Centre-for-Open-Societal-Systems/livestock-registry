@@ -32,6 +32,26 @@ if os.environ.get("FARMER_TEST_DATABASE_URL"):
         G2PRegisterUITabSection, G2PRegisterChangeRequest, G2PRegisterChangeRequestPayload, G2PRegisterSchema)
 
 
+def drop_duplicate_indexes(metadata):
+    """Keep one Index per name on each table before create_all.
+
+    openg2p_registry_core's G2PRegister.__declare_last__ attaches its
+    search_text and export_active indexes to the table every time SQLAlchemy
+    configures mappers, not only the first time. Test modules that map their own
+    classes trigger another configuration pass, so when the whole suite runs in
+    one process each register table ends up holding two copies of those indexes
+    and create_all emits the same CREATE INDEX twice in the fresh schema
+    ("relation ... already exists").
+    """
+    for table in metadata.tables.values():
+        seen = set()
+        for index in list(table.indexes):
+            if index.name in seen:
+                table.indexes.discard(index)
+            else:
+                seen.add(index.name)
+
+
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires isolated PostgreSQL")
 class NativeReferenceTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -48,6 +68,7 @@ class NativeReferenceTests(unittest.IsolatedAsyncioTestCase):
                                           execution_options={"schema_translate_map": {None:self.schema}})
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False, autoflush=False)
         async with self.engine.begin() as connection:
+            drop_duplicate_indexes(BaseORMModel.metadata)
             await connection.run_sync(BaseORMModel.metadata.create_all)
         self.farmer_id = ("fa120001-0000-4000-8000-000000000001" if "cropsown" in PACKAGE else
                           "f9c6a359-9563-5a43-b0fe-6c7e452037a3")

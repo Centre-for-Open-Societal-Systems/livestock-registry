@@ -100,7 +100,8 @@ class ProfileContractTests(unittest.TestCase):
         self.assertEqual(p.local_profile({"address_line_2": "", "email": None}), {"address_line_2": "", "email": None})
 
     def test_merge_rejects_domain_fields_and_identity_clear(self):
-        for proposed in ({"crop_year": 2027}, {"head_count": 5}, {"roles": ["admin"]}, {"farmer_id": None}, {"fayda_fan_id": None}):
+        for proposed in ({"crop_year": 2027}, {"head_count": 5}, {"roles": ["admin"]}, {"farmer_id": None},
+                         {"fayda_fan_id": None}, {"fayda_fan_id": ""}):
             with self.subTest(proposed=proposed), self.assertRaises(p.FarmerReferenceError):
                 p.merge_profile(self.approved(), proposed)
 
@@ -141,6 +142,13 @@ class ProfileContractTests(unittest.TestCase):
                                   expected_source_id="immutable", fetched_source_id="immutable", applied_version=4, fetched_version=5)
         self.assertEqual(result["farmer_id"], FARMER_ID)
         self.assertEqual(result["fayda_fan_id"], "0000000000000002")
+
+    def test_update_for_a_farmer_without_a_fayda_id(self):
+        approved = {key: value for key, value in self.approved().items() if key not in {"fayda_fan_id", "fayda_fin"}}
+        result = p.prepare_update(approved, {"farmer_id": FARMER_ID, "first_name": "Updated"},
+                                  expected_source_id="immutable", fetched_source_id="immutable", applied_version=4, fetched_version=5)
+        self.assertEqual((result["farmer_id"], result["first_name"]), (FARMER_ID, "Updated"))
+        self.assertNotIn("fayda_fan_id", result)
 
     def test_missing_identity_or_changed_farmer_id_rejected(self):
         for source in ({"first_name": "Notification"}, {"farmer_id": "FR-000000000002", "approved_uid": UID}):

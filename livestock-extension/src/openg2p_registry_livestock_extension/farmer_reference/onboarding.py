@@ -15,7 +15,7 @@ from sqlalchemy import select, text
 
 from .lookup import VerifiedFarmer
 from .models import FarmerReference, FarmerReferenceRequest, FarmerSubmissionDependency, FarmerWorkflowOutbox
-from .profile import (FarmerReferenceError, reference_identity, intake_identity, matches_declared_identity,
+from .profile import (FarmerReferenceError, fayda_rotated, reference_identity, intake_identity, matches_declared_identity,
                       model_identity, PHOTO_DOCUMENT_FIELD, PHOTO_FIELD, PROFILE_FIELDS)
 
 
@@ -100,22 +100,24 @@ class OnboardingService:
             if reference.source_record_id != source.source_record_id:
                 raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_ID_MISMATCH")
             source_identifier = reference_identity(source.profile, preferred_identifier=reference.uid)[1]
-            if (reference.state != "APPROVED" and reference.uid != source_identifier
-                    and len(reference.uid) == len(source_identifier)):
+            if reference.state != "APPROVED" and fayda_rotated(reference.uid, source_identifier):
                 raise FarmerReferenceError("FARMER_REFERENCE_PENDING_IDENTITY_CHANGED")
             return reference
         if not allow_create:
             # Kafka updates never onboard an unreferenced central Farmer.
             return None
         # Existing approved references can be adopted only by this verified exact
-        # pair. Never pick an arbitrary row when identities are ambiguous.
+        # identity: the Farmer ID, plus the Fayda ID when the source holds one.
+        # Never pick an arbitrary row when identities are ambiguous.
         Farmer = self.farmer_model
-        identity_column = Farmer.fayda_fin if len(uid) == 12 else Farmer.fayda_fan_id
-        rows = (await session.execute(select(Farmer).where(
-            (Farmer.farmer_id == farmer_id) | (identity_column == uid)).with_for_update())).scalars().all()
+        match = Farmer.farmer_id == farmer_id
+        if uid:
+            match = match | ((Farmer.fayda_fin if len(uid) == 12 else Farmer.fayda_fan_id) == uid)
+        rows = (await session.execute(select(Farmer).where(match).with_for_update())).scalars().all()
         local_id = None
         if rows:
-            if (len(rows) != 1 or reference_identity(model_identity(rows[0]), preferred_identifier=uid) != (farmer_id, uid) or
+            local_farmer_id, local_uid = reference_identity(model_identity(rows[0]), preferred_identifier=uid)
+            if (len(rows) != 1 or local_farmer_id != farmer_id or (uid and local_uid != uid) or
                     rows[0].record_status != "ACTIVE" or not rows[0].last_approved_at or not rows[0].last_approved_by):
                 raise FarmerReferenceError("FARMER_REFERENCE_EXISTING_IDENTITY_AMBIGUOUS")
             local_id = rows[0].internal_record_id
@@ -134,7 +136,7 @@ class OnboardingService:
         if reference.state == "REJECTED":
             raise FarmerReferenceError("FARMER_REFERENCE_DEPENDENCY_REJECTED")
         source_identifier = reference_identity(source.profile, preferred_identifier=reference.uid)[1]
-        if reference.uid != source_identifier and len(reference.uid) == len(source_identifier):
+        if fayda_rotated(reference.uid, source_identifier):
             raise FarmerReferenceError("FARMER_REFERENCE_LOCAL_IDENTITY_UPDATE_REQUIRED")
         # An alternate FIN/FAN kind may identify the same immutable source
         # person. Reuse its existing approved/pending reference without changing
@@ -288,7 +290,8 @@ class OnboardingService:
             if (not farmer or farmer.record_status != "ACTIVE" or
                     not matches_declared_identity(request.profile, model_identity(farmer))):
                 raise FarmerReferenceError("FARMER_REFERENCE_APPROVED_LOCAL_REQUIRED")
-            reference.uid = reference_identity(request.profile, preferred_identifier=reference.uid)[1]
+            # A farmer's first Fayda ID is recorded; a profile without one keeps what the ledger holds.
+            reference.uid = reference_identity(request.profile, preferred_identifier=reference.uid)[1] or reference.uid
             reference.applied_version = request.source_version
             reference.state = "APPROVED"
         elif request.action == "ADD":

@@ -43,6 +43,20 @@ def test_missing_or_wrong_kind_cannot_be_coerced(record):
         p.intake_identity(record)
 
 
+def test_a_farmer_id_alone_is_a_complete_identity():
+    assert p.intake_identity({"farmer_id": FARMER}) == {"farmer_id": FARMER}
+    assert p.reference_identity({"farmer_id": FARMER}) == (FARMER, None)
+    assert p.matches_declared_identity({"farmer_id": FARMER}, {"farmer_id": FARMER, "fayda_fin": FIN})
+
+
+def test_only_a_same_kind_fayda_change_is_a_rotation():
+    assert p.fayda_rotated(FIN, "009999999999")
+    assert not p.fayda_rotated(FIN, FIN)
+    assert not p.fayda_rotated(FIN, FAN)
+    assert not p.fayda_rotated(None, FIN)
+    assert not p.fayda_rotated(FIN, None)
+
+
 def test_every_declared_identity_must_match_approved_source():
     profile = {"farmer_id": FARMER, "fayda_fin": FIN, "fayda_fan_id": FAN}
     assert p.matches_declared_identity({"fayda_fin": FIN}, profile)

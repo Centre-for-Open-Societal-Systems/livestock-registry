@@ -220,18 +220,20 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
         message = await self.refused(self.service.finalize_submission_with_session("s1", None))
         self.assertIn("Livestock location: fill in Kebele", message)
 
-    async def test_submit_refuses_a_form_without_a_farmer_id_or_a_fayda_id(self):
+    async def test_submit_refuses_a_form_without_a_farmer_id(self):
         await self.save("location", [{"internal_record_id": "root", "kebele": "Kebele 01"}])
         await self.save("animals", [{"species": "CATTLE", "breed": "BORAN"}])
         message = await self.refused(self.service.finalize_submission_with_session("s1", None, "tester"))
         self.assertIn("Farmer ID: enter", message)
-        self.assertIn("Fayda ID: enter the 16-digit FAN or the 12-digit FIN", message)
+        # Many farmers have no Fayda ID yet: it is never what blocks a form.
+        self.assertNotIn("Fayda", message)
         self.assertEqual(self.service.finalized, [])
 
-    async def test_either_fayda_field_satisfies_the_one_of(self):
-        for column_name, number in (("fayda_fin", "001234567890"), ("fayda_fan_id", "1234567890123456")):
+    async def test_a_farmer_id_with_or_without_a_fayda_id_is_enough(self):
+        for ids in ({"fayda_fin": "001234567890"}, {"fayda_fan_id": "1234567890123456"},
+                    {"fayda_fin": None, "fayda_fan_id": ""}):
             service = Service()
-            service.rows[("s", ROOT)] = {"root": {"farmer_id": "FR-000000000001", column_name: number,
+            service.rows[("s", ROOT)] = {"root": {"farmer_id": "FR-000000000001", **ids,
                                                   "kebele": "Kebele 01"}}
             service.rows[("s", ANIMALS)] = {"a": {"species": "CATTLE", "breed": "BORAN"}}
             await service.finalize_submission_with_session("s", None, "tester")
@@ -337,8 +339,11 @@ class IdentityProblemTests(unittest.TestCase):
     def test_complete_identity_has_no_problem(self):
         self.assertEqual(self.fields.identity_problems([{"farmer_id": "FR-1", "fayda_fin": "1"}]), [])
 
-    def test_blank_values_are_problems(self):
-        self.assertEqual(len(self.fields.identity_problems([{"farmer_id": "", "fayda_fin": None, "fayda_fan_id": ""}])), 2)
+    def test_a_farmer_id_without_a_fayda_id_has_no_problem(self):
+        self.assertEqual(self.fields.identity_problems([{"farmer_id": "FR-1", "fayda_fin": None, "fayda_fan_id": ""}]), [])
+
+    def test_a_blank_farmer_id_is_the_one_problem(self):
+        self.assertEqual(len(self.fields.identity_problems([{"farmer_id": "", "fayda_fin": None, "fayda_fan_id": ""}])), 1)
 
     def test_a_form_with_no_identity_record_is_refused(self):
-        self.assertEqual(len(self.fields.identity_problems([{"kebele": "x"}])), 2)
+        self.assertEqual(len(self.fields.identity_problems([{"kebele": "x"}])), 1)
