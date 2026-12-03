@@ -221,13 +221,13 @@ def test_table_field_errors_identify_the_row_without_repeating_personal_values()
     assert "Bad123" not in caught.value.message
 
 
-def test_identity_section_needs_the_farmer_id_and_one_fayda_id():
+def test_identity_section_needs_the_farmer_id_and_the_fayda_id_is_optional():
     empty = {"farmer_id": " ", "fayda_fin": None, "fayda_fan_id": ""}
     keys = sorted(problem.key for problem in rules.clean_records([empty]))
-    assert keys == ["validation_rule_farmer_id_required", "validation_rule_fayda_one_of"]
+    assert keys == ["validation_rule_farmer_id_required"]
     for problem in rules.clean_records([dict(empty)]):
-        assert rules.explain(problem).startswith(("Farmer ID:", "Fayda ID:"))
-    for fayda in ({"fayda_fin": "001234567890"}, {"fayda_fan_id": "0000000000000001"}):
+        assert rules.explain(problem).startswith("Farmer ID:")
+    for fayda in ({}, {"fayda_fin": "001234567890"}, {"fayda_fan_id": "0000000000000001"}):
         record = {**empty, "farmer_id": "FR-000000000001", **fayda}
         assert rules.identity_issues(record) == []
 
@@ -264,9 +264,19 @@ def test_farmer_lookup_refuses_a_fayda_id_that_is_neither_fan_nor_fin(typed):
     assert "fayda_fan_id" not in record and "fayda_fin" not in record
 
 
-def test_farmer_lookup_needs_both_fields_and_says_so_in_plain_words():
+@pytest.mark.parametrize("typed", ["", "   ", None])
+def test_farmer_lookup_takes_a_farmer_id_without_a_fayda_id(typed):
+    for prefix in ("", "register."):
+        record = {prefix + "farmer_id": "FR-000000000001", prefix + "fayda_id": typed}
+        assert rules.clean_records([record]) == []
+        assert prefix + "fayda_id" not in record
+        # A cleared Fayda ID clears both stored fields.
+        assert record[prefix + "fayda_fan_id"] is None and record[prefix + "fayda_fin"] is None
+
+
+def test_farmer_lookup_needs_the_farmer_id_and_says_so_in_plain_words():
     problems = rules.clean_records([{"farmer_id": " ", "fayda_id": ""}])
-    assert sorted(problem.key for problem in problems) == ["validation_rule_farmer_id_required", "validation_rule_fayda_one_of"]
+    assert sorted(problem.key for problem in problems) == ["validation_rule_farmer_id_required"]
     for problem in problems:
         message = rules.explain(problem)
         assert "_" not in message and "Verify" not in message

@@ -345,10 +345,8 @@ class ReferenceIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHook
             # answer); the whole lookup gets two of them.
             phase = getattr(getattr(client, "config", None), "timeout_seconds", None) or _VALIDATE_DEADLINE_SECONDS
             async with asyncio.timeout(2 * phase):
-                if declared.get("fayda_fin"):
-                    source = await client.lookup(declared["farmer_id"], declared.get("fayda_fan_id"), fin=declared["fayda_fin"])
-                else:
-                    source = await client.lookup(declared["farmer_id"], declared["fayda_fan_id"])
+                source = await client.lookup(declared["farmer_id"], declared.get("fayda_fan_id"),
+                                             fin=declared.get("fayda_fin"))
             if not matches_declared_identity(declared, source.profile):
                 raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
         except FarmerReferenceError as error:
@@ -582,14 +580,16 @@ class ReferenceIngestionService(G2PChangeRequestWorkerService):
         client = configured_lookup()
         if client.config.source_id != reference.source_system:
             raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_ID_MISMATCH")
-        # Notification demographic values are deliberately not read.
-        lookup_identifier = (notification_pair[1] if len(notification_pair[1]) == 12 and len(reference.uid) == 16
-                             else reference.uid)
+        # Notification demographic values are deliberately not read. A farmer
+        # without a Fayda ID (on either side) is looked up by Farmer ID alone.
+        notified = notification_pair[1]
+        lookup_identifier = (notified if notified and len(notified) == 12 and (not reference.uid or len(reference.uid) == 16)
+                             else reference.uid or notified)
         current = await client.lookup_current(reference.farmer_id, lookup_identifier, reference.source_record_id)
         # An approved UID correction may be notified using the new UID. Only
         # the signed, consented lookup pinned to this same immutable source
         # person can establish that correction; the event cannot authorize it.
-        if notification_pair[1] not in {reference.uid, current.profile.get("fayda_fan_id"), current.profile.get("fayda_fin")}:
+        if notified and notified not in {reference.uid, current.profile.get("fayda_fan_id"), current.profile.get("fayda_fin")}:
             raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
         return await self._queue_update(session, reference, current)
 
@@ -605,13 +605,12 @@ async def first_reference_from_notice(session, notification_pair):
     with the typed Farmer ID would: signed, consented lookup, then the normal approval.
     Only the notice's IDs are used; its demographic values never are."""
     farmer_id, identifier = notification_pair
-    declared = intake_identity({"farmer_id": farmer_id,
-                                "fayda_fin" if len(identifier) == 12 else "fayda_fan_id": identifier})
+    ids = {"farmer_id": farmer_id}
+    if identifier:
+        ids["fayda_fin" if len(identifier) == 12 else "fayda_fan_id"] = identifier
+    declared = intake_identity(ids)
     client = configured_lookup()
-    if declared.get("fayda_fin"):
-        source = await client.lookup(declared["farmer_id"], None, fin=declared["fayda_fin"])
-    else:
-        source = await client.lookup(declared["farmer_id"], declared["fayda_fan_id"])
+    source = await client.lookup(declared["farmer_id"], declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"))
     if not matches_declared_identity(declared, source.profile):
         raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
     # A failed orchestration may have flushed a partial CR; keep it out of the worker transaction.

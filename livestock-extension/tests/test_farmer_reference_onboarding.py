@@ -121,6 +121,38 @@ class OnboardingTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(sum("fayda_fin" in row.identity_binding["identity"] for row in bindings),10)
             self.assertEqual(sum("fayda_fan_id" in row.identity_binding["identity"] for row in bindings),10)
 
+    def without_fayda(self, farmer_id="FR-000000000001", source_person="immutable-source-person-1"):
+        profile = {key: value for key, value in self.snapshot.profile.items() if key not in {"fayda_fan_id", "fayda_fin"}}
+        return replace(self.snapshot, source_record_id=source_person, profile={**profile, "farmer_id": farmer_id})
+
+    async def test_farmers_without_a_fayda_id_are_referenced_by_farmer_id_alone(self):
+        first = await self.submit("no-fayda-1", self.without_fayda())
+        second = await self.submit("no-fayda-2", self.without_fayda("FR-000000000002", "immutable-source-person-2"))
+        # Two farmers without a Fayda ID never collide on the ledger's unique uid.
+        self.assertIsNone(first.uid)
+        self.assertIsNone(second.uid)
+        self.assertNotEqual(first.reference_id, second.reference_id)
+        async with self.sessions() as session:
+            request = await session.get(ledger.FarmerReferenceRequest, first.pending_add_request_id)
+        async with self.sessions.begin() as session:
+            reference, request = await self.service.approval_guard(session, request.native_cr_id)
+            session.add(Farmer(internal_record_id=reference.local_farmer_id, farmer_id=request.profile["farmer_id"]))
+            await session.flush()
+            await self.service.record_decision(session, request.native_cr_id, True)
+        async with self.sessions() as session:
+            approved = await session.get(ledger.FarmerReference, reference.reference_id)
+            self.assertEqual((approved.state, approved.uid), ("APPROVED", None))
+        # A later intake that also carries the farmer's new Fayda ID reuses the same reference.
+        again = await self.submit("no-fayda-3", replace(self.without_fayda(), profile={
+            **self.without_fayda().profile, "fayda_fan_id": "0000000000000009"}))
+        self.assertEqual(again.reference_id, reference.reference_id)
+
+    async def test_an_approved_local_farmer_without_a_fayda_id_is_adopted_by_farmer_id(self):
+        async with self.sessions.begin() as session:
+            session.add(Farmer(internal_record_id="local-no-fayda", farmer_id="FR-000000000001"))
+        reference = await self.submit("adopt-no-fayda", self.without_fayda())
+        self.assertEqual((reference.local_farmer_id, reference.state, reference.uid), ("local-no-fayda", "APPROVED", None))
+
     async def test_concurrent_duplicate_submission_and_restart_are_idempotent(self):
         refs = await asyncio.gather(*(self.submit() for _ in range(12)))
         self.assertEqual(await self.count(ledger.FarmerSubmissionDependency), 1)

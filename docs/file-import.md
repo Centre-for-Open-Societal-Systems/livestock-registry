@@ -26,7 +26,7 @@ Import configuration: shown as **Livestock intake** under Import from file (data
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`livestock_farmer_lookup`) | Yes | FR- followed by 10 digits (or 12 for older IDs), for example FR-0000000001 or FR-000000000001 |
-| `fayda_id` | Farmer lookup (`livestock_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
+| `fayda_id` | Farmer lookup (`livestock_farmer_lookup`) | No | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped); leave blank when the farmer has no Fayda ID |
 | `surveyor_name` | Survey personnel (`ls_survey_personnel`), shown as "DA name" | No | Text |
 | `surveyor_mobile_number` | Survey personnel (`ls_survey_personnel`), shown as "DA mobile number" | No | Text |
 | `supervisor_name` | Survey personnel (`ls_survey_personnel`) | No | Text |
