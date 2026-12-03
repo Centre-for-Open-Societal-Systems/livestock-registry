@@ -5,6 +5,13 @@ from typing import NamedTuple
 
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 
+from .identifier_rules import (
+    EAR_TAG_ANY_CASE_PATTERN,
+    FARMER_ID_MESSAGE,
+    is_farmer_id,
+    is_mobile_number,
+    mobile_number_message,
+)
 from .local_date import local_today
 from .plain_text import plain_code_text
 
@@ -145,7 +152,22 @@ def _animal_models():
     return models.G2PRegisterAnimal, models.G2PIntakeFormAnimal
 
 
-_NATIONAL_EAR_TAG = re.compile(r"^ET\d{10}$", re.IGNORECASE)
+def validate_farmer_id(record: dict) -> None:
+    """The Farmer ID of a Farmer or Livestock record, when given: FR- and 10 (or older 12) digits. The
+    prefix may be typed in any case; the text is checked, never rewritten."""
+    value = record.get("farmer_id")
+    if value is None or str(value).strip() == "":
+        return
+    if not is_farmer_id(value):
+        validation_error(FARMER_ID_MESSAGE)
+
+
+def validate_mobile_number(record: dict, field: str) -> None:
+    value = record.get(field)
+    if value is None or str(value).strip() == "":
+        return
+    if not is_mobile_number(value):
+        validation_error(mobile_number_message(field))
 
 
 def normalize_ear_tag_text(value) -> str | None:
@@ -158,7 +180,7 @@ def normalize_ear_tag_text(value) -> str | None:
     if is_blank(value):
         return None
     compact = re.sub(r"\s+", "", str(value))
-    if _NATIONAL_EAR_TAG.match(compact):
+    if EAR_TAG_ANY_CASE_PATTERN.match(compact):
         return compact.upper()
     return str(value).strip()
 

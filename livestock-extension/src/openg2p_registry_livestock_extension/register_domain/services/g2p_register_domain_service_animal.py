@@ -3,6 +3,7 @@ import re
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 
+from .identifier_rules import EAR_TAG_PATTERN
 from .local_date import local_today
 from .plain_text import plain_code_text
 from .audit_snapshot import AuditSnapshotMixin
@@ -37,7 +38,6 @@ _ANIMAL_REGISTER_ID = "041a9f79-2142-548a-a15b-a4c76fc9f6f7"
 
 # ET followed by exactly 10 digits, as enforced by _check_ear_tag_format in
 # g2p_livestock_registry/models/live_stock_registry_line.py.
-_EAR_TAG_PATTERN = re.compile(r"^ET\d{10}$")
 
 # Whether a species requires an ear tag, and whether it's recorded as a
 # flock/group rather than one row per individual, is not a species list in
@@ -258,7 +258,7 @@ class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainServic
         if value is None or str(value).strip() == "":
             return
         normalized = re.sub(r"\s+", "", str(value)).upper()
-        if not _EAR_TAG_PATTERN.match(normalized):
+        if not EAR_TAG_PATTERN.match(normalized):
             validation_error(
                 "Ear tag must be ET followed by exactly 10 digits, e.g. ET0000000013."
             )
