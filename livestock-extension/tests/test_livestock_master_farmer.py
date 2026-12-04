@@ -61,7 +61,9 @@ def test_migration_copies_farmer_uuid_into_the_link():
     assert 'UPDATE "public"."g2p_register_livestocks" l SET link_internal_record_id = l.farmer_uuid' in sql
     assert 'f.internal_record_id = l.farmer_uuid' in sql
     assert "g2p_intake_form_livestocks" not in sql and "history" not in sql
-    assert path.name == sorted(p.name for p in MIGRATIONS.glob("*.sql"))[-1]
+    # After 0013 (animal sex); later migrations may follow it.
+    names = sorted(p.name for p in MIGRATIONS.glob("*.sql"))
+    assert names.index(path.name) == names.index("0013_animal_sex_codes.sql") + 1
 
 
 class Base(DeclarativeBase):
