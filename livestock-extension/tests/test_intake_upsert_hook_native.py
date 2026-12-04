@@ -70,7 +70,9 @@ class IntakeUpsertHookNativeTests(unittest.IsolatedAsyncioTestCase):
         async with self.fixture.sessions.begin() as session:
             session.add(G2PRegisterDefinition(register_id=LIVESTOCK, register_mnemonic="Livestock",
                 register_subject="Synthetic", register_purpose="REGISTER", register_rank=1,
-                functional_id_generation_required=False))
+                functional_id_generation_required=False,
+                # As seeded: Livestock is a child register of Farmer.
+                master_register_id=self.fixture.farmer_id))
             await session.flush()
             for register_id, mnemonic, rank in ((ANIMAL, "Animal", 2), (HEALTH, "HealthEvent", 3)):
                 session.add(G2PRegisterDefinition(register_id=register_id, register_mnemonic=mnemonic,

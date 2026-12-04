@@ -174,20 +174,20 @@ def clean_records(records):
 def split_fayda_id(record):
     """Store the one typed Fayda ID of the Farmer lookup section as FAN or FIN.
 
-    The section asks for a single Fayda ID. Sixteen digits are a FAN and twelve
-    digits are a FIN; the value is stored in the existing fayda_fan_id or
-    fayda_fin field and the other one is cleared, so the Farmer reference lookup,
-    dedup and stored data keep their two separate fields.
+    The section asks for a single, optional Fayda ID. Sixteen digits are a FAN
+    and twelve digits are a FIN; the value is stored in the existing fayda_fan_id
+    or fayda_fin field and the other one is cleared, so the Farmer reference
+    lookup, dedup and stored data keep their two separate fields. Left blank,
+    both are cleared and the Farmer ID alone identifies the farmer.
     """
     issues = []
     for key in [k for k in record if isinstance(k, str) and k.rsplit(".", 1)[-1] == "fayda_id"]:
         value = record.pop(key)
         prefix = key[: -len("fayda_id")]
         if value is None or isinstance(value, str) and not value.strip():
-            farmer_id = next((v for k, v in record.items() if isinstance(k, str) and k.rsplit(".", 1)[-1] == "farmer_id"), "")
-            if not (farmer_id.strip() if isinstance(farmer_id, str) else farmer_id):
-                issues.append(Issue("farmer_id", "validation_rule_farmer_id_required"))
-            issues.append(Issue("fayda_id", "validation_rule_fayda_one_of"))
+            # No Fayda ID: identity_issues still asks for the Farmer ID.
+            record[prefix + "fayda_fan_id"] = None
+            record[prefix + "fayda_fin"] = None
             continue
         digits = "".join(value.split()) if isinstance(value, str) else ""
         if digits.isascii() and digits.isdigit() and len(digits) in (12, 16):
@@ -199,7 +199,7 @@ def split_fayda_id(record):
 
 
 def identity_issues(record):
-    """A farmer is identified by its Farmer ID and one Fayda ID (FIN or FAN).
+    """A farmer is identified by its Farmer ID; a Fayda ID (FIN or FAN) is optional.
 
     Checked only on records that carry the identity fields (the intake's
     Farmer Identity section), so other sections and child rows are untouched.
@@ -216,8 +216,6 @@ def identity_issues(record):
     issues = []
     if not value("farmer_id"):
         issues.append(Issue("farmer_id", "validation_rule_farmer_id_required"))
-    if not value("fayda_fin") and not value("fayda_fan_id"):
-        issues.append(Issue("fayda_fin", "validation_rule_fayda_one_of"))
     return issues
 
 

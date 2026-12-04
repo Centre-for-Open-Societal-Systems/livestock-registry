@@ -2,7 +2,10 @@
 
 The record mapping is server configuration, not an API request parameter. A
 source template that omits provenance or the declared identity fails closed.
-FIN12 and FAN16 are separate alternatives and are never converted.
+The Farmer ID (functional_record_id) is the primary lookup key; a Fayda ID is
+added to the query only when the farmer has one. FIN12 and FAN16 are separate
+alternatives and are never converted. Each ID type maps to its query field in
+the record contract, so a new ID type is a contract entry, not a new query.
 """
 from __future__ import annotations
 
@@ -54,6 +57,7 @@ class RecordContract:
     fin: str = "foundational_id"
     uid_query_field: str = "foundational_id"
     fin_query_field: str = "foundational_id"
+    farmer_id_query_field: str = "functional_record_id"
     # Where the record carries the farmer's photo ({content_type, sha256,
     # data}); None when the source does not share it.
     photo: str | None = None
@@ -161,7 +165,8 @@ class FarmerLookup:
     def build_request(self, farmer_id: str | None, uid: str | None = None, *, fin: str | None = None, now: datetime | None = None,
                       source_record_id: str | None = None) -> dict:
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
-        identifier_field = "fayda_fan_id" if declared.get("fayda_fan_id") else "fayda_fin"
+        # The consent subject is the Fayda ID when there is one, else the Farmer ID.
+        identifier_field = next(name for name in ("fayda_fan_id", "fayda_fin", "farmer_id") if declared.get(name))
         identifier = declared[identifier_field]
         cfg = self.config
         now = now or datetime.now(timezone.utc)
@@ -184,19 +189,16 @@ class FarmerLookup:
             "timestamp": timestamp, "locale": "eng", "search_criteria": {
                 "version": "1.0.0", "reg_type": "Farmer", "reg_record_type": "Farmer",
                 "query_type": "expression", "query": {"type": "expression", "value": {
-                    "expression": {"query": {"functional_record_id": {"$eq": farmer_id},
-                    "foundational_id": {"$eq": uid}, "record_status": {"$eq": "ACTIVE"}}}}},
+                    "expression": {"query": {"record_status": {"$eq": "ACTIVE"}}}}},
                 "authorize": {"consent_jws": consent_jws}}}]}
         query = message["search_request"][0]["search_criteria"]["query"]["value"]["expression"]["query"]
-        query.pop("foundational_id")
-        if not declared.get("farmer_id"):
-            query.pop("functional_record_id")
-        else:
-            query["functional_record_id"] = {"$eq": declared["farmer_id"]}
+        if declared.get("farmer_id"):
+            query[self.contract.farmer_id_query_field] = {"$eq": declared["farmer_id"]}
         if source_record_id:
             # Same immutable source person; approval may have rotated its ID.
             query[self.contract.source_query_field] = {"$eq": source_record_id}
-        else:
+        elif identifier_field != "farmer_id":
+            # A Fayda ID narrows the search only when the farmer has one.
             field = self.contract.uid_query_field if identifier_field == "fayda_fan_id" else self.contract.fin_query_field
             query[field] = {"$eq": identifier}
         return {"signature": detached_sign(canonical({"header": header, "message": message}),
@@ -207,7 +209,7 @@ class FarmerLookup:
         request = self.build_request(declared.get("farmer_id"), declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"))
         return await self._send(request, declared.get("farmer_id"), declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"))
 
-    async def lookup_current(self, farmer_id: str, approved_uid: str, source_record_id: str) -> VerifiedFarmer:
+    async def lookup_current(self, farmer_id: str, approved_uid: str | None, source_record_id: str) -> VerifiedFarmer:
         if not source_record_id:
             raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_ID_REQUIRED")
         use_fin = isinstance(approved_uid, str) and len(approved_uid) == 12
@@ -231,7 +233,7 @@ class FarmerLookup:
             raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE") from None
         return self.verify_response(body, request, farmer_id, uid, fin=fin, expected_source_record_id=source_record_id)
 
-    def verify_response(self, body: object, request: dict, farmer_id: str, uid: str,
+    def verify_response(self, body: object, request: dict, farmer_id: str | None, uid: str | None,
                         *, fin: str | None = None, now: datetime | None = None, expected_source_record_id: str | None = None) -> VerifiedFarmer:
         now = now or datetime.now(timezone.utc)
         cfg, contract = self.config, self.contract

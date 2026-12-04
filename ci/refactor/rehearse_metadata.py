@@ -167,7 +167,7 @@ def main(domain, pipeline=False):
             raise RuntimeError("All four popup metadata regressions must execute")
         required_executed = {
             "NativeReferenceTests":34, "NativeNotificationTests":35,
-            "OnboardingTests":15, "PendingLookupTests":4, "WorkerHeldTests":2,
+            "OnboardingTests":17, "PendingLookupTests":4, "WorkerHeldTests":2,
             "PopupIdentityMetadataTests":3, "AddOnlyMigrationTests":3,
             "NativeSectionTests" if domain == "cropsown" else "IntakeIdentitySectionTests":1,
         }

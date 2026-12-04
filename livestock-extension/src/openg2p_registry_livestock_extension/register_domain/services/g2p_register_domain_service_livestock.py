@@ -51,10 +51,14 @@ def _stage_order_to_state():
 
 
 # Livestock's own register_id and Farmer's, from g2p_register_definitions.sql.
-# Farmer and Livestock are SIBLING top-level registers (both master_register_id
-# NULL) submitted together on one form, not parent/child — so there is no
-# link_internal_record_id set by the platform itself the way a true child
-# section gets one. post_approve/post_ingest below establish it.
+# Livestock is a child register of Farmer (Livestock's master_register_id is
+# Farmer's register_id). The Livestock intake form has no Farmer section, so
+# the platform never links the two while the form is saved: the farmer comes
+# from the Farmer reference lookup (farmer_reference/pending.py sets the intake
+# row's farmer_uuid). post_approve/post_ingest below check that farmer_uuid
+# names an approved Farmer, copy its identity onto the live record, and set
+# the platform's parent link, link_internal_record_id, to the same Farmer
+# (farmer_reference/projection.py).
 LIVESTOCK_REGISTER_ID = "997676d3-7008-59f9-b23e-613ad79bbb08"
 FARMER_REGISTER_ID = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
 
