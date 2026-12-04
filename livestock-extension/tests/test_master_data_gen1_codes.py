@@ -1,5 +1,5 @@
-"""GENDER and LIVESTOCK_DISEASE follow the Gen1 codes of the ETH-OAN pack (openg2p-data PR #94):
-what the registry writes is the new code, and 0015 moves what it already holds."""
+"""The farmer's details Livestock keeps and LIVESTOCK_DISEASE follow the Gen1 codes of the ETH-OAN pack
+(openg2p-data PR #94): what the registry writes is the new code, and 0015 moves what it already holds."""
 
 import pathlib
 import re
@@ -7,22 +7,39 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_livestock_extension"
 REPO = pathlib.Path(__file__).resolve().parents[2]
 MIGRATION = REPO / "docker" / "db-seed" / "migrations" / "0015_master_data_gen1_codes.sql"
+FARMER_LISTS = ("GENDER", "MARITAL_STATUS", "EDUCATION_LEVEL", "LANGUAGE", "FARMING_TYPE", "SOURCE_OF_INCOME")
 
 
 def renamed():
     """(list_id, old, new) rows of the migration's code table."""
-    return re.findall(r"\('(GENDER|LIVESTOCK_DISEASE)', '([^']+)', '([^']+)'\)", MIGRATION.read_text(encoding="utf-8"))
+    block = MIGRATION.read_text(encoding="utf-8").split("INSERT INTO gen1_codes")[1].split(";")[0]
+    return re.findall(r"\('([A-Z_]+)', '([^']+)', '([^']+)'\)", block)
 
 
-def test_the_migration_moves_farmer_gender_and_disease_in_every_table():
+def columns():
+    block = MIGRATION.read_text(encoding="utf-8").split("INSERT INTO gen1_columns VALUES")[1].split(";")[0]
+    return set(re.findall(r"\('(\w+)', '(\w+)', '([A-Z_]+)'\)", block))
+
+
+def test_the_migration_moves_the_farmer_copy_and_disease_in_every_table():
+    text = (ROOT / "farmer_reference" / "projection.py").read_text(encoding="utf-8")
+    mirrored = dict(re.findall(r'"(\w+)": "(farmer_\w+)"', text.split("MIRRORED_PROFILE_FIELDS = {")[1].split("}")[0]))
+    for source in ("gender", "marital_status", "education_level", "language_spoken"):
+        assert mirrored[source] in {c for r, c, _ in columns() if r == "livestocks"}, source
+    assert {("farmers", "farming_type", "FARMING_TYPE"), ("farmers", "income_sources", "SOURCE_OF_INCOME"),
+            ("health_events", "disease_type", "LIVESTOCK_DISEASE"),
+            ("vital_events", "disease_type", "LIVESTOCK_DISEASE")} <= columns()
+    assert ("GENDER", "MALE", "Male") in renamed() and ("FARMING_TYPE", "CROP", "crop_farming") in renamed()
+    assert ("EDUCATION_LEVEL", "BASIC", "basic") in renamed()
+    # Animal sex is LIVESTOCK_SEX, not GENDER, and livestock_system is no farming type: neither is converted.
     text = MIGRATION.read_text(encoding="utf-8")
-    for table, column in (("farmers", "gender"), ("livestocks", "farmer_gender"),
-                          ("health_events", "disease_type"), ("vital_events", "disease_type")):
-        for prefix in ("g2p_register_", "g2p_register_history_", "g2p_intake_form_"):
-            assert f"UPDATE {prefix}{table} t SET {column} = c.new_code" in text, (prefix + table)
-    assert ("GENDER", "MALE", "Male") in renamed() and ("GENDER", "FEMALE", "Female") in renamed()
-    # Animal sex is LIVESTOCK_SEX, not GENDER: the Animal register is not converted.
     assert "g2p_register_animals" not in text and "041a9f79-2142-548a-a15b-a4c76fc9f6f7" not in text
+    assert "livestock_system" not in {c for _, c, _ in columns()}
+
+
+def test_the_farmer_lists_move_as_the_farmer_registry_moves_them():
+    moved = {lst for lst, _, _ in renamed()}
+    assert moved == set(FARMER_LISTS) | {"LIVESTOCK_DISEASE"}
 
 
 def test_odk_writes_no_disease_code_the_migration_replaces():

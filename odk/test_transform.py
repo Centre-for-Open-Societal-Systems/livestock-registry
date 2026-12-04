@@ -32,21 +32,18 @@ SECTIONS = (
 # the breeds by their species attribute.
 SPECIES = {"CATTLE", "GOATS", "SHEEP", "POULTRY", "CAMELS", "DONKEY", "HORSE", "MULE", "PIG", "BEEHIVE",
            "EQUINES", "OTHER"}
-# The country pack's LIVESTOCK_DISEASE codes (openg2p-data ETH-OAN, PR #94: the Gen1 codes and the
-# Gen2 codes it keeps).
-DISEASES = {"LIVESTOCK_DISEASE_AFRICAN_HORSE_SICKNESS", "LIVESTOCK_DISEASE_BLOAT", "LIVESTOCK_DISEASE_CBPP",
-             "LIVESTOCK_DISEASE_CCPP", "LIVESTOCK_DISEASE_COCCIDIOSIS", "LIVESTOCK_DISEASE_DIARRHOEA",
-             "LIVESTOCK_DISEASE_ENTEROTOXAEMIA_DISEASE", "LIVESTOCK_DISEASE_EXTERNAL_PARASITES",
-             "LIVESTOCK_DISEASE_FMD", "LIVESTOCK_DISEASE_FOOT_ROT", "LIVESTOCK_DISEASE_FOWL_POX_DISEASE",
-             "LIVESTOCK_DISEASE_FOWL_TYPHOID_DISEASE", "LIVESTOCK_DISEASE_GUMBORO_DISEASE",
-             "LIVESTOCK_DISEASE_INTERNAL_PARASITES", "LIVESTOCK_DISEASE_LSD", "LIVESTOCK_DISEASE_NEWCASTLE_DISEASE",
-             "LIVESTOCK_DISEASE_OTHER_DISEASE", "LIVESTOCK_DISEASE_PASTEURELLOSIS", "LIVESTOCK_DISEASE_PPR",
-             "LIVESTOCK_DISEASE_RABIES", "LIVESTOCK_DISEASE_RETAINED_PLACENTA", "LIVESTOCK_DISEASE_SHEEP_GOAT_POX",
-             "african_horse_sickness", "anthrax", "blackleg", "bovine_pasteurellosis", "bovine_tuberculosis",
-             "brucellosis", "camel_mange", "camel_pox", "cbpp", "ccpp", "colic", "ectoparasitosis",
-             "endoparasitosis", "epizootic_lymphangitis", "fasciolosis", "fmd", "foot_rot", "glanders",
-             "heart_water", "lsd", "mastitis", "orf", "ovine_pasteurellosis", "ppr", "sgp", "strangles",
-             "trypanosomiasis"}
+# The country pack's LIVESTOCK_DISEASE codes (openg2p-data ETH-OAN after the Gen1 review: one
+# value per disease, the Gen1 code where Gen1 has the disease).
+DISEASES = {"LIVESTOCK_DISEASE_BLOAT", "LIVESTOCK_DISEASE_COCCIDIOSIS", "LIVESTOCK_DISEASE_DIARRHOEA",
+            "LIVESTOCK_DISEASE_ENTEROTOXAEMIA_DISEASE", "LIVESTOCK_DISEASE_FOWL_POX_DISEASE",
+            "LIVESTOCK_DISEASE_FOWL_TYPHOID_DISEASE", "LIVESTOCK_DISEASE_GUMBORO_DISEASE",
+            "LIVESTOCK_DISEASE_NEWCASTLE_DISEASE", "LIVESTOCK_DISEASE_OTHER_DISEASE",
+            "LIVESTOCK_DISEASE_PASTEURELLOSIS", "LIVESTOCK_DISEASE_RABIES",
+            "LIVESTOCK_DISEASE_RETAINED_PLACENTA", "african_horse_sickness", "anthrax", "blackleg",
+            "bovine_pasteurellosis", "bovine_tuberculosis", "brucellosis", "camel_mange", "camel_pox",
+            "cbpp", "ccpp", "colic", "ectoparasitosis", "endoparasitosis", "epizootic_lymphangitis",
+            "fasciolosis", "fmd", "foot_rot", "glanders", "heart_water", "lsd", "mastitis", "orf",
+            "ovine_pasteurellosis", "ppr", "sgp", "strangles", "trypanosomiasis"}
 BREEDS_BY_SPECIES = {
     "CATTLE": {"BREED_CATTLE_BORAN", "BREED_CATTLE_FOGERA", "BREED_CATTLE_HORRO", "BREED_CATTLE_SHEKO", "BREED_CATTLE_BEGAIT", "BREED_CATTLE_ARSI", "BREED_CATTLE_BARKA", "BREED_CATTLE_LOCAL_ZEBU", "BREED_CATTLE_HOLSTEIN_FRIESIAN_CROSS", "BREED_CATTLE_JERSEY_CROSS"},
     "SHEEP": {"BREED_SHEEP_MENZ", "BREED_SHEEP_AFAR", "BREED_SHEEP_BLACKHEAD_SOMALI", "BREED_SHEEP_HORRO", "BREED_SHEEP_BONGA", "BREED_SHEEP_WASHERA", "BREED_SHEEP_DORPER_CROSS", "BREED_SHEEP_LOCAL"},
