@@ -32,6 +32,18 @@ SECTIONS = (
 # the breeds by their species attribute.
 SPECIES = {"CATTLE", "GOATS", "SHEEP", "POULTRY", "CAMELS", "DONKEY", "HORSE", "MULE", "PIG", "BEEHIVE",
            "EQUINES", "OTHER"}
+# The country pack's LIVESTOCK_DISEASE codes (openg2p-data ETH-OAN after the Gen1 review: one
+# value per disease, the Gen1 code where Gen1 has the disease).
+DISEASES = {"LIVESTOCK_DISEASE_BLOAT", "LIVESTOCK_DISEASE_COCCIDIOSIS", "LIVESTOCK_DISEASE_DIARRHOEA",
+            "LIVESTOCK_DISEASE_ENTEROTOXAEMIA_DISEASE", "LIVESTOCK_DISEASE_FOWL_POX_DISEASE",
+            "LIVESTOCK_DISEASE_FOWL_TYPHOID_DISEASE", "LIVESTOCK_DISEASE_GUMBORO_DISEASE",
+            "LIVESTOCK_DISEASE_NEWCASTLE_DISEASE", "LIVESTOCK_DISEASE_OTHER_DISEASE",
+            "LIVESTOCK_DISEASE_PASTEURELLOSIS", "LIVESTOCK_DISEASE_RABIES",
+            "LIVESTOCK_DISEASE_RETAINED_PLACENTA", "african_horse_sickness", "anthrax", "blackleg",
+            "bovine_pasteurellosis", "bovine_tuberculosis", "brucellosis", "camel_mange", "camel_pox",
+            "cbpp", "ccpp", "colic", "ectoparasitosis", "endoparasitosis", "epizootic_lymphangitis",
+            "fasciolosis", "fmd", "foot_rot", "glanders", "heart_water", "lsd", "mastitis", "orf",
+            "ovine_pasteurellosis", "ppr", "sgp", "strangles", "trypanosomiasis"}
 BREEDS_BY_SPECIES = {
     "CATTLE": {"BREED_CATTLE_BORAN", "BREED_CATTLE_FOGERA", "BREED_CATTLE_HORRO", "BREED_CATTLE_SHEKO", "BREED_CATTLE_BEGAIT", "BREED_CATTLE_ARSI", "BREED_CATTLE_BARKA", "BREED_CATTLE_LOCAL_ZEBU", "BREED_CATTLE_HOLSTEIN_FRIESIAN_CROSS", "BREED_CATTLE_JERSEY_CROSS"},
     "SHEEP": {"BREED_SHEEP_MENZ", "BREED_SHEEP_AFAR", "BREED_SHEEP_BLACKHEAD_SOMALI", "BREED_SHEEP_HORRO", "BREED_SHEEP_BONGA", "BREED_SHEEP_WASHERA", "BREED_SHEEP_DORPER_CROSS", "BREED_SHEEP_LOCAL"},
@@ -79,14 +91,14 @@ def main():
             check(a["gender"] in ("SEX_MALE", "SEX_FEMALE", "SEX_MIXED"), f"{name}: animal gender {a['gender']!r}", failures)
         for h in out["ls_health_event_details"]:
             d = h["disease_type"]
-            check(d is None or d.startswith("LIVESTOCK_DISEASE_"), f"{name}: health disease {d!r} not a registry code", failures)
+            check(d is None or d in DISEASES, f"{name}: health disease {d!r} not a registry code", failures)
             check(h["event_type"] == "DISEASE" or d is None, f"{name}: {h['event_type']} health event carries disease {d!r}", failures)
             check(h["location"] in LOCATIONS, f"{name}: health location {h['location']!r}", failures)
         for v in out["ls_vaccination_details"]:
             check(v["vaccine_type"].startswith("VACCINE_TYPE_"), f"{name}: vaccine {v['vaccine_type']!r} not a registry code", failures)
         for e in out["ls_vital_event_details"]:
             d = e["disease_type"]
-            check(d is None or d.startswith("LIVESTOCK_DISEASE_"), f"{name}: vital disease {d!r} not a registry code", failures)
+            check(d is None or d in DISEASES, f"{name}: vital disease {d!r} not a registry code", failures)
             if e["event_type"] == "BIRTH":
                 check(e["offspring_gender"] in ("SEX_MALE", "SEX_FEMALE", "SEX_MIXED"), f"{name}: birth offspring_gender {e['offspring_gender']!r}", failures)
             else:
@@ -112,9 +124,8 @@ def main():
     animal["species_id"] = "cattle"
     out = render(template, base)
     got = [e["disease_type"] for e in out["ls_vital_event_details"] if e["event_type"] == "DISEASE"]
-    want = ["LIVESTOCK_DISEASE_CBPP", "LIVESTOCK_DISEASE_FMD", "LIVESTOCK_DISEASE_GUMBORO_DISEASE",
-            "LIVESTOCK_DISEASE_BOVINE_TB", "LIVESTOCK_DISEASE_SHEEP_GOAT_POX", "LIVESTOCK_DISEASE_LSD",
-            "LIVESTOCK_DISEASE_PPR", "LIVESTOCK_DISEASE_AFRICAN_HORSE_SICKNESS"]
+    want = ["cbpp", "fmd", "LIVESTOCK_DISEASE_GUMBORO_DISEASE", "bovine_tuberculosis", "sgp", "lsd", "ppr",
+            "african_horse_sickness"]
     check(got == want, f"disease mapping: {got} != {want}", failures)
     birth = [e for e in out["ls_vital_event_details"] if e["event_type"] == "BIRTH"][0]
     check(birth["offspring_gender"] == "SEX_MALE", f"sex_of_offspring male -> {birth['offspring_gender']!r}", failures)
