@@ -29,6 +29,10 @@ the git log and the pull requests.
 
 ### Fixed
 
+- The staff portal API's startup migration stopped at the schema compatibility step ("cannot insert multiple commands
+  into a prepared statement") once that script held two statements, so a Farmer reference without a Fayda ID could
+  not be stored and the empty farmer details on livestock records were never filled. Each statement now runs on its
+  own.
 - The schema migration test that the legacy table rename drops and deletes nothing matched a backspace character
   instead of a word boundary, so it could never fail (#266).
 
