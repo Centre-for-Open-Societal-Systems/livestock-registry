@@ -35,6 +35,9 @@ the git log and the pull requests.
   own.
 - The schema migration test that the legacy table rename drops and deletes nothing matched a backspace character
   instead of a word boundary, so it could never fail (#266).
+- The dashboard map showed "Error loading map: Failed" and the Region filter offered only "All": the dashboard
+  needs Master Data's address for boundaries and location units, and its dev values never set it. The dashboard pin
+  in `ci/deploy/oan-chart.json` moves to the oan-helm values that set it.
 
 ### Known issues
 
