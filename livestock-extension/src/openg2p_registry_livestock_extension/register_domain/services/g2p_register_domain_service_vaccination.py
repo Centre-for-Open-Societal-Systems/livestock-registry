@@ -36,6 +36,7 @@ from .domain_validation_utils import (
     humanize_attribute_value,
 )
 from .domain_validation_utils import get_animal_species_and_birth_date
+from .vaccination_status_service import sync_animal_vaccination_status
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -206,8 +207,9 @@ class G2PRegisterDomainServiceVaccination(AuditSnapshotMixin, G2PRegisterDomainS
             validation_error(f"{field_label(later)} must not be before {field_label(earlier).lower()}.")
 
     async def post_approve(self, change_request: G2PRegisterChangeRequest, session) -> None:
-        """A logged Vaccination -> the linked animal's Vaccination Status
-        becomes UP_TO_DATE. Mirrors the Old System's create()-time side
+        """A logged Vaccination -> the linked animal's Vaccination Status is
+        recomputed from its most recent vaccination (UP_TO_DATE, or OVERDUE
+        when that one's due date has passed). Mirrors the Old System's create()-time side
         effect (g2p_livestock_registry/models/livestock_event.py:
         `rec.line_id.vaccination_status = 'up_to_date'`), covering the
         CHANGE REQUEST path: a Vaccination added/edited against a Livestock
@@ -261,6 +263,9 @@ class G2PRegisterDomainServiceVaccination(AuditSnapshotMixin, G2PRegisterDomainS
         await self._sync_animal_vaccination_status(register_row, session)
 
     async def _sync_animal_vaccination_status(self, vaccination, session) -> None:
+        """The animal's status follows its most recent vaccination: a
+        backdated vaccination whose next due date has already passed reads
+        OVERDUE, not UP_TO_DATE (E2E TC43). See vaccination_status_service."""
         G2PRegisterAnimal, _ = _animal_models()
         animal = (
             await session.execute(
@@ -272,12 +277,7 @@ class G2PRegisterDomainServiceVaccination(AuditSnapshotMixin, G2PRegisterDomainS
         ).scalar()
         if not animal:
             return
-        animal.vaccination_status = "UP_TO_DATE"
-        await session.flush()
-        _logger.info(
-            "Vaccination %s: set animal %s vaccination_status to UP_TO_DATE",
-            vaccination.internal_record_id, animal.ear_tag_id or animal.secondary_identifier,
-        )
+        await sync_animal_vaccination_status(session, animal, type(vaccination))
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing search text for vaccination record")

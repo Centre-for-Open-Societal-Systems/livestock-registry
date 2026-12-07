@@ -23,8 +23,11 @@ COPY --chmod=755 docker/db-seed/apply-migrations.sh /seed/apply-migrations.sh
 # data in this image: the ETH-OAN pack's sample people and their livestock
 # (samples/individuals.json, samples/livestock.json, LOAD_SAMPLE_DATA=true) and
 # the OAN staff-portal theme (themes/oan_theme: palette and background image).
+# 6fd66b5 is the merge commit of openg2p-data PR #94 on develop: the samples use
+# the Gen1 codes that migrations/0015_master_data_gen1_codes.sql writes (Male,
+# married, lsd, ...). Same pin as farmer-registry #375 and Crop Sown #330.
 ARG OPENG2P_DATA_REPO=https://github.com/Centre-for-Open-Societal-Systems/openg2p-data.git
-ARG OPENG2P_DATA_REF=5a8291769a395c78ea5b6625513a7f951595a51f
+ARG OPENG2P_DATA_REF=6fd66b59b792980e32121587c33252b9d43275d0
 RUN rm -rf /openg2p-data && mkdir -p /openg2p-data && cd /openg2p-data     && git init -q && git remote add origin ${OPENG2P_DATA_REPO}     && git fetch -q --depth 1 origin ${OPENG2P_DATA_REF} && git checkout -q FETCH_HEAD     && rm -rf .git
 COPY --chmod=755 docker/db-seed/load_sample_data.py /seed/
 # The image is the platform's db-seed with the Livestock extension's metadata,

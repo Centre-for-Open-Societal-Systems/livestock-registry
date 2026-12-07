@@ -9,7 +9,11 @@ from .calving_reminder_beat_producer import calving_reminder_beat_producer
 DOMAIN_SCHEDULE = {
     "audit_log_retention_beat_producer": 86400.0,
     "outbreak_alert_beat_producer": 900.0,
-    "vaccination_reminder_beat_producer": 86400.0,
+    # Hourly, not daily: beat counts the interval from its own start and keeps
+    # its schedule in /tmp, so a daily task postponed itself by a day on every
+    # restart and an animal could stay UP_TO_DATE long after its due date (E2E
+    # TC43). The sweep is idempotent and the reminder emails are deduplicated.
+    "vaccination_reminder_beat_producer": 3600.0,
     "approval_pending_reminder_beat_producer": 86400.0,
     "calving_reminder_beat_producer": 86400.0,
 }

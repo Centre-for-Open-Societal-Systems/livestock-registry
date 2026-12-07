@@ -11,7 +11,7 @@ import os
 import unittest
 from uuid import uuid4, uuid5, NAMESPACE_URL
 
-from sqlalchemy import String, select, func
+from sqlalchemy import String, delete, select, func
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Mapped, mapped_column
 from openg2p_fastapi_common.models import BaseORMModel
@@ -201,11 +201,40 @@ class OnboardingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ref.applied_version, 0)
         self.assertEqual(await self.count(NativeCr), 0)
 
-    async def test_ambiguous_or_mismatched_existing_identity_fails_closed(self):
+    async def test_fayda_held_by_another_local_farmer_fails_closed(self):
+        # The Farmer ID matches nobody here; the Fayda ID matches a different farmer.
         async with self.sessions.begin() as session:
             session.add(Farmer(internal_record_id="wrong-pair", farmer_id="FR-000000000002", fayda_fan_id="0000000000000001"))
+        with self.assertRaisesRegex(Error, "EXISTING_FAYDA_HELD_BY_OTHER"):
+            await self.submit()
+        self.assertEqual(await self.count(NativeCr), 0)
+        self.assertEqual(await self.count(ledger.FarmerReference), 0)
+
+    async def test_two_local_farmers_matching_fail_closed_as_duplicate(self):
+        async with self.sessions.begin() as session:
+            session.add(Farmer(internal_record_id="by-farmer-id", farmer_id="FR-000000000001"))
+            session.add(Farmer(internal_record_id="by-fayda", farmer_id="FR-000000000002", fayda_fan_id="0000000000000001"))
         with self.assertRaisesRegex(Error, "EXISTING_IDENTITY_AMBIGUOUS"):
             await self.submit()
+        self.assertEqual(await self.count(NativeCr), 0)
+
+    async def test_local_copy_without_the_source_fayda_fails_closed(self):
+        async with self.sessions.begin() as session:
+            session.add(Farmer(internal_record_id="no-fayda", farmer_id="FR-000000000001"))
+        with self.assertRaisesRegex(Error, "EXISTING_FAYDA_DIFFERS"):
+            await self.submit()
+        self.assertEqual(await self.count(NativeCr), 0)
+
+    async def test_inactive_or_unapproved_local_farmer_fails_closed(self):
+        for code, farmer in (
+                ("EXISTING_NOT_ACTIVE", dict(record_status="ARCHIVED")),
+                ("EXISTING_NOT_APPROVED", dict(last_approved_by=""))):
+            async with self.sessions.begin() as session:
+                await session.execute(delete(Farmer))
+                session.add(Farmer(internal_record_id="local", farmer_id="FR-000000000001",
+                                   fayda_fan_id="0000000000000001", **farmer))
+            with self.assertRaisesRegex(Error, code):
+                await self.submit()
         self.assertEqual(await self.count(NativeCr), 0)
 
     async def test_source_person_cannot_be_replaced_for_same_farmer_id(self):

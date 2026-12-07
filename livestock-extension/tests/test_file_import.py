@@ -40,7 +40,7 @@ ANIMAL_ROW = {'ear_tag_id': 'ET0000000013', 'species': 'CATTLE', 'breed': 'BREED
 BASE = {**IDENTITY_ROW, **ANIMAL_ROW}
 RETIRED_REGISTER = '0fd11be9-83d7-5d2e-9dea-e0653add7059'
 ODK_SQL_SHA256 = 'e37a083e4b3d95562870d0f761a896dfd8d5c606403a1717b9bd36b92a61b4a8'
-ODK_TEMPLATE_SHA256 = '9fb6851a25ee4b6dd2eafcf9a5ccaa58a92305db8083dcf5fa648bbb4791764b'
+ODK_TEMPLATE_SHA256 = 'ccbe86642e3dac80f9b553fa1e57dc42bd33b6dcfb5d411024fa2fc558d3bbb1'
 
 
 def sql(folder, name):
@@ -214,9 +214,13 @@ def test_the_rendered_intake_passes_the_finalize_rule_that_refuses_an_intake_wit
     assert required_fields.section_problems(schema, True, [], {}, messages) == ['Livestock details: add at least one row']
     records = render(BASE)['ls_animal_details']
     assert required_fields.section_problems(schema, True, records, {}, messages) == []
-    for column in sorted(ANIMAL_REQUIRED):
+    # Vaccination Status is read-only on the form and derived from the vaccination
+    # records on approval (vaccination_status_service): a row without it is complete.
+    for column in sorted(ANIMAL_REQUIRED - {'vaccination_status'}):
         without = {k: v for k, v in records[0].items() if k != column}
         assert required_fields.section_problems(schema, True, [without], {}, messages), column
+    without = {k: v for k, v in records[0].items() if k != 'vaccination_status'}
+    assert required_fields.section_problems(schema, True, [without], {}, messages) == []
 
 
 def test_farmer_lookup_is_a_typed_fan_with_the_animal_count():
