@@ -38,8 +38,21 @@ MESSAGES = {
         "This registry already links the farmer with {ids} to a different Farmer Registry record. "
         "Ask the administrator to check the farmer's reference before submitting",
     "FARMER_REFERENCE_EXISTING_IDENTITY_AMBIGUOUS":
-        "This registry already holds more than one farmer matching {ids}. "
+        "This registry already holds more than one farmer matching {ids} or their Fayda ID. "
         "Ask the administrator to resolve the duplicate before submitting",
+    "FARMER_REFERENCE_EXISTING_FAYDA_HELD_BY_OTHER":
+        "Another farmer in this registry, with a different Farmer ID, already has the Fayda ID that the "
+        "Farmer Registry holds for the farmer with {ids}. Ask the administrator to find that farmer by the "
+        "Fayda ID in this registry's Farmer list and correct the wrong record, then submit again",
+    "FARMER_REFERENCE_EXISTING_FAYDA_DIFFERS":
+        "This registry's copy of the farmer with {ids} has no Fayda ID, or a different one from the Farmer "
+        "Registry. Ask the administrator to correct the farmer's Fayda ID here, then submit again",
+    "FARMER_REFERENCE_EXISTING_NOT_ACTIVE":
+        "The farmer with {ids} is in this registry but is not active. "
+        "Ask the administrator to check the farmer's record before submitting",
+    "FARMER_REFERENCE_EXISTING_NOT_APPROVED":
+        "The farmer with {ids} is in this registry but their record is not approved yet. "
+        "Submit this intake after that record is approved",
     "FARMER_REFERENCE_SUBMISSION_IDENTITY_CHANGED":
         "The Farmer ID or Fayda ID changed after this intake was linked to a farmer. "
         "Restore the original IDs, or start a new intake for the other farmer",

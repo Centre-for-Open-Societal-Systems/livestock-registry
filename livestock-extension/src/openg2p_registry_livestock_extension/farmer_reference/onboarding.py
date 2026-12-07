@@ -116,10 +116,20 @@ class OnboardingService:
         rows = (await session.execute(select(Farmer).where(match).with_for_update())).scalars().all()
         local_id = None
         if rows:
-            local_farmer_id, local_uid = reference_identity(model_identity(rows[0]), preferred_identifier=uid)
-            if (len(rows) != 1 or local_farmer_id != farmer_id or (uid and local_uid != uid) or
-                    rows[0].record_status != "ACTIVE" or not rows[0].last_approved_at or not rows[0].last_approved_by):
+            # Each refusal names its own cause, so the person submitting is not
+            # told "duplicate" when the local copy is merely out of step.
+            if len(rows) != 1:
                 raise FarmerReferenceError("FARMER_REFERENCE_EXISTING_IDENTITY_AMBIGUOUS")
+            local_farmer_id, local_uid = reference_identity(model_identity(rows[0]), preferred_identifier=uid)
+            if local_farmer_id != farmer_id:
+                # Matched by the Fayda ID alone: another local farmer holds it.
+                raise FarmerReferenceError("FARMER_REFERENCE_EXISTING_FAYDA_HELD_BY_OTHER")
+            if uid and local_uid != uid:
+                raise FarmerReferenceError("FARMER_REFERENCE_EXISTING_FAYDA_DIFFERS")
+            if rows[0].record_status != "ACTIVE":
+                raise FarmerReferenceError("FARMER_REFERENCE_EXISTING_NOT_ACTIVE")
+            if not rows[0].last_approved_at or not rows[0].last_approved_by:
+                raise FarmerReferenceError("FARMER_REFERENCE_EXISTING_NOT_APPROVED")
             local_id = rows[0].internal_record_id
         reference = FarmerReference(reference_id=str(uuid4()), source_system=source.source_system,
             source_record_id=source.source_record_id, farmer_id=farmer_id, uid=uid,

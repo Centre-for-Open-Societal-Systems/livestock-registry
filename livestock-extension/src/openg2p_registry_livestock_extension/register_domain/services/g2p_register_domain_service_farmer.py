@@ -116,6 +116,7 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
             "functional_record_id",
             "farmer_id",
             "fayda_fan_id",
+            "fayda_fin",
             "farmer_name",
             "first_name",
             "middle_name",

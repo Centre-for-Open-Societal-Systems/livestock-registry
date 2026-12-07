@@ -77,6 +77,10 @@ async def resolve_or_wait(session, submission, row, *, lookup=None, interactive=
             "FARMER_REFERENCE_IDENTITY_MISMATCH",
             "FARMER_REFERENCE_SOURCE_ID_MISMATCH",
             "FARMER_REFERENCE_EXISTING_IDENTITY_AMBIGUOUS",
+            "FARMER_REFERENCE_EXISTING_FAYDA_HELD_BY_OTHER",
+            "FARMER_REFERENCE_EXISTING_FAYDA_DIFFERS",
+            "FARMER_REFERENCE_EXISTING_NOT_ACTIVE",
+            "FARMER_REFERENCE_EXISTING_NOT_APPROVED",
             "FARMER_REFERENCE_SUBMISSION_IDENTITY_CHANGED",
         }:
             # A worker cannot repair a declared identity. Preserve the FINAL
