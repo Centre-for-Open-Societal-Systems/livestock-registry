@@ -100,6 +100,16 @@ CREATE FUNCTION pg_temp.gen1_code(list text, val text) RETURNS text LANGUAGE sql
     AND c.new_code IS DISTINCT FROM val
 $$;
 
+-- A text value can hold several codes joined by commas: each is moved on its own and
+-- the value is joined again. NULL when no code in it moves.
+CREATE FUNCTION pg_temp.gen1_codes(list text, val text) RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM unnest(string_to_array(val, ',')) AS e(code)
+                            WHERE pg_temp.gen1_code(list, e.code) IS NOT NULL)
+         THEN (SELECT string_agg(COALESCE(pg_temp.gen1_code(list, a.code), btrim(a.code)), ',' ORDER BY a.n)
+                 FROM unnest(string_to_array(val, ',')) WITH ORDINALITY AS a(code, n))
+         END
+$$;
+
 DO $$
 DECLARE r record;
 BEGIN
@@ -121,12 +131,12 @@ BEGIN
         r.table_name, r.column_name, r.list_id, r.data_type);
       -- A list column written before it was a list holds one code as a JSON string.
       EXECUTE format(
-        'UPDATE %1$I t SET %2$I = to_jsonb(pg_temp.gen1_code(%3$L, t.%2$I::jsonb #>> ''{}''))::%4$s
+        'UPDATE %1$I t SET %2$I = to_jsonb(pg_temp.gen1_codes(%3$L, t.%2$I::jsonb #>> ''{}''))::%4$s
          WHERE jsonb_typeof(t.%2$I::jsonb) = ''string''
-           AND pg_temp.gen1_code(%3$L, t.%2$I::jsonb #>> ''{}'') IS NOT NULL',
+           AND pg_temp.gen1_codes(%3$L, t.%2$I::jsonb #>> ''{}'') IS NOT NULL',
         r.table_name, r.column_name, r.list_id, r.data_type);
     ELSE
-      EXECUTE format('UPDATE %1$I t SET %2$I = pg_temp.gen1_code(%3$L, t.%2$I) WHERE pg_temp.gen1_code(%3$L, t.%2$I) IS NOT NULL',
+      EXECUTE format('UPDATE %1$I t SET %2$I = pg_temp.gen1_codes(%3$L, t.%2$I) WHERE pg_temp.gen1_codes(%3$L, t.%2$I) IS NOT NULL',
                      r.table_name, r.column_name, r.list_id);
     END IF;
   END LOOP;
@@ -156,11 +166,11 @@ SET change_payload = (
   SELECT json_agg(
     CASE WHEN jsonb_typeof(e) = 'object' THEN
       e || COALESCE((
-        SELECT jsonb_object_agg(f.field, pg_temp.gen1_code(f.list_id, e ->> f.field))
+        SELECT jsonb_object_agg(f.field, pg_temp.gen1_codes(f.list_id, e ->> f.field))
         FROM gen1_fields f
         WHERE f.register_id = r.section_register_id
           AND jsonb_typeof(e -> f.field) = 'string'
-          AND pg_temp.gen1_code(f.list_id, e ->> f.field) IS NOT NULL
+          AND pg_temp.gen1_codes(f.list_id, e ->> f.field) IS NOT NULL
       ), '{}'::jsonb)
     ELSE e END
     ORDER BY ord)
@@ -174,6 +184,7 @@ WHERE r.change_request_id = p.change_request_id
     SELECT 1 FROM jsonb_array_elements(p.change_payload::jsonb) x(e)
     JOIN gen1_fields f ON f.register_id = r.section_register_id
     WHERE jsonb_typeof(x.e) = 'object' AND jsonb_typeof(x.e -> f.field) = 'string'
-      AND pg_temp.gen1_code(f.list_id, x.e ->> f.field) IS NOT NULL);
+      AND pg_temp.gen1_codes(f.list_id, x.e ->> f.field) IS NOT NULL);
 
+DROP FUNCTION pg_temp.gen1_codes(text, text);
 DROP FUNCTION pg_temp.gen1_code(text, text);
