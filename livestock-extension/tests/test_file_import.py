@@ -214,9 +214,13 @@ def test_the_rendered_intake_passes_the_finalize_rule_that_refuses_an_intake_wit
     assert required_fields.section_problems(schema, True, [], {}, messages) == ['Livestock details: add at least one row']
     records = render(BASE)['ls_animal_details']
     assert required_fields.section_problems(schema, True, records, {}, messages) == []
-    for column in sorted(ANIMAL_REQUIRED):
+    # Vaccination Status is read-only on the form and derived from the vaccination
+    # records on approval (vaccination_status_service): a row without it is complete.
+    for column in sorted(ANIMAL_REQUIRED - {'vaccination_status'}):
         without = {k: v for k, v in records[0].items() if k != column}
         assert required_fields.section_problems(schema, True, [without], {}, messages), column
+    without = {k: v for k, v in records[0].items() if k != 'vaccination_status'}
+    assert required_fields.section_problems(schema, True, [without], {}, messages) == []
 
 
 def test_farmer_lookup_is_a_typed_fan_with_the_animal_count():
