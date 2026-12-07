@@ -76,3 +76,12 @@ def test_the_patch_matches_the_seed():
     search = re.match(rf"\('{AUDIT_REGISTER}','\[\]','(\[.*?\])',", seed_line).group(1)
     assert f"search_result_schema = '{search}'::json" in patch
     assert {"field_name": "animal_id", "display_label": "Animal ID", "order": 5} in json.loads(search)
+
+
+def test_existing_databases_get_the_animal_id_column():
+    model = (Path(snapshot.__file__).resolve().parents[1] / "models" / "audit_log.py").read_text(encoding="utf-8")
+    assert "animal_id" in model
+    root = Path(__file__).resolve().parents[2]
+    migration = (root / "docker" / "db-seed" / "migrations" / "0016_audit_log_animal_id.sql").read_text(encoding="utf-8")
+    for table in ("g2p_register_audit_logs", "g2p_register_history_audit_logs", "g2p_intake_form_audit_logs"):
+        assert f"ALTER TABLE {table}\n    ADD COLUMN IF NOT EXISTS animal_id VARCHAR;" in migration
