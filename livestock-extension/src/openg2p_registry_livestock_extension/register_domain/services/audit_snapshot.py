@@ -106,6 +106,21 @@ def _diff_fields(before: dict | None, after: dict, valid_columns: set[str]) -> d
     return diff
 
 
+def affected_animal_id(row: dict, before: dict | None) -> str | None:
+    """The animal an audited row is about (E2E TC100): an Animal row's ear tag
+    or, for a flock, its secondary identifier; an event row (vaccination,
+    health, vital, breeding, retagging) names its animal in `ear_tag_id`.
+    The submitted row first, then the stored one (a DELETE carries no
+    values). None for a row that is not about one animal, such as the
+    Livestock holding itself."""
+    for source in (row or {}, before or {}):
+        for key in ("ear_tag_id", "secondary_identifier"):
+            value = source.get(key)
+            if value is not None and str(value).strip():
+                return str(value).strip()
+    return None
+
+
 async def write_audit_snapshot(change_request: G2PRegisterChangeRequest, session) -> None:
     register_definition = await _get_register_definition(change_request.section_register_id, session)
     if register_definition is None or register_definition.register_mnemonic == "AuditLog":
@@ -161,6 +176,7 @@ async def write_audit_snapshot(change_request: G2PRegisterChangeRequest, session
             audit_log_class(
                 link_internal_record_id=change_request.internal_record_id,
                 res_model=register_definition.register_mnemonic,
+                animal_id=affected_animal_id(row, before_dict),
                 action_type=action_type,
                 user_name=actor,
                 changes=json.dumps(
