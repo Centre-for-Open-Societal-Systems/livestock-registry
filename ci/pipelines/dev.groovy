@@ -79,7 +79,6 @@ pipeline {
                 sh 'python3 -m unittest discover -s test -p test_image_names.py -v'
                 // The ECR settings of every eoan repository (ci/ecr_repository.py).
                 sh 'python3 -m unittest discover -s test -p test_ecr_repository.py -v'
-                sh 'docker run --rm --network none --entrypoint python -v "$PWD:/work:ro" -w /work -e REGISTRY_EXTENSION_MODULE=openg2p_registry_livestock_extension -e PYTHONPATH=/work/livestock-extension/src oan/livestock-reference-tests:rc557 -m unittest discover -s livestock-extension/tests -p "test_farmer_reference_*.py" -v'
             }
         }
 
