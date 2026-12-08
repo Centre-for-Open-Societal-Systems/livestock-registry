@@ -54,17 +54,6 @@ def test_existing_databases_get_the_master_from_the_overlay():
             assert "master_register_id" not in _sql(path), path.name
 
 
-def test_migration_copies_farmer_uuid_into_the_link():
-    path = MIGRATIONS / "0014_livestock_link_to_farmer.sql"
-    sql = " ".join(_sql(path).split())
-    assert 'UPDATE "public"."g2p_register_livestocks" l SET link_internal_record_id = l.farmer_uuid' in sql
-    assert 'f.internal_record_id = l.farmer_uuid' in sql
-    assert "g2p_intake_form_livestocks" not in sql and "history" not in sql
-    # After 0013 (animal sex); later migrations may follow it.
-    names = sorted(p.name for p in MIGRATIONS.glob("*.sql"))
-    assert names.index(path.name) == names.index("0013_animal_sex_codes.sql") + 1
-
-
 class Base(DeclarativeBase):
     pass
 

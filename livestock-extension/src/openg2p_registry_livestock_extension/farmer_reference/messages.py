@@ -70,5 +70,3 @@ def explain(code: str, identity: Mapping | None = None) -> str:
     return ("The Farmer Registry check could not be completed. Nothing was submitted. "
             "Check the Farmer ID and Fayda ID and try again; if it keeps failing, tell the administrator.")
 
-
-FARMER_REFERENCE_LINKED = "Farmer reference linked"

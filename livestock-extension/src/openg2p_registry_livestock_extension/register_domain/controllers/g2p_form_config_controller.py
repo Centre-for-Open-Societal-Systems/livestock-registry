@@ -30,8 +30,9 @@ value per fact:
     ]}}}
 
 Same custom-controller pattern as G2PAnimalBulkImportController. Requires a
-staff session (``@require_permissions({})``) and nothing more: the data is
-configuration every staff user already sees in the form.
+staff permission ``register:view``: the data is configuration the form shows to
+the staff who read registers.
+
 """
 
 import logging
@@ -60,7 +61,7 @@ class G2PLivestockFormConfigController(BaseController):
         self.router.tags += ["/livestock/form-config"]
         self.router.add_api_route("/livestock/form-config", self.form_config, methods=["GET", "POST"])
 
-    @require_permissions({})
+    @require_permissions({"register:view"})
     async def form_config(self, request: Request) -> dict:
         species: dict[str, dict] = {}
         intervals: dict[str, int] = {}

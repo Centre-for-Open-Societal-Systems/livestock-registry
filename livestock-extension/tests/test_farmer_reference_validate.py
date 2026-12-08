@@ -152,7 +152,7 @@ def service(validate, rows, monkeypatch, problem):
 
 def good(**kw):
     return SimpleNamespace(**{"farmer_id": FARMER, "fayda_fan_id": None, "fayda_fin": None,
-                              "farmer_reference_status": None, **kw})
+                              **kw})
 
 
 def validated(validate, monkeypatch, rows, problem=None):
@@ -190,7 +190,7 @@ def test_submit_links_the_intake_by_the_normalized_ids(validate, monkeypatch):
     session = SimpleNamespace(flush=lambda: asyncio.sleep(0, flushed.append(1)))
     assert submitted(validate, monkeypatch, [row], None, session) == "finalized"
     assert (row.farmer_id, row.fayda_fan_id, row.fayda_fin) == (FARMER, FAN, "")
-    assert row.farmer_reference_status == "Farmer reference linked" and flushed
+    assert flushed
     assert _Base.calls[0][2]["required_checked"] is True
 
 
@@ -199,7 +199,7 @@ def test_submit_is_refused_with_the_sentence_and_does_not_continue(validate, mon
     with pytest.raises(_Registry) as refused:
         submitted(validate, monkeypatch, [row], ("FARMER_NOT_FOUND", "No farmer with these IDs."))
     assert refused.value.message == "No farmer with these IDs." and refused.value.code == "INVALID_REQUEST"
-    assert _Base.calls == [] and row.farmer_reference_status is None
+    assert _Base.calls == []
 
 
 @pytest.mark.parametrize("rows", [[], [good(), good()]])

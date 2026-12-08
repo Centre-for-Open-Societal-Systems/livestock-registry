@@ -32,7 +32,7 @@ DECLARE result jsonb; child record; part jsonb; widget_id text;
 BEGIN
   IF jsonb_typeof(node) = 'object' AND node ? 'widget' THEN
     widget_id := node->>'widget-id';
-    IF widget_id = ANY(ARRAY['farmer_id','fayda_fin','fayda_fan_id','farmer_reference_status']) THEN
+    IF widget_id = ANY(ARRAY['farmer_id','fayda_fin','fayda_fan_id']) THEN
       IF seen ? widget_id THEN
         RETURN jsonb_build_object('node', NULL, 'seen', seen, 'omit', true);
       END IF;
@@ -67,7 +67,7 @@ DO $$ BEGIN
       FROM g2p_register_sections s, jsonb_path_query(s.section_ui_schema, 'strict $.**') w
       WHERE s.section_id IN ('livestock_livestock_record_section_01','livestock_intake_identity_section_01')
         AND jsonb_typeof(w) = 'object' AND w ? 'widget'
-        AND w->>'widget-id' IN ('farmer_id','fayda_fin','fayda_fan_id','farmer_reference_status')
+        AND w->>'widget-id' IN ('farmer_id','fayda_fin','fayda_fan_id')
       GROUP BY s.section_id, w->>'widget-id' HAVING count(*) <> 1) THEN
     RAISE EXCEPTION 'Registered and intake identity controls must occur exactly once per section';
   END IF;

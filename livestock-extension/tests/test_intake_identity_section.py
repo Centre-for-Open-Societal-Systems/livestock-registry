@@ -76,6 +76,5 @@ class IntakeIdentitySectionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(row.farmer_id, "FR-000000000001")
             self.assertEqual(row.fayda_fin, "001234567890")
             self.assertIsNone(row.fayda_fan_id)
-            self.assertIsNone(row.farmer_uuid)
             self.assertEqual(submission.draft_status, "DRAFT")
             self.assertEqual(await session.scalar(select(func.count()).select_from(G2PRegisterChangeRequest)), 0)

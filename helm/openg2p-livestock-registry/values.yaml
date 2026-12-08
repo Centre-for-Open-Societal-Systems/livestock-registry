@@ -425,16 +425,16 @@ farmerReference:
     uid_query_field: foundational_id
     fin_query_field: foundational_id
 
-# Sample approvers sign in with registry.global.aweApproverUserPassword (the platform default, `pass`).
-# keycloak-init creates them with it as a temporary password and never updates an existing user; this
-# post-install/upgrade hook makes it the permanent password for the users listed here
-# (templates/sample-approver-password.yaml). An empty aweApproverUserPassword turns it off.
+# Sample approvers (a sample-data environment only): off unless explicitly enabled. When enabled, the
+# listed users sign in with registry.global.aweApproverUserPassword, which the environment must set to its
+# own value (the platform chart's built-in default is not a password to rely on). keycloak-init creates them
+# with it as a temporary password and never updates an existing user; this post-install/upgrade hook makes
+# it the permanent password for the users listed here (templates/sample-approver-password.yaml). An empty
+# aweApproverUserPassword or an empty users list renders nothing.
 sampleApproverPassword:
-  enabled: true
+  enabled: false
   realm: staff
-  users:
-    - alex.carter
-    - nina.patel
+  users: []
   image: python:3.11.14-slim
   imagePullSecrets: []
   waitSeconds: 600

@@ -18,7 +18,7 @@ from ..fayda_id_view import FaydaIdMixin
 from ..intake_upsert_hook import IntakeUpsertHook
 from ..required_intake import RequiredFieldsMixin
 from .configuration import configured_lookup
-from .messages import FARMER_REFERENCE_LINKED, UNAVAILABLE, explain
+from .messages import UNAVAILABLE, explain
 from .profile import FarmerReferenceError, IDENTITY_FIELDS, intake_identity
 
 _logger = logging.getLogger("oan-farmer-reference-validate")
@@ -114,7 +114,6 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
             # The link: the normalized IDs the Farmer Registry confirmed.
             for field, value in intake_identity(_identity(row)).items():
                 setattr(row, field, value)
-            row.farmer_reference_status = FARMER_REFERENCE_LINKED
             await session.flush()
         return await super().finalize_submission_with_session(submission_id, session, finalized_by,
             bearer_token=bearer_token, requester_sub=requester_sub, required_checked=True)
