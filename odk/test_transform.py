@@ -91,14 +91,14 @@ def main():
             check(a["gender"] in ("SEX_MALE", "SEX_FEMALE", "SEX_MIXED"), f"{name}: animal gender {a['gender']!r}", failures)
         for h in out["ls_health_event_details"]:
             d = h["disease_type"]
-            check(d is None or d in DISEASES, f"{name}: health disease {d!r} not a registry code", failures)
+            check(d is None or (isinstance(d, list) and all(c in DISEASES for c in d)), f"{name}: health disease {d!r} not a list of registry codes", failures)
             check(h["event_type"] == "DISEASE" or d is None, f"{name}: {h['event_type']} health event carries disease {d!r}", failures)
             check(h["location"] in LOCATIONS, f"{name}: health location {h['location']!r}", failures)
         for v in out["ls_vaccination_details"]:
             check(v["vaccine_type"].startswith("VACCINE_TYPE_"), f"{name}: vaccine {v['vaccine_type']!r} not a registry code", failures)
         for e in out["ls_vital_event_details"]:
             d = e["disease_type"]
-            check(d is None or d in DISEASES, f"{name}: vital disease {d!r} not a registry code", failures)
+            check(d is None or (isinstance(d, list) and all(c in DISEASES for c in d)), f"{name}: vital disease {d!r} not a list of registry codes", failures)
             if e["event_type"] == "BIRTH":
                 check(e["offspring_gender"] in ("SEX_MALE", "SEX_FEMALE", "SEX_MIXED"), f"{name}: birth offspring_gender {e['offspring_gender']!r}", failures)
             else:
@@ -124,8 +124,8 @@ def main():
     animal["species_id"] = "cattle"
     out = render(template, base)
     got = [e["disease_type"] for e in out["ls_vital_event_details"] if e["event_type"] == "DISEASE"]
-    want = ["cbpp", "fmd", "LIVESTOCK_DISEASE_GUMBORO_DISEASE", "bovine_tuberculosis", "sgp", "lsd", "ppr",
-            "african_horse_sickness"]
+    want = [["cbpp"], ["fmd"], ["LIVESTOCK_DISEASE_GUMBORO_DISEASE"], ["bovine_tuberculosis"], ["sgp"], ["lsd"], ["ppr"],
+            ["african_horse_sickness"]]
     check(got == want, f"disease mapping: {got} != {want}", failures)
     birth = [e for e in out["ls_vital_event_details"] if e["event_type"] == "BIRTH"][0]
     check(birth["offspring_gender"] == "SEX_MALE", f"sex_of_offspring male -> {birth['offspring_gender']!r}", failures)
@@ -138,7 +138,16 @@ def main():
     # An unknown disease is passed through untouched, so the registry rejects it with its own message.
     animal["vital_events"] = [{"vital_event_type": "disease", "date": "2026-10-01", "disease_details": {"disease_type": "not_a_disease"}}]
     out = render(template, base)
-    check(out["ls_vital_event_details"][0]["disease_type"] == "not_a_disease", "unknown disease was relabelled", failures)
+    check(out["ls_vital_event_details"][0]["disease_type"] == ["not_a_disease"], "unknown disease was relabelled", failures)
+    # Several diseases ticked on one event (select_multiple, space separated): each mapped, repeats dropped, order kept.
+    animal["vital_events"] = [{"vital_event_type": "disease", "date": "2026-10-01",
+                               "disease_details": {"disease_type": "foot_and_mouth_disease anthrax fmd"}}]
+    animal["health_events"] = [{"health_event_type": "disease", "date_onset": "2026-10-01",
+                                "disease_type": "lumpy_skin_disease peste_des_petits_ruminants"}]
+    out = render(template, base)
+    check(out["ls_vital_event_details"][0]["disease_type"] == ["fmd", "anthrax"], f"several vital diseases -> {out['ls_vital_event_details'][0]['disease_type']!r}", failures)
+    got_h = [h["disease_type"] for h in out["ls_health_event_details"] if h["event_type"] == "DISEASE"]
+    check(got_h == [["lsd", "ppr"]], f"several health diseases -> {got_h!r}", failures)
 
     check_breed_map(template, base, failures)
     check_without_fayda(template, base, failures)
