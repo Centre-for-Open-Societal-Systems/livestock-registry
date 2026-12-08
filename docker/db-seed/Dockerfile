@@ -33,7 +33,9 @@ COPY --chmod=755 docker/db-seed/load_sample_data.py /seed/
 # The sample loader asks the Farmer Registry for each sample person's Farmer ID with the application's own
 # lookup (the code Validate and Submit use), so the same files are copied here and configured by the same
 # REGISTRY_FARMER_REFERENCE_* settings (supplied by Helm).
-RUN pip install --no-cache-dir "httpx>=0.27,<1" "pyjwt[crypto]>=2.8,<3"
+# The base image marks its Python as externally managed (PEP 668); this image only runs the seed job, so the
+# two libraries go into that Python directly.
+RUN pip install --no-cache-dir --break-system-packages "httpx>=0.27,<1" "pyjwt[crypto]>=2.8,<3"
 COPY livestock-extension/src/openg2p_registry_livestock_extension/farmer_reference/__init__.py /seed/farmer_reference/__init__.py
 COPY livestock-extension/src/openg2p_registry_livestock_extension/farmer_reference/configuration.py /seed/farmer_reference/configuration.py
 COPY livestock-extension/src/openg2p_registry_livestock_extension/farmer_reference/lookup.py /seed/farmer_reference/lookup.py
