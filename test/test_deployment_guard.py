@@ -16,7 +16,7 @@ class DeploymentGuardTests(unittest.TestCase):
     def setUp(self):
         env=[{'name':guard.PREFIX+name,'value':'verification'} for name in guard.REQUIRED]
         for item in env:
-            if item['name'].endswith(('DCI_URL','AWE_TOKEN_URL')): item['value']='https://verification.invalid/native'
+            if item['name'].endswith('DCI_URL'): item['value']='https://verification.invalid/native'
         env += [{'name':guard.PREFIX+name,'value':'/config/'+name} for name in guard.FILES]
         secret={'secretName':'verification-secret','items':[{'key':name,'path':name} for name in guard.FILES]}
         container={'env':env,'volumeMounts':[{'name':'config','mountPath':'/config','readOnly':True}]}
@@ -33,13 +33,11 @@ class DeploymentGuardTests(unittest.TestCase):
         self.assertEqual(len(result['deployments']),3)
         self.assertTrue(result['liveSecretsChecked'])
 
-    def test_old_setting_names_are_still_accepted(self):
+    def test_old_setting_names_are_no_longer_accepted(self):
         for item in self.items:
             for entry in item['spec']['template']['spec']['containers'][0]['env']:
-                entry['name']=guard.LEGACY_PREFIX+entry['name'][len(guard.PREFIX):]
-        data={name:base64.b64encode(b'non-secret-test-fixture').decode() for name in guard.FILES}
-        result=guard.check(self.items,'registry','verification',lambda ns,name:{'metadata':{'namespace':ns},'data':data})
-        self.assertEqual(len(result['deployments']),3)
+                entry['name']='COSS_FARMER_'+entry['name'][len(guard.PREFIX):]
+        with self.assertRaisesRegex(AssertionError,'setting missing'): guard.check(self.items,'registry','verification')
 
     def test_missing_worker_configuration_is_rejected(self):
         self.items[1]['spec']['template']['spec']['containers'][0]['env'].pop()

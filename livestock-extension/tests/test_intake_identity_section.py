@@ -39,7 +39,7 @@ class IntakeIdentitySectionTests(unittest.IsolatedAsyncioTestCase):
             G2PRegisterSection,
             G2PRegisterUITabSection,
         )
-        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.native")
+        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
         models = native.domain_models()
         paths = sorted((ROOT/"meta_data"/"register-metadata").glob("*.sql"))
         split = next(path for path in paths if path.name == "zzzzzzz_identity_section_split.sql")

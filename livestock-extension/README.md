@@ -37,33 +37,23 @@ here carries only the identity needed to attach livestock to a person — the
 externally issued `farmer_id` and `fayda_fan_id` alongside the internally
 generated functional ID, plus name, sex and contact.
 
-The livestock holding repeats those identifiers (`farmer_uuid`, `farmer_id`,
-`fayda_fan_id`, and a denormalised `farmer_name`) so a holding can be read
-without a join, and mirrors the Fayda FAN into the platform's
-`link_foundational_id` — the column that exists for "this record belongs to a
-person held elsewhere".
+The livestock holding names its farmer by `farmer_id` (and the optional
+`fayda_fan_id` / `fayda_fin`), checked against the Farmer Registry at Submit. The holding keeps
+a denormalised `farmer_name` column but nothing fills it from the Farmer Registry.
 
 `farmer_id` is validated as `FR-` followed by exactly ten digits (or exactly twelve, for IDs issued earlier) in both
 the Farmer and Livestock register services, e.g. `FR-1234567890` or `FR-123456789012`.
 
-### Enriched from the Farmer Registry
+### Farmer check and link
 
-When staff submit (finalize) an intake form whose Farmer section has a Farmer
-ID, the registry looks that farmer up in the Farmer Registry and overwrites the
-typed first / middle / last name, gender, date of birth and mobile number with
-the Farmer Registry's values (`farmer_registry_enrichment.py`, called from
-`G2PRegisterDomainServiceFarmer.pre_finalize`, a hook added by
-`docker/staff-api/core-patches/apply_patches.py` Fix 7). Saving a section does
-not call the Farmer Registry. The lookup is a DCI
-`idtype-value` search signed with this registry's partner key from Partner
-Management, carrying a freshly signed consent object for the Consent Manager.
-Only the cleaned fields are kept; the raw response is not stored.
-
-It applies to web intake only (ODK and File Import do not pass through that
-hook), is off unless `FARMER_REGISTRY_ENRICHMENT_ENABLED=true` (see the
-`FARMER_REGISTRY_*` settings in `docker-compose.yml` / the chart values), and
-fails open: if the Farmer Registry is unreachable, rejects the call, or does
-not return exactly one farmer, the operator's entries stand.
+The livestock registry only (a) checks that the farmer exists and is approved in the Farmer
+Registry and (b) links the record to that farmer by Farmer ID (`FR-` plus 10 or 12 digits); a
+Fayda ID (FIN 12 or FAN 16 digits) is optional. Validate runs the check read only; Submit runs
+it again and stores the normalised IDs (`farmer_reference/validate.py`). The lookup is a
+signed, consent-carrying `POST /dci/registry/sync/search` to the Farmer Registry Partner API
+(`farmer_reference/lookup.py`); the response signature is verified against the pinned source key.
+Nothing else of the farmer's record is read or kept. Configuration is `REGISTRY_FARMER_REFERENCE_*`
+(see `farmer_reference/configuration.py`).
 
 ### Two identifiers for a holding
 
@@ -100,8 +90,6 @@ VERIFIED on that approval).
   woreda on the record ("select the woreda"), or no Woreda Approver for it ("ask
   the administrator to give a staff member the role and a data policy"). There
   is no fallback to another level or place.
-- The Farmer identity section keeps its own Farmer reference policy
-  (`zzz_farmer_reference_awe.sql`).
 
 ### Catalogues and lookups
 

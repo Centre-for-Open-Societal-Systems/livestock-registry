@@ -1,4 +1,4 @@
-"""What the person submitting an intake is told when its Farmer cannot be used.
+"""What the person submitting an intake is told when its farmer cannot be found in the Farmer Registry.
 
 Every message says what is wrong and what to do. Codes stay in logs; the
 submitter sees the sentence. A message that is already a sentence (field
@@ -19,8 +19,6 @@ _TRY_AGAIN = "Nothing was submitted. Try again in a few minutes; if it keeps fai
 MESSAGES = {
     "FARMER_REFERENCE_FARMER_ID_REQUIRED":
         "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 digits, or 12 for older IDs)",
-    "FARMER_REFERENCE_SOURCE_IDENTITY_REQUIRED":
-        "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 digits, or 12 for older IDs)",
     "FARMER_REFERENCE_INVALID_FARMER_ID":
         "Farmer ID: enter FR- followed by exactly 10 digits (or exactly 12 for older IDs), preserving leading zeroes",
     "FARMER_REFERENCE_INVALID_UID":
@@ -32,43 +30,8 @@ MESSAGES = {
         "Submit this intake after the farmer's registration is approved",
     "FARMER_REFERENCE_IDENTITY_MISMATCH":
         "The Farmer ID and Fayda ID belong to different farmers in the Farmer Registry ({ids}). " + _CHECK_IDS,
-    "FARMER_REFERENCE_FARMER_ID_MISMATCH":
-        "The Farmer ID and Fayda ID belong to different farmers in the Farmer Registry ({ids}). " + _CHECK_IDS,
-    "FARMER_REFERENCE_SOURCE_ID_MISMATCH":
-        "This registry already links the farmer with {ids} to a different Farmer Registry record. "
-        "Ask the administrator to check the farmer's reference before submitting",
-    "FARMER_REFERENCE_EXISTING_IDENTITY_AMBIGUOUS":
-        "This registry already holds more than one farmer matching {ids} or their Fayda ID. "
-        "Ask the administrator to resolve the duplicate before submitting",
-    "FARMER_REFERENCE_EXISTING_FAYDA_HELD_BY_OTHER":
-        "Another farmer in this registry, with a different Farmer ID, already has the Fayda ID that the "
-        "Farmer Registry holds for the farmer with {ids}. Ask the administrator to find that farmer by the "
-        "Fayda ID in this registry's Farmer list and correct the wrong record, then submit again",
-    "FARMER_REFERENCE_EXISTING_FAYDA_DIFFERS":
-        "This registry's copy of the farmer with {ids} has no Fayda ID, or a different one from the Farmer "
-        "Registry. Ask the administrator to correct the farmer's Fayda ID here, then submit again",
-    "FARMER_REFERENCE_EXISTING_NOT_ACTIVE":
-        "The farmer with {ids} is in this registry but is not active. "
-        "Ask the administrator to check the farmer's record before submitting",
-    "FARMER_REFERENCE_EXISTING_NOT_APPROVED":
-        "The farmer with {ids} is in this registry but their record is not approved yet. "
-        "Submit this intake after that record is approved",
-    "FARMER_REFERENCE_SUBMISSION_IDENTITY_CHANGED":
-        "The Farmer ID or Fayda ID changed after this intake was linked to a farmer. "
-        "Restore the original IDs, or start a new intake for the other farmer",
-    "FARMER_REFERENCE_PENDING_IDENTITY_CHANGED":
-        "The farmer with {ids} is already awaiting approval with a different Fayda ID. "
-        "Use the Fayda ID of that pending registration, or wait for its approval",
-    "FARMER_REFERENCE_LOCAL_IDENTITY_UPDATE_REQUIRED":
-        "The farmer's Fayda ID changed in the Farmer Registry. Wait for the farmer's update to be approved "
-        "in this registry, then submit again",
-    "FARMER_REFERENCE_DEPENDENCY_REJECTED":
-        "Adding the farmer with {ids} to this registry was rejected. "
-        "Check the IDs, or ask the approver why, before submitting again",
     "FARMER_REFERENCE_LOOKUP_UNAVAILABLE":
         "The Farmer Registry could not be reached to check the farmer. " + _TRY_AGAIN,
-    "FARMER_REFERENCE_LOOKUP_EXPIRED":
-        "The Farmer Registry's answer arrived too late to be used. " + _TRY_AGAIN,
     "FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED":
         "Farmer lookups are not configured in this registry, so the farmer cannot be checked. "
         "Ask the administrator to set the Farmer Registry connection",
@@ -77,11 +40,10 @@ MESSAGES = {
 # The lookup could not reach or trust the Farmer Registry: nothing is wrong
 # with what was entered.
 UNAVAILABLE = {
-    "FARMER_REFERENCE_LOOKUP_UNAVAILABLE", "FARMER_REFERENCE_LOOKUP_EXPIRED",
+    "FARMER_REFERENCE_LOOKUP_UNAVAILABLE",
     "FARMER_REFERENCE_RESPONSE_REJECTED", "FARMER_REFERENCE_RESPONSE_SIGNATURE_INVALID",
     "FARMER_REFERENCE_RESPONSE_TOO_LARGE", "FARMER_REFERENCE_SOURCE_CONTRACT_INCOMPLETE",
-    "FARMER_REFERENCE_INVALID_SOURCE_TIMESTAMP", "FARMER_REFERENCE_INVALID_PROFILE",
-    "FARMER_REFERENCE_INVALID_VERIFIED_SNAPSHOT", "FARMER_REFERENCE_UNSAFE_SIGNATURE_ALGORITHM",
+    "FARMER_REFERENCE_INVALID_SOURCE_TIMESTAMP", "FARMER_REFERENCE_UNSAFE_SIGNATURE_ALGORITHM",
 }
 
 
@@ -97,52 +59,16 @@ def _ids(identity: Mapping | None) -> str:
     return " and ".join(parts) or "these IDs"
 
 
-def explain(code: str, identity: Mapping | None = None, *, held=False) -> str:
+def explain(code: str, identity: Mapping | None = None) -> str:
     if not code.startswith("FARMER_REFERENCE_"):
         return code
     if code in MESSAGES:
-        text = MESSAGES[code].format(ids=_ids(identity))
-    elif code in UNAVAILABLE:
-        text = "The Farmer Registry's answer about the farmer could not be verified. " + _TRY_AGAIN
-    else:
-        _logger.warning("Farmer reference message missing for %s", code)
-        text = ("The Farmer Registry check could not be completed. Nothing was submitted. "
-                "Check the Farmer ID and Fayda ID and try again; if it keeps failing, tell the administrator.")
-    if held:
-        # Ingestion has already saved the intake; the staff refusal wording
-        # must not say otherwise in the durable worker diagnostic.
-        text = text.replace("Nothing was submitted.", "This intake is saved and held.")
-    return text
+        return MESSAGES[code].format(ids=_ids(identity))
+    if code in UNAVAILABLE:
+        return "The Farmer Registry's answer about the farmer could not be verified. " + _TRY_AGAIN
+    _logger.warning("Farmer reference message missing for %s", code)
+    return ("The Farmer Registry check could not be completed. Nothing was submitted. "
+            "Check the Farmer ID and Fayda ID and try again; if it keeps failing, tell the administrator.")
 
 
-# What the intake list shows (register ingest error text) and the intake's
-# Farmer reference status while an approved intake waits for the Farmer ADD.
-WAITING_FOR_FARMER_APPROVAL = "Approved, waiting for Farmer approval"
-FARMER_APPROVAL_REJECTED = (
-    "Approved, but the Farmer registration was rejected, so this record was not added. "
-    "Check the Farmer ID and Fayda ID, or ask the approver why, and submit a new intake"
-)
-FARMER_REFERENCE_MISSING = (
-    "Approved, but no Farmer registration is linked to this intake, so this record was not added. "
-    "Ask the administrator to check the intake"
-)
 FARMER_REFERENCE_LINKED = "Farmer reference linked"
-# Before the intake is approved: the Farmer is itself awaiting approval.
-FARMER_REFERENCE_AWAITING = "Farmer reference awaiting approval; the record will be added after that approval"
-FARMER_LOOKUP_PENDING = "Waiting for the Farmer lookup; the record will be added once the farmer is found and approved"
-
-# Values written before readable text replaced the codes; still recognised so
-# intakes already held keep being released.
-LEGACY_WAITING = "FARMER_REFERENCE_DEPENDENCY_PENDING"
-
-
-def is_waiting_text(value) -> bool:
-    return value in (WAITING_FOR_FARMER_APPROVAL, FARMER_LOOKUP_PENDING, LEGACY_WAITING)
-
-
-def held_text(reference, pending_lookup) -> str:
-    """Text for an approved intake whose record cannot be added yet."""
-    if reference is None:
-        return WAITING_FOR_FARMER_APPROVAL if pending_lookup is not None and pending_lookup.state == "PENDING" \
-            else FARMER_REFERENCE_MISSING
-    return FARMER_APPROVAL_REJECTED if reference.state == "REJECTED" else WAITING_FOR_FARMER_APPROVAL

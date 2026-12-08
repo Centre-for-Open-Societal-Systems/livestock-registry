@@ -27,7 +27,7 @@ test "$(grep -c 'kind: Job' "$out")" -eq 1
 grep -q 'helm.sh/hook: post-install,post-upgrade' "$out"
 grep -q 'name: livestock-connector-definitions$' "$out"
 grep -q 'name: CD_0_WEBHOOK_SECRET$' "$out"
-grep -q 'farmer-registry.farmer-profile.changed.v1' "$out"
+grep -q 'Livestock ODK Central' "$out"
 helm lint chart -f livestock-connector.values.yaml -f definitions.staging.yaml > /dev/null
 # Staging: the release values plus the digests the staging pipeline writes (any digests here).
 staging=$(mktemp)

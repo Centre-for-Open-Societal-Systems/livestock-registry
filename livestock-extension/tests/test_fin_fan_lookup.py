@@ -187,45 +187,6 @@ def test_authenticated_no_match_is_distinct_from_a_trusted_reference(client):
         client.verify_response(body, request, None, None, fin=FIN, now=NOW)
 
 
-def test_update_can_rotate_fin_only_on_the_same_immutable_source_person(client):
-    request = client.build_request(
-        FARMER, fin=FIN, source_record_id="synthetic-person", now=NOW
-    )
-    changed = "009999999999"
-    body = signed(client, request, foundational_id=changed)
-    result = client.verify_response(
-        body,
-        request,
-        FARMER,
-        None,
-        fin=FIN,
-        now=NOW,
-        expected_source_record_id="synthetic-person",
-    )
-    assert result.profile["fayda_fin"] == changed
-    with pytest.raises(profile.FarmerReferenceError, match="SOURCE_ID_MISMATCH"):
-        client.verify_response(
-            body,
-            request,
-            FARMER,
-            None,
-            fin=FIN,
-            now=NOW,
-            expected_source_record_id="another-person",
-        )
-
-
-def test_record_contract_old_positional_arguments_keep_their_meaning():
-    contract = lookup.RecordContract(
-        "id", "farmer", "fan", "approved", "status", "source", {}
-    )
-    assert (
-        contract.approved_at == "approved"
-        and contract.status == "status"
-        and contract.fin == "foundational_id"
-    )
-
-
 def test_farmer_id_alone_is_the_query_and_the_consent_subject(client):
     # A farmer without a Fayda ID is looked up by the Farmer ID only.
     request = client.build_request(FARMER, now=NOW)
@@ -251,7 +212,6 @@ def test_farmer_without_a_fayda_id_is_verified_by_farmer_id(client, foundational
         signed(client, request, foundational_id=foundational_id), request, FARMER, None, now=NOW
     )
     assert result.profile == {"farmer_id": FARMER}
-    assert profile.reference_identity(result.profile) == (FARMER, None)
 
 
 def test_farmer_id_lookup_keeps_the_fayda_id_the_source_holds(client):

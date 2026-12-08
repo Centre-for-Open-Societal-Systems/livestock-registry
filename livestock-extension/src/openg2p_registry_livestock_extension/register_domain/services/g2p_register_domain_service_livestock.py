@@ -52,13 +52,10 @@ def _stage_order_to_state():
 
 # Livestock's own register_id and Farmer's, from g2p_register_definitions.sql.
 # Livestock is a child register of Farmer (Livestock's master_register_id is
-# Farmer's register_id). The Livestock intake form has no Farmer section, so
-# the platform never links the two while the form is saved: the farmer comes
-# from the Farmer reference lookup (farmer_reference/pending.py sets the intake
-# row's farmer_uuid). post_approve/post_ingest below check that farmer_uuid
-# names an approved Farmer, copy its identity onto the live record, and set
-# the platform's parent link, link_internal_record_id, to the same Farmer
-# (farmer_reference/projection.py).
+# Farmer's register_id). A Livestock record names its farmer by farmer_id (the
+# Farmer Registry's Farmer ID), checked against the Farmer Registry at Submit
+# (farmer_reference/validate.py). The platform's parent link,
+# link_internal_record_id, is set only when this registry also holds that farmer.
 LIVESTOCK_REGISTER_ID = "997676d3-7008-59f9-b23e-613ad79bbb08"
 FARMER_REGISTER_ID = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
 
@@ -182,7 +179,7 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
             return
         # A Location edit writes the dropdowns' ids; refresh the names from them.
         await sync_admin_area(livestock)
-        await self._sync_farmer_identity(livestock, session)
+        await self._link_local_farmer(livestock, session)
 
     async def post_approval_stage(
         self, submission, stage_order: int | None, event_type: str, session
@@ -239,24 +236,18 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
         )
 
     async def post_ingest(self, register_id: str, register_row, session) -> None:
-        """Require an approved stable Farmer dependency before ingest commits.
-
-        No sibling-submission or ID-pair fallback may choose a Farmer owner.
-        Onboarding/link migration must supply the verified farmer_uuid first.
-        """
         if register_id != LIVESTOCK_REGISTER_ID:
             return
         mark_verified(register_row)
         await sync_admin_area(register_row)
-        await self._sync_farmer_identity(register_row, session)
+        await self._link_local_farmer(register_row, session)
         from .domain_validation_utils import refresh_total_animals
 
         await refresh_total_animals(session, register_row.internal_record_id)
 
-    async def _sync_farmer_identity(self, livestock, session) -> None:
-        from ...farmer_reference.projection import refresh_domain_on_ingest
-        farmer_model = _extension_models().G2PRegisterFarmer
-        await refresh_domain_on_ingest(session, farmer_model, livestock)
+    async def _link_local_farmer(self, livestock, session) -> None:
+        from ...farmer_reference.link import link_local_farmer
+        await link_local_farmer(session, _extension_models().G2PRegisterFarmer, livestock)
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing search text for livestock record")

@@ -42,7 +42,7 @@ class IntakeUpsertHookNativeTests(unittest.IsolatedAsyncioTestCase):
             G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection,
             G2PRegisterDefinition, G2PRegisterSection)
         from sqlalchemy import text
-        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.native")
+        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
         self.service = native.G2PIntakeFormDataService.get_component()
         # The checks that do not need the submission (species codes, formats)
         # have their own tests; here only the post-save checks are under test.
