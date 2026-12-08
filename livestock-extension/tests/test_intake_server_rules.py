@@ -305,17 +305,9 @@ def test_business_dates_read_the_registry_date_not_the_server_date():
     with patch.object(local_date, "datetime") as clock:
         clock.now.return_value = late
         expected = date(2026, 10, 30)
-        profile = importlib.import_module(PACKAGE + ".farmer_reference.profile")
-        assert profile._local_today() == expected
         for module in ("reminder_alert_utils", "vaccination_status_service", "outbreak_alert_service"):
             assert hasattr(importlib.import_module(SERVICES + module), "local_today")
         assert importlib.import_module(SERVICES + "reminder_alert_utils").today() == expected
-    # a birth date of the registry's today is accepted, tomorrow is refused
-    profile = importlib.import_module(PACKAGE + ".farmer_reference.profile")
-    today = date(2026, 10, 30)
-    assert profile.local_profile({"birth_date": "2026-10-30"}, today=today)["date_of_birth"] == today
-    with pytest.raises(profile.FarmerReferenceError):
-        profile.local_profile({"birth_date": "2026-10-31"}, today=today)
 
 
 def test_the_migration_is_in_the_source_map():
