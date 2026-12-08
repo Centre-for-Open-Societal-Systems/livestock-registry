@@ -42,7 +42,7 @@ No registry code was modified in runs 1 and 2. Fixes found in run 3 are in their
 
 - No platform patches: behaviour comes from registered service subclasses, `ui/staff-ui/overrides`, metadata seeds and `CELERY_IMPORTS`.
 - Farmer linkage: the intake carries only Farmer ID and Fayda FIN/FAN. On submit a signed DCI lookup verifies the farmer; a new farmer gets a Farmer ADD change request, an approved farmer is reused ("Farmer reference linked"). Kafka UPDATE change requests are wired (not testable locally).
-- Approval: default OpenG2P pattern, two sequential stages with fixed reviewers (`*.default` policies, `on_empty=block`). The geographic routing tested in run 1 is deferred (`configuration/deferred-geographic/`). Reviewers on dev are configuration (Asmit, 28 Oct).
+- Approval: default OpenG2P pattern, two sequential stages with fixed reviewers (`*.default` policies, `on_empty=block`). The geographic routing tested in run 1 was removed. Reviewers on dev are configuration (Asmit, 28 Oct).
 - Location: one native `geo-hierarchy` widget with a holding-location map (#88), values from Master Data P-codes.
 - Fayda eSignet verification popup with read-only FIN; manual FAN works without a provider.
 - Field format rules (names, Farmer ID `FR-` + 10 digits (or 12 for older IDs), FAN 16, FIN 12, dates) and extension unit tests.
