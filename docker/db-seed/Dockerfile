@@ -30,6 +30,14 @@ ARG OPENG2P_DATA_REPO=https://github.com/Centre-for-Open-Societal-Systems/openg2
 ARG OPENG2P_DATA_REF=6fd66b59b792980e32121587c33252b9d43275d0
 RUN rm -rf /openg2p-data && mkdir -p /openg2p-data && cd /openg2p-data     && git init -q && git remote add origin ${OPENG2P_DATA_REPO}     && git fetch -q --depth 1 origin ${OPENG2P_DATA_REF} && git checkout -q FETCH_HEAD     && rm -rf .git
 COPY --chmod=755 docker/db-seed/load_sample_data.py /seed/
+# The sample loader asks the Farmer Registry for each sample person's Farmer ID with the application's own
+# lookup (the code Validate and Submit use), so the same files are copied here and configured by the same
+# REGISTRY_FARMER_REFERENCE_* settings (supplied by Helm).
+RUN pip install --no-cache-dir "httpx>=0.27,<1" "pyjwt[crypto]>=2.8,<3"
+COPY livestock-extension/src/openg2p_registry_livestock_extension/farmer_reference/__init__.py /seed/farmer_reference/__init__.py
+COPY livestock-extension/src/openg2p_registry_livestock_extension/farmer_reference/configuration.py /seed/farmer_reference/configuration.py
+COPY livestock-extension/src/openg2p_registry_livestock_extension/farmer_reference/lookup.py /seed/farmer_reference/lookup.py
+COPY livestock-extension/src/openg2p_registry_livestock_extension/farmer_reference/profile.py /seed/farmer_reference/profile.py
 # The image is the platform's db-seed with the Livestock extension's metadata,
 # AWE policies and templates in place of the reference extension's. The native
 # entrypoint applies the whole tree (meta_data, awe_meta_data, templates).

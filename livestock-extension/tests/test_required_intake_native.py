@@ -34,12 +34,12 @@ def animal_schema():
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
 class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.fixture = importlib.import_module("test_farmer_reference_native").NativeReferenceTests()
+        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
         from openg2p_registry_core.models import (
             G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection,
             G2PRegisterDefinition, G2PRegisterSection)
-        self.native = importlib.import_module("openg2p_registry_extensions.farmer_reference.native")
+        self.native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
         self.service = self.native.G2PIntakeFormDataService.get_component()
         # The Animal domain rules (species codes, identifiers) have their own tests;
         # here only the required-field check is under test.
@@ -122,11 +122,9 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
             await self.save(session, "animals", [{"species": "CATTLE", "breed": "BORAN"}], submission_id)
 
     async def _worker_finalize(self, session, submission_id):
-        lookup = AsyncMock()
-        with patch.object(importlib.import_module("openg2p_registry_extensions.farmer_reference.pending"),
-                          "configured_lookup", return_value=type("L", (), {"lookup": lookup})()), \
-             patch("openg2p_registry_extensions.farmer_reference.workflow.service_bearer",
-                   AsyncMock(return_value="synthetic-worker-token")):
+        # The Farmer Registry check is replaced by a mock so the tests can see whether it was asked.
+        lookup = AsyncMock(return_value=None)
+        with patch.object(self.native, "farmer_problem", lookup):
             try:
                 return await self.service.finalize_submission_with_session(submission_id, session)
             finally:
@@ -162,5 +160,3 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(G2PRegistryException) as refused:
                 await self._worker_finalize(session, submission_id)
             self.assertIn("Livestock details, row 1: fill in Breed.", refused.exception.message)
-            self.assertEqual(await session.scalar(select(func.count()).select_from(
-                importlib.import_module("openg2p_registry_extensions.farmer_reference.models").FarmerPendingLookup)), 0)

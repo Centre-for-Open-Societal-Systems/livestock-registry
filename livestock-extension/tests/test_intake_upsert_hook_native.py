@@ -35,14 +35,14 @@ def injury(tag):
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
 class IntakeUpsertHookNativeTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.fixture = importlib.import_module("test_farmer_reference_native").NativeReferenceTests()
+        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
         from openg2p_fastapi_common.context import dbengine
         from openg2p_registry_core.models import (
             G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection,
             G2PRegisterDefinition, G2PRegisterSection)
         from sqlalchemy import text
-        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.native")
+        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
         self.service = native.G2PIntakeFormDataService.get_component()
         # The checks that do not need the submission (species codes, formats)
         # have their own tests; here only the post-save checks are under test.

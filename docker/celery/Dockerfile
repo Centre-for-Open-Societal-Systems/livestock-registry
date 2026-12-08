@@ -18,4 +18,4 @@ COPY livestock-extension/ /app/livestock-extension/
 RUN pip install --no-cache-dir /app/livestock-extension
 
 # Native dynamic import hook; platform worker and launcher remain unchanged.
-ENV CELERY_IMPORTS=openg2p_registry_extensions.farmer_reference.worker,openg2p_registry_extensions.tasks
+ENV CELERY_IMPORTS=openg2p_registry_extensions.tasks

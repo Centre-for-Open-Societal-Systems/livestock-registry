@@ -1,6 +1,6 @@
-"""The db-seed sample loader: each sample person is found in the registry's own Farmer references by Fayda
-number (the Farmer ID is the Farmer registry's, never invented), their livestock is entered as an intake and
-approved at both stages by the sample approvers, and the database is only read."""
+"""The db-seed sample loader: each sample person's Farmer ID is asked of the Farmer Registry by FIN with the
+application's own lookup (the Farmer ID is the Farmer Registry's, never invented), their livestock is entered
+as an intake and approved at both stages by the sample approvers, and the database is only read."""
 
 import ast
 import importlib.util
@@ -48,8 +48,8 @@ def test_loader_signs_in_like_the_portal_and_never_writes_to_the_database():
     # The read-only session is the real guard: the database refuses a write whatever the text says.
     assert "readonly=True" in code
     assert "backfill_functional_ids" not in code and "ensure_farmer" not in code and "def link" not in code
-    # The Farmer reference is only read, and no Farmer ID is invented or read from the pack.
-    assert "FROM g2p_farmer_references" in code
+    # The Farmer ID comes from the Farmer Registry lookup; no removed table is read and no ID is invented.
+    assert "g2p_farmer_references" not in code and "farmer_lookup()" in code
     assert "farmer_ids.json" not in code and not re.search(r"FR-\d", source)
     for required in ("/auth/start_authentication_transaction", "kc-form-login", "/auth/callback",
                      "/intake-form-data/finalize_intake_form_submission", "/awe/submit_task_decision",
@@ -262,109 +262,55 @@ def test_a_rerun_skips_approved_intakes_and_resumes_waiting_ones(loader):
     assert submitted == [] and ("g2p_register_livestocks", second) in registry.waited
 
 
-class ReadOnlyRegistry:
-    """Registry.farmer_reference over scripted query answers: the reference rows, then the farmer copy."""
+class FakeLookup:
+    def __init__(self, answer):
+        self.answer, self.asked = answer, []
 
-    def __init__(self, loader, references, copy=None):
-        self.statements, self.references, self.copy = [], references, copy
-        self.farmer_reference = loader.Registry.farmer_reference.__get__(self)
-
-    def rows(self, sql, params=()):
-        self.statements.append((" ".join(sql.split()), params))
-        if "FROM g2p_farmer_references" in sql:
-            return self.references
-        return [self.copy] if self.copy else []
+    def lookup_sync(self, fin):
+        self.asked.append(fin)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
 
 
-def test_an_approved_reference_gives_its_generated_farmer_id_by_fayda_number(loader):
-    registry = ReadOnlyRegistry(loader, [("ref-1", "FR-209610506580", "local-1", "APPROVED", "src-ref-1")],
-                                copy=("1984-08-06", "MALE"))
-    got = registry.farmer_reference("502628318720", "1984-08-06", "MALE")
-    assert got == {"reference_id": "ref-1", "farmer_id": "FR-209610506580", "local_farmer_id": "local-1"}
-    assert registry.statements[0][1] == ("502628318720",)  # found by the Fayda number, never by name
-    assert all(sql.startswith("SELECT") for sql, _ in registry.statements)
+def ask(loader, monkeypatch, answer):
+    fake = FakeLookup(answer)
+    monkeypatch.setattr(loader, "farmer_lookup", lambda: fake)
+    return loader.Registry.farmer_reference(object(), "502628318720", "1984-08-06", "Male", "ETH-IND-0001"), fake
 
 
-def test_a_missing_or_pending_reference_is_pending_not_failed(loader):
-    with pytest.raises(loader.ReferencePending, match="no farmer reference"):
-        ReadOnlyRegistry(loader, []).farmer_reference("502628318720", "1984-08-06", "MALE")
-    with pytest.raises(loader.ReferencePending, match="PENDING, not APPROVED"):
-        ReadOnlyRegistry(loader, [("ref-1", "FR-1", "local-1", "PENDING", "src-ref-1")]).farmer_reference(
-            "502628318720", None, None)
-    with pytest.raises(loader.ReferencePending, match="not in the register yet"):
-        ReadOnlyRegistry(loader, [("ref-1", "FR-1", "local-1", "APPROVED", "src-ref-1")]).farmer_reference(
-            "502628318720", None, None)
+def test_the_farmer_id_is_the_farmer_registrys_answer_for_the_persons_fin(loader, monkeypatch):
+    got, fake = ask(loader, monkeypatch, "FR-209610506580")
+    assert got == {"farmer_id": "FR-209610506580"}
+    assert fake.asked == ["502628318720"]  # asked by the FIN, never by name
 
 
-@pytest.mark.parametrize("rows, copy, message", [
-    ([("ref-1", "FR-1", "local-1", "REJECTED", "src-ref-1")], None, "REJECTED, not APPROVED"),
-    ([("ref-1", "FR-1", "local-1", "APPROVED", "src-ref-1"), ("ref-2", "FR-2", "local-2", "APPROVED", "src-ref-2")], None, "more than one"),
-    ([("ref-1", "FR-1", "local-1", "APPROVED", "src-ref-1")], ("1990-01-01", "MALE"), "birth date"),
-    ([("ref-1", "FR-1", "local-1", "APPROVED", "src-ref-1")], ("1984-08-06", "FEMALE"), "gender"),
-])
-def test_a_wrong_or_ambiguous_reference_is_refused(loader, rows, copy, message):
-    with pytest.raises(RuntimeError, match=message) as error:
-        ReadOnlyRegistry(loader, rows, copy).farmer_reference("502628318720", "1984-08-06", "MALE")
+def test_a_farmer_the_registry_does_not_have_yet_is_pending_not_failed(loader, monkeypatch):
+    with pytest.raises(loader.ReferencePending, match="no approved farmer"):
+        ask(loader, monkeypatch, LookupError("FARMER_REFERENCE_NOT_FOUND"))
+
+
+def test_any_other_lookup_failure_is_an_error_for_that_person(loader, monkeypatch):
+    with pytest.raises(RuntimeError, match="lookup failed") as error:
+        ask(loader, monkeypatch, RuntimeError("Farmer Registry lookup failed: FARMER_REFERENCE_LOOKUP_UNAVAILABLE"))
     assert not isinstance(error.value, loader.ReferencePending)
 
 
-def test_gender_is_compared_by_its_first_letter_and_a_date_by_its_day(loader):
-    registry = ReadOnlyRegistry(loader, [("ref-1", "FR-1", "local-1", "APPROVED", "src-ref-1")],
-                                copy=("1984-08-06 00:00:00", "m"))
-    assert registry.farmer_reference("502628318720", "1984-08-06", "MALE")["farmer_id"] == "FR-1"
+def test_the_lookup_is_the_applications_own_configured_lookup(loader, monkeypatch, tmp_path):
+    for name in ("REGISTRY_FARMER_REFERENCE_DCI_URL",):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("FARMER_LOOKUP_PATH", str(ROOT / "livestock-extension/src/openg2p_registry_livestock_extension"))
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    pytest.importorskip("httpx")
+    pytest.importorskip("jwt")
+    with pytest.raises(Exception, match="LOOKUP_CONFIGURATION_REQUIRED"):
+        loader.farmer_lookup()  # unconfigured: refused, never a made-up answer
 
 
-def test_the_reference_is_looked_up_in_the_configured_farmer_source_only(loader, monkeypatch):
-    monkeypatch.delenv("FARMER_REFERENCE_SOURCE_SYSTEM", raising=False)
-    monkeypatch.delenv("COSS_FARMER_SOURCE_ID", raising=False)
-    monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_SOURCE_ID", "farmer-source")
-    registry = ReadOnlyRegistry(loader, [("ref-1", "FR-209610506580", "local-1", "APPROVED", "src-1")],
-                                copy=("1984-08-06", "MALE"))
-    registry.farmer_reference("502628318720", "1984-08-06", "MALE", "ETH-IND-0001")
-    sql, params = registry.statements[0]
-    assert "source_system = %s" in sql and params == ("502628318720", "farmer-source")
-    assert "ORDER BY (state = 'APPROVED') DESC" in sql
-
-
-def test_the_old_source_variable_name_still_selects_the_farmer_source(loader, monkeypatch):
-    monkeypatch.delenv("FARMER_REFERENCE_SOURCE_SYSTEM", raising=False)
-    monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_SOURCE_ID", raising=False)
-    monkeypatch.setenv("COSS_FARMER_SOURCE_ID", "old-farmer-source")
-    registry = ReadOnlyRegistry(loader, [("ref-1", "FR-209610506580", "local-1", "APPROVED", "src-1")],
-                                copy=("1984-08-06", "MALE"))
-    registry.farmer_reference("502628318720", "1984-08-06", "MALE", "ETH-IND-0001")
-    assert registry.statements[0][1] == ("502628318720", "old-farmer-source")
-
-
-def test_a_reference_an_earlier_loader_wrote_is_not_a_farmer_reference(loader, monkeypatch):
-    monkeypatch.delenv("FARMER_REFERENCE_SOURCE_SYSTEM", raising=False)
-    monkeypatch.delenv("COSS_FARMER_SOURCE_ID", raising=False)
-    monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_SOURCE_ID", raising=False)
-    stale = ("ref-old", "FR-STALE", "local-old", "APPROVED", "ETH-IND-0001")  # source record id = the individual
-    with pytest.raises(loader.ReferencePending, match="earlier sample loader"):
-        ReadOnlyRegistry(loader, [stale]).farmer_reference("502628318720", None, None, "ETH-IND-0001")
-    real = ("ref-new", "FR-209610506580", "local-new", "APPROVED", "uuid-in-farmer-registry")
-    got = ReadOnlyRegistry(loader, [stale, real], copy=("1984-08-06", "MALE")).farmer_reference(
-        "502628318720", "1984-08-06", "MALE", "ETH-IND-0001")
-    assert got["farmer_id"] == "FR-209610506580"
-
-
-def test_references_of_one_farmer_from_two_sources_agree_and_pending_never_wins_over_approved(loader):
-    rows = [("ref-1", "FR-1", "local-1", "APPROVED", "a"), ("ref-2", "FR-1", "local-2", "APPROVED", "b")]
-    assert ReadOnlyRegistry(loader, rows, copy=("1984-08-06", "MALE")).farmer_reference(
-        "502628318720", "1984-08-06", "MALE")["farmer_id"] == "FR-1"
-    rows = [("ref-1", "FR-1", "local-1", "PENDING", "a"), ("ref-2", "FR-1", "local-2", "APPROVED", "b")]
-    assert ReadOnlyRegistry(loader, rows, copy=("1984-08-06", "MALE")).farmer_reference(
-        "502628318720", "1984-08-06", "MALE")["reference_id"] == "ref-2"
-
-
-@pytest.mark.parametrize("copy, message", [((None, "MALE"), "no birth date"), (("1984-08-06", None), "no gender"),
-                                           (("1984-08-06", ""), "no gender")])
-def test_a_missing_birth_date_or_gender_on_the_farmer_is_a_mismatch(loader, copy, message):
-    registry = ReadOnlyRegistry(loader, [("ref-1", "FR-1", "local-1", "APPROVED", "src")], copy=copy)
-    with pytest.raises(RuntimeError, match=message) as error:
-        registry.farmer_reference("502628318720", "1984-08-06", "MALE")
-    assert not isinstance(error.value, loader.ReferencePending)
+def test_the_seed_image_carries_the_lookup_the_application_uses():
+    dockerfile = (SEED / "Dockerfile").read_text(encoding="utf-8")
+    for name in ("__init__.py", "configuration.py", "lookup.py", "profile.py"):
+        assert f"farmer_reference/{name}" in dockerfile, name
 
 
 def test_the_connection_is_read_only(loader, monkeypatch):
@@ -451,10 +397,10 @@ def test_other_statuses_are_returned_and_lasting_failures_raise(loader, monkeypa
 
 def test_tls_checks_follow_the_chart_setting(loader, monkeypatch):
     import ssl
-    monkeypatch.setenv("INTAKE_SEED_VERIFY_TLS", "false")
+    monkeypatch.delenv("INTAKE_SEED_VERIFY_TLS", raising=False)
+    assert loader.tls_context().verify_mode == ssl.CERT_REQUIRED  # verification is the default
+    monkeypatch.setenv("INTAKE_SEED_VERIFY_TLS", "false")  # an explicit opt-out supplied by Helm
     assert loader.tls_context().verify_mode == ssl.CERT_NONE
-    monkeypatch.delenv("INTAKE_SEED_VERIFY_TLS")
-    assert loader.tls_context().verify_mode == ssl.CERT_REQUIRED
 
 
 def test_the_task_is_found_on_a_later_page(loader):
