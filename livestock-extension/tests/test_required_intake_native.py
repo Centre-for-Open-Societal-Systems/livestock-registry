@@ -122,11 +122,9 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
             await self.save(session, "animals", [{"species": "CATTLE", "breed": "BORAN"}], submission_id)
 
     async def _worker_finalize(self, session, submission_id):
-        lookup = AsyncMock()
-        with patch.object(importlib.import_module("openg2p_registry_extensions.farmer_reference.pending"),
-                          "configured_lookup", return_value=type("L", (), {"lookup": lookup})()), \
-             patch("openg2p_registry_extensions.farmer_reference.workflow.service_bearer",
-                   AsyncMock(return_value="synthetic-worker-token")):
+        # The Farmer Registry check is replaced by a mock so the tests can see whether it was asked.
+        lookup = AsyncMock(return_value=None)
+        with patch.object(self.native, "farmer_problem", lookup):
             try:
                 return await self.service.finalize_submission_with_session(submission_id, session)
             finally:
