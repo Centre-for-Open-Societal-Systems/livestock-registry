@@ -1,3 +1,5 @@
+> Retired. The livestock registry no longer onboards farmers, holds pending lookups or receives Farmer change notices; it only checks the farmer in the Farmer Registry and links by Farmer ID (livestock-extension/README.md, "Farmer check and link"). Kept as history of the earlier design.
+
 # Farmer reference onboarding and approved updates
 
 > **Approval update, 27 October 2026:** The user deferred geographic/custom approval

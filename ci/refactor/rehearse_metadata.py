@@ -129,11 +129,6 @@ def main(domain, pipeline=False):
         failures = [case for case in cases if case.find("failure") is not None or case.find("error") is not None]
         if failures:
             raise RuntimeError("Full native extension suite reported failed/error testcases")
-        allowed_workflow_methods = {
-            "test_native_http_add_routes_only_functional_woreda_approver_without_identity_writes",
-            "test_native_http_update_routes_old_geography_and_retry_reuses_remote_request",
-            "test_native_http_directory_failure_blocks_with_visible_diagnostic_and_bounded_retries",
-        }
         skipped = Counter()
         executed = Counter()
         popup = []
@@ -147,27 +142,10 @@ def main(domain, pipeline=False):
             if skip is None:
                 executed[family] += 1
                 continue
-            reason = skip.get("message", "")
-            if (family == "HttpLookupTests" and "test_farmer_reference_http" in classname
-                    and reason == "Requires local Postman simulation; run ci/refactor/verify-onboarding"):
-                skipped["farmer_http"] += 1
-            elif (family in {"NativeReferenceTests", "NativeNotificationTests"}
-                    and "test_farmer_reference_" in classname
-                    and name in allowed_workflow_methods and reason == "Requires local Postman dependencies"):
-                skipped["native_workflow_http"] += 1
-            elif (family == "NativeNotificationTests" and "test_farmer_reference_notification_native" in classname
-                    and name == "test_notification_uses_actual_configured_signed_lookup_over_http"
-                    and reason == "Requires local Postman dependency"):
-                skipped["signed_notification_http"] += 1
-            else:
-                raise RuntimeError(f"Unexpected native-suite skip: {classname}.{name}: {reason}")
-        if skipped != Counter({"farmer_http":9,"native_workflow_http":9,"signed_notification_http":1}):
-            raise RuntimeError(f"HTTP simulation skip inventory changed: {dict(skipped)}")
+            raise RuntimeError(f"Unexpected native-suite skip: {classname}.{name}: {skip.get('message', '')}")
         if len(popup) != 4 or any(case.find("skipped") is not None for case in popup):
             raise RuntimeError("All four popup metadata regressions must execute")
         required_executed = {
-            "NativeReferenceTests":34, "NativeNotificationTests":35,
-            "OnboardingTests":15, "PendingLookupTests":4, "WorkerHeldTests":2,
             "PopupIdentityMetadataTests":3, "AddOnlyMigrationTests":3,
             "NativeSectionTests" if domain == "cropsown" else "IntakeIdentitySectionTests":1,
         }
@@ -176,14 +154,7 @@ def main(domain, pipeline=False):
                 raise RuntimeError(f"Native DB family {family}: expected {expected} executions, got {executed[family]}")
         print(json.dumps({"registry":domain,"full_extension_testcases":len(cases),
             "database_cases_executed":sum(required_executed.values()),
-            "allowed_http_simulation_skips":dict(skipped),
-            "real_workflow_http":"NOT RUN; requires separate isolated Postman dependency"}),flush=True)
-        if pipeline:
-            result = run("docker","run","--rm",*writer_user,"--memory=768m","--network",network,"--entrypoint","python",
-                "-e",f"REFACTOR_DB_PASSWORD={password}",
-                "-v",f"{repo.as_posix()}:/work","-v",f"{probes.as_posix()}:/probe:ro",
-                "openg2p/openg2p-registry-celery:1.2.2-rc.614","/probe/notification_pipeline_probe.py","/work",domain)
-            print(result.stdout.splitlines()[-1],flush=True)
+            "skipped":dict(skipped)}),flush=True)
         output = repo / "ci-output/refactor/new-dev"
         first = json.loads((output / "target-pass-1.json").read_text(encoding="utf-8"))
         second = json.loads((output / "target-pass-2.json").read_text(encoding="utf-8"))

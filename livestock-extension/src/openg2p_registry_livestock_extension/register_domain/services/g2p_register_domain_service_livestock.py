@@ -1,5 +1,4 @@
 import logging
-import re
 
 from openg2p_registry_core.models import G2PRegisterChangeRequest
 from openg2p_registry_core.services import G2PRegisterDomainService
@@ -11,11 +10,14 @@ from .local_date import local_today
 from .admin_area_sync import sync_admin_area
 from .audit_snapshot import AuditSnapshotMixin
 
+from .identifier_rules import title_case_label as _label
 from .domain_validation_utils import (
     compose_farmer_name,
     is_blank,
     parse_date,
     sync_farmer_identity_to_livestock,
+    validate_farmer_id,
+    validate_mobile_number,
     validation_error,
 )
 
@@ -48,26 +50,12 @@ def _stage_order_to_state():
     return {}
 
 
-# Farmer Registry IDs use FR- followed by exactly 12 digits.
-_FARMER_ID_PATTERN = re.compile(r"^FR-\d{12}$")
-
-
-def _label(field: str) -> str:
-    """Field name as the officer sees it: mobile_number -> Mobile Number."""
-    return field.replace("_", " ").title()
-
-
-# Ethiopian mobile numbers only, matching _check_mobile_numbers in gen1's
-# g2p_crop_registry/model/crop_registry.py: +251 or a leading 0, followed by
-# 7 or 9 (the only leading digits Ethiopian mobile numbers use) and 8 more
-# digits, e.g. +251911223344 or 0911223344.
-_MOBILE_NUMBER_PATTERN = re.compile(r"^(\+251[79]\d{8}|0[79]\d{8})$")
-
 # Livestock's own register_id and Farmer's, from g2p_register_definitions.sql.
-# Farmer and Livestock are SIBLING top-level registers (both master_register_id
-# NULL) submitted together on one form, not parent/child — so there is no
-# link_internal_record_id set by the platform itself the way a true child
-# section gets one. post_approve/post_ingest below establish it.
+# Livestock is a child register of Farmer (Livestock's master_register_id is
+# Farmer's register_id). A Livestock record names its farmer by farmer_id (the
+# Farmer Registry's Farmer ID), checked against the Farmer Registry at Submit
+# (farmer_reference/validate.py). The platform's parent link,
+# link_internal_record_id, is set only when this registry also holds that farmer.
 LIVESTOCK_REGISTER_ID = "997676d3-7008-59f9-b23e-613ad79bbb08"
 FARMER_REGISTER_ID = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
 
@@ -114,7 +102,6 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
         from .field_rules import validate_record_fields
         await validate_record_fields(records)
         for record in records:
-            record.pop("farmer_reference_status", None)
             # NOT required here, unlike the Farmer register's own copy of
             # these two fields: the "Farmer Details" section's farmer_id/
             # fayda_fan_id are a display-only mirror of the linked Farmer and
@@ -131,13 +118,7 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
             self._validate_not_in_future(record, "registration_date")
 
     def _validate_farmer_id(self, record: dict) -> None:
-        value = record.get("farmer_id")
-        if value is None or str(value).strip() == "":
-            return
-        if not _FARMER_ID_PATTERN.match(str(value).strip().upper()):
-            validation_error(
-                "Farmer ID: enter FR- followed by exactly 12 digits, for example FR-123456789012"
-            )
+        validate_farmer_id(record)
 
     def _validate_fayda_fan_id(self, record: dict) -> None:
         value = record.get("fayda_fan_id")
@@ -149,14 +130,7 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
             validation_error("Fayda ID (FAN): enter exactly 16 digits, optionally spaced in four groups. Use the FIN field for a 12-digit FIN")
 
     def _validate_mobile_number(self, record: dict, field: str) -> None:
-        value = record.get(field)
-        if value is None or str(value).strip() == "":
-            return
-        if not _MOBILE_NUMBER_PATTERN.match(str(value).strip()):
-            validation_error(
-                f"{_label(field)}: enter an Ethiopian mobile number, "
-                "for example +251911223344 or 0911223344"
-            )
+        validate_mobile_number(record, field)
 
     def _validate_not_in_future(self, record: dict, field: str) -> None:
         value = parse_date(record.get(field))
@@ -204,7 +178,7 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
             return
         # A Location edit writes the dropdowns' ids; refresh the names from them.
         await sync_admin_area(livestock)
-        await self._sync_farmer_identity(livestock, session)
+        await self._link_local_farmer(livestock, session)
 
     async def post_approval_stage(
         self, submission, stage_order: int | None, event_type: str, session
@@ -261,24 +235,18 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
         )
 
     async def post_ingest(self, register_id: str, register_row, session) -> None:
-        """Require an approved stable Farmer dependency before ingest commits.
-
-        No sibling-submission or ID-pair fallback may choose a Farmer owner.
-        Onboarding/link migration must supply the verified farmer_uuid first.
-        """
         if register_id != LIVESTOCK_REGISTER_ID:
             return
         mark_verified(register_row)
         await sync_admin_area(register_row)
-        await self._sync_farmer_identity(register_row, session)
+        await self._link_local_farmer(register_row, session)
         from .domain_validation_utils import refresh_total_animals
 
         await refresh_total_animals(session, register_row.internal_record_id)
 
-    async def _sync_farmer_identity(self, livestock, session) -> None:
-        from ...farmer_reference.projection import refresh_domain_on_ingest
-        farmer_model = _extension_models().G2PRegisterFarmer
-        await refresh_domain_on_ingest(session, farmer_model, livestock)
+    async def _link_local_farmer(self, livestock, session) -> None:
+        from ...farmer_reference.link import link_local_farmer
+        await link_local_farmer(session, _extension_models().G2PRegisterFarmer, livestock)
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing search text for livestock record")

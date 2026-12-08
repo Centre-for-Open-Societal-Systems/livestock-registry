@@ -1,4 +1,4 @@
-"""The Livestock intake form starts with Farmer lookup: Farmer ID and one Fayda ID.
+"""The Livestock intake form starts with Farmer lookup: Farmer ID and an optional Fayda ID.
 
 The metadata replays (register metadata, then the overlays that run after it) must
 leave exactly two widgets on the first section of the intake form,
@@ -47,7 +47,7 @@ def test_overlay_runs_after_every_register_metadata_file():
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
 class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.fixture = importlib.import_module("test_farmer_reference_native").NativeReferenceTests()
+        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
 
     async def asyncTearDown(self):
@@ -85,10 +85,9 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(ordered[0], LOOKUP, tab_id)
             self.assertEqual(sorted(order for tab, _, order in first if tab == tab_id),
                              list(range(1, len(ordered) + 1)))
-        # The pipeline-only Farmer notice form (zz-oan/93) is the one intake that carries the Farmer section.
         self.assertFalse(OLD & {section for tab, section, _ in first if tab in TABS})
 
-        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.native")
+        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
         service = native.G2PIntakeFormDataService.get_component()
         root = native.domain_models().G2PIntakeFormLivestock
         async with self.fixture.sessions.begin() as session:
@@ -96,13 +95,16 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(section.section_mnemonic, LOOKUP)
             fields = [w for w in widgets(section.section_ui_schema)]
             self.assertEqual([w["widget-id"] for w in fields], ["farmer_id", "fayda_id"])
-            self.assertTrue(all(w["widget-required"] is True and w["widget"] == "text" for w in fields))
+            self.assertTrue(all(w["widget"] == "text" for w in fields))
+            # The Farmer ID is required; the Fayda ID is optional.
+            self.assertEqual([w["widget-required"] for w in fields], [True, False])
             self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda ID (FAN or FIN)"])
             self.assertNotIn("identity_verification", str(section.section_ui_schema))
 
             tab = await session.get(G2PIntakeFormUITab, "0ebdc221-187d-5df6-9dc3-c6f4c4ee160e")
             for typed, fan, fin in (("001234567890", None, "001234567890"),
-                                    ("0012 3456 7890 1234", "0012345678901234", None)):
+                                    ("0012 3456 7890 1234", "0012345678901234", None),
+                                    ("", None, None)):
                 submission = await service.save_intake_form_submission_with_session(
                     None, LOOKUP, [{"farmer_id": "FR-000000000001", "fayda_id": typed}],
                     section.section_register_id, tab.form_id, REGISTER, "synthetic-lookup-test", session)

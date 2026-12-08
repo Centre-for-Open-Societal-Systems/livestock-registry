@@ -187,40 +187,57 @@ def test_authenticated_no_match_is_distinct_from_a_trusted_reference(client):
         client.verify_response(body, request, None, None, fin=FIN, now=NOW)
 
 
-def test_update_can_rotate_fin_only_on_the_same_immutable_source_person(client):
-    request = client.build_request(
-        FARMER, fin=FIN, source_record_id="synthetic-person", now=NOW
+def test_farmer_id_alone_is_the_query_and_the_consent_subject(client):
+    # A farmer without a Fayda ID is looked up by the Farmer ID only.
+    request = client.build_request(FARMER, now=NOW)
+    criteria = request["message"]["search_request"][0]["search_criteria"]
+    query = criteria["query"]["value"]["expression"]["query"]
+    assert query == {
+        "functional_record_id": {"$eq": FARMER},
+        "record_status": {"$eq": "ACTIVE"},
+    }
+    consent = jwt.decode(
+        criteria["authorize"]["consent_jws"],
+        client.config.source_public_key,
+        algorithms=["RS256"],
+        audience=client.config.consent_audience,
     )
-    changed = "009999999999"
-    body = signed(client, request, foundational_id=changed)
+    assert consent["subject_id"] == {"type": "farmer_id", "value": FARMER}
+
+
+@pytest.mark.parametrize("foundational_id", [None, ""])
+def test_farmer_without_a_fayda_id_is_verified_by_farmer_id(client, foundational_id):
+    request = client.build_request(FARMER, now=NOW)
     result = client.verify_response(
-        body,
-        request,
-        FARMER,
-        None,
-        fin=FIN,
-        now=NOW,
-        expected_source_record_id="synthetic-person",
+        signed(client, request, foundational_id=foundational_id), request, FARMER, None, now=NOW
     )
-    assert result.profile["fayda_fin"] == changed
-    with pytest.raises(profile.FarmerReferenceError, match="SOURCE_ID_MISMATCH"):
+    assert result.profile == {"farmer_id": FARMER}
+
+
+def test_farmer_id_lookup_keeps_the_fayda_id_the_source_holds(client):
+    request = client.build_request(FARMER, now=NOW)
+    result = client.verify_response(signed(client, request), request, FARMER, None, now=NOW)
+    assert result.profile == {"farmer_id": FARMER, "fayda_fin": FIN}
+
+
+def test_farmer_id_lookup_still_rejects_another_farmer(client):
+    request = client.build_request(FARMER, now=NOW)
+    with pytest.raises(profile.FarmerReferenceError, match="IDENTITY_MISMATCH"):
         client.verify_response(
-            body,
-            request,
-            FARMER,
-            None,
-            fin=FIN,
-            now=NOW,
-            expected_source_record_id="another-person",
+            signed(client, request, functional_record_id="FR-999999999999"),
+            request, FARMER, None, now=NOW,
         )
 
 
-def test_record_contract_old_positional_arguments_keep_their_meaning():
-    contract = lookup.RecordContract(
-        "id", "farmer", "fan", "approved", "status", "source", {}
+def test_farmer_id_query_field_comes_from_the_record_contract(client):
+    mapped = lookup.FarmerLookup(
+        client.config, lookup.RecordContract(farmer_id_query_field="farmer_id")
     )
-    assert (
-        contract.approved_at == "approved"
-        and contract.status == "status"
-        and contract.fin == "foundational_id"
-    )
+    query = mapped.build_request(FARMER, now=NOW)["message"]["search_request"][0][
+        "search_criteria"]["query"]["value"]["expression"]["query"]
+    assert query == {"farmer_id": {"$eq": FARMER}, "record_status": {"$eq": "ACTIVE"}}
+
+
+def test_a_lookup_needs_at_least_one_id(client):
+    with pytest.raises(profile.FarmerReferenceError, match="FARMER_ID_REQUIRED"):
+        client.build_request(None, now=NOW)

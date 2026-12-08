@@ -8,6 +8,9 @@ the git log and the pull requests.
 
 ### Added
 
+- A health or vital event can name several diseases: Disease type is a list of LIVESTOCK_DISEASE codes (a jsonb column, a
+  multi-select on the form, a list in the ODK transform). Migration `0018_disease_type_list.sql` converts the existing text
+  columns; the outbreak alert counts a case once for each disease named.
 - `ci/validate.sh` runs every test in `test/` (#264).
 - Guard tests for contracts between files that nothing checks at runtime (#265):
   - base model columns match the platform pin; widget data paths, register schemas and the reporting views name real
@@ -29,8 +32,15 @@ the git log and the pull requests.
 
 ### Fixed
 
+- The staff portal API's startup migration stopped at the schema compatibility step ("cannot insert multiple commands
+  into a prepared statement") once that script held two statements, so a Farmer reference without a Fayda ID could
+  not be stored and the empty farmer details on livestock records were never filled. Each statement now runs on its
+  own.
 - The schema migration test that the legacy table rename drops and deletes nothing matched a backspace character
   instead of a word boundary, so it could never fail (#266).
+- The dashboard map showed "Error loading map: Failed" and the Region filter offered only "All": the dashboard
+  needs Master Data's address for boundaries and location units, and its dev values never set it. The dashboard pin
+  in `ci/deploy/oan-chart.json` moves to the oan-helm values that set it.
 
 ### Known issues
 

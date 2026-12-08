@@ -5,6 +5,14 @@ from typing import NamedTuple
 
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 
+from .identifier_rules import (
+    EAR_TAG_ANY_CASE_PATTERN,
+    FARMER_ID_MESSAGE,
+    is_farmer_id,
+    is_mobile_number,
+    mobile_number_message,
+)
+from .disease_codes import same_diseases_text
 from .local_date import local_today
 from .plain_text import plain_code_text
 
@@ -145,7 +153,22 @@ def _animal_models():
     return models.G2PRegisterAnimal, models.G2PIntakeFormAnimal
 
 
-_NATIONAL_EAR_TAG = re.compile(r"^ET\d{10}$", re.IGNORECASE)
+def validate_farmer_id(record: dict) -> None:
+    """The Farmer ID of a Farmer or Livestock record, when given: FR- and 10 (or older 12) digits. The
+    prefix may be typed in any case; the text is checked, never rewritten."""
+    value = record.get("farmer_id")
+    if value is None or str(value).strip() == "":
+        return
+    if not is_farmer_id(value):
+        validation_error(FARMER_ID_MESSAGE)
+
+
+def validate_mobile_number(record: dict, field: str) -> None:
+    value = record.get(field)
+    if value is None or str(value).strip() == "":
+        return
+    if not is_mobile_number(value):
+        validation_error(mobile_number_message(field))
 
 
 def normalize_ear_tag_text(value) -> str | None:
@@ -158,7 +181,7 @@ def normalize_ear_tag_text(value) -> str | None:
     if is_blank(value):
         return None
     compact = re.sub(r"\s+", "", str(value))
-    if _NATIONAL_EAR_TAG.match(compact):
+    if EAR_TAG_ANY_CASE_PATTERN.match(compact):
         return compact.upper()
     return str(value).strip()
 
@@ -734,7 +757,7 @@ async def event_already_recorded(
     """
     from datetime import timedelta
 
-    from sqlalchemy import and_
+    from sqlalchemy import String, and_, cast, func
 
     register_model, intake_model = _event_models(register_mnemonic)
 
@@ -742,7 +765,12 @@ async def event_already_recorded(
         conditions = []
         for column, value in match.items():
             attribute = getattr(model, column)
-            conditions.append(attribute.is_(None) if value is None else attribute == value)
+            if isinstance(value, (list, tuple)):
+                # A list column (jsonb) holds its codes sorted (normalize_disease_type): match the same
+                # codes as text, whatever the case.
+                conditions.append(func.lower(cast(attribute, String)) == same_diseases_text(value))
+            else:
+                conditions.append(attribute.is_(None) if value is None else attribute == value)
         if within_days:
             column, on, days = within_days
             attribute = getattr(model, column)
@@ -812,9 +840,11 @@ async def validate_known_code(record: dict, field: str, attribute_id: str, label
     value = record.get(field)
     if is_blank(value):
         return
-    if not await attribute_value_known(value, attribute_id):
-        shown = await humanize_attribute_value(value)
-        validation_error(f"{label} '{shown}' is not in the {label.lower()} list. Choose one from the list.")
+    # A multi-select field holds a list of codes: each must be on the list.
+    for code in (value if isinstance(value, (list, tuple)) else [value]):
+        if not await attribute_value_known(code, attribute_id):
+            shown = await humanize_attribute_value(code)
+            validation_error(f"{label} '{shown}' is not in the {label.lower()} list. Choose one from the list.")
 
 
 async def attribute_value_parent(value_id, list_code: str | None = None) -> str | None:

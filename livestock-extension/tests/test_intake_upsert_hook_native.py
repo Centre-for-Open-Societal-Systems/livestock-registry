@@ -35,14 +35,14 @@ def injury(tag):
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
 class IntakeUpsertHookNativeTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.fixture = importlib.import_module("test_farmer_reference_native").NativeReferenceTests()
+        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
         from openg2p_fastapi_common.context import dbengine
         from openg2p_registry_core.models import (
             G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection,
             G2PRegisterDefinition, G2PRegisterSection)
         from sqlalchemy import text
-        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.native")
+        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
         self.service = native.G2PIntakeFormDataService.get_component()
         # The checks that do not need the submission (species codes, formats)
         # have their own tests; here only the post-save checks are under test.
@@ -70,7 +70,9 @@ class IntakeUpsertHookNativeTests(unittest.IsolatedAsyncioTestCase):
         async with self.fixture.sessions.begin() as session:
             session.add(G2PRegisterDefinition(register_id=LIVESTOCK, register_mnemonic="Livestock",
                 register_subject="Synthetic", register_purpose="REGISTER", register_rank=1,
-                functional_id_generation_required=False))
+                functional_id_generation_required=False,
+                # As seeded: Livestock is a child register of Farmer.
+                master_register_id=self.fixture.farmer_id))
             await session.flush()
             for register_id, mnemonic, rank in ((ANIMAL, "Animal", 2), (HEALTH, "HealthEvent", 3)):
                 session.add(G2PRegisterDefinition(register_id=register_id, register_mnemonic=mnemonic,

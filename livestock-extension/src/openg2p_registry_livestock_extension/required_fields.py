@@ -14,7 +14,7 @@ The rules follow the staff UI (ui-widgets `evaluateWidgetConditions`):
   itself is `widget-required`; each row must carry its required columns.
 
 The Farmer lookup section (Farmer ID and one Fayda ID) keeps its own
-validation (field_rules.py and the finalize check in farmer_reference/native.py),
+validation (field_rules.py and the finalize check in farmer_reference/validate.py),
 so the identity fields are left to it, and the Farmer reference status is
 never asked of anyone.
 
@@ -27,7 +27,7 @@ MESSAGES = {
     "required_fill_in": "{section}: fill in {fields}",
     "required_fill_in_row": "{section}, row {row}: fill in {fields}",
     "required_add_row": "{section}: add at least one row",
-    "required_farmer_id": "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 12 digits)",
+    "required_farmer_id": "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 digits, or 12 for older IDs)",
     "required_fayda_id": "Fayda ID: enter the 16-digit FAN or the 12-digit FIN",
 }
 
@@ -305,22 +305,18 @@ def section_problems(
 
 
 def identity_problems(records: list[dict], messages: dict | None = None) -> list[str]:
-    """The Farmer ID and one Fayda ID (FAN or FIN) of the form's root record.
+    """The Farmer ID of the form's root record; a Fayda ID is optional.
 
     The Farmer lookup section is skipped by `section_problems` (it validates
     what is typed); this is the completeness half, run when the form is
-    submitted so a form without them never starts an approval. The Fayda ID
-    is a one-of on the stored `fayda_fan_id` / `fayda_fin`. Forms whose
-    records carry none of the identity fields are not asked.
+    submitted so a form without a Farmer ID never starts an approval. Many
+    farmers have no Fayda ID yet, so the stored `fayda_fan_id` / `fayda_fin`
+    may both be empty. Forms whose records carry none of the identity fields
+    are not asked.
     """
     words = Words(messages)
     for record in records:
         if not {"farmer_id", "fayda_fan_id", "fayda_fin"} & set(record):
             continue
-        problems = []
-        if blank(record.get("farmer_id")):
-            problems.append(words.text("required_farmer_id"))
-        if blank(record.get("fayda_fan_id")) and blank(record.get("fayda_fin")):
-            problems.append(words.text("required_fayda_id"))
-        return problems
-    return [Words(messages).text("required_farmer_id"), Words(messages).text("required_fayda_id")]
+        return [words.text("required_farmer_id")] if blank(record.get("farmer_id")) else []
+    return [words.text("required_farmer_id")]

@@ -25,8 +25,8 @@ Import configuration: shown as **Livestock intake** under Import from file (data
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`livestock_farmer_lookup`) | Yes | FR- followed by 12 digits, for example FR-000000000001 |
-| `fayda_id` | Farmer lookup (`livestock_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
+| `farmer_id` | Farmer lookup (`livestock_farmer_lookup`) | Yes | FR- followed by 10 digits (or 12 for older IDs), for example FR-0000000001 or FR-000000000001 |
+| `fayda_id` | Farmer lookup (`livestock_farmer_lookup`) | No | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped); leave blank when the farmer has no Fayda ID |
 | `surveyor_name` | Survey personnel (`ls_survey_personnel`), shown as "DA name" | No | Text |
 | `surveyor_mobile_number` | Survey personnel (`ls_survey_personnel`), shown as "DA mobile number" | No | Text |
 | `supervisor_name` | Survey personnel (`ls_survey_personnel`) | No | Text |
@@ -87,6 +87,5 @@ The ODK connector keeps its own data model `odk_to_livestock_intake`; file impor
 ## Operating notes
 
 - The import worker sends rows as the sender `Staff Portal`. That sender must exist as an active partner in Partner Management, or the first row aborts the whole file.
-- The worker supplies the service token for the approval workflow itself: when a worker finalizes an intake without a user token, the Livestock intake service requests one from the approval engine (`farmer_reference/workflow.py`, `service_bearer`), so the worker needs the `REGISTRY_FARMER_REFERENCE_AWE_TOKEN_URL`, `REGISTRY_FARMER_REFERENCE_AWE_CLIENT_ID` and `REGISTRY_FARMER_REFERENCE_AWE_CLIENT_SECRET_FILE` settings. This repository does not set them; the chart that deploys the worker does.
 - Sample rows are not kept here. Sample import files belong in the openg2p-data repository.
 - The retired custom `ImportBatch` register is gone; the platform's own import queue and log (`import_file_process_queue`, `import_file_process_log`) hold the state of an upload. Its three data tables are kept, unused, until they are shown to be empty everywhere.

@@ -65,6 +65,7 @@ class G2PRegisterDomainServiceBreeding(AuditSnapshotMixin, G2PRegisterDomainServ
             await validate_species_matches(record)
             self._validate_not_in_future(record, "breeding_date")
             self._validate_not_in_future(record, "pregnancy_confirmation_date")
+            await self._populate_expected_calving_date(record)
             self._validate_date_order(record, "breeding_date", "expected_calving_date")
         # Run only once every record above has passed — mirrors
         # G2PRegisterDomainServiceVitalEvent's own duplicate checks, which
@@ -106,6 +107,24 @@ class G2PRegisterDomainServiceBreeding(AuditSnapshotMixin, G2PRegisterDomainServ
         value = parse_date(record.get(field))
         if value is not None and value > local_today():
             validation_error(f"{field_label(field)} must not be in the future.")
+
+    async def _populate_expected_calving_date(self, record: dict) -> None:
+        """Expected calving/kidding date = breeding date + the species'
+        gestation period (E2E TC58): Master Data LIVESTOCK_SPECIES attribute
+        gestation_days, the same per-species attribute pattern as
+        requires_ear_tag (get_species_config). Derived, so it overwrites what
+        was submitted, as next_due_date does on a vaccination; a species with
+        no gestation_days keeps the date the user entered. The dialog shows
+        the same date while editing (oan-next-due-date widget)."""
+        breeding_date = parse_date(record.get("breeding_date"))
+        species = record.get("species")
+        if breeding_date is None or is_blank(species):
+            return
+        from ... import master_data_lists
+
+        days = (await master_data_lists.value_attributes("LIVESTOCK_SPECIES", str(species))).get("gestation_days")
+        if isinstance(days, int) and not isinstance(days, bool) and days > 0:
+            record["expected_calving_date"] = (breeding_date + timedelta(days=days)).isoformat()
 
     def _validate_date_order(self, record: dict, earlier: str, later: str) -> None:
         start = parse_date(record.get(earlier))

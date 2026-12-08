@@ -3,6 +3,7 @@ import re
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 
+from .identifier_rules import EAR_TAG_PATTERN
 from .local_date import local_today
 from .plain_text import plain_code_text
 from .audit_snapshot import AuditSnapshotMixin
@@ -37,7 +38,6 @@ _ANIMAL_REGISTER_ID = "041a9f79-2142-548a-a15b-a4c76fc9f6f7"
 
 # ET followed by exactly 10 digits, as enforced by _check_ear_tag_format in
 # g2p_livestock_registry/models/live_stock_registry_line.py.
-_EAR_TAG_PATTERN = re.compile(r"^ET\d{10}$")
 
 # Whether a species requires an ear tag, and whether it's recorded as a
 # flock/group rather than one row per individual, is not a species list in
@@ -84,6 +84,20 @@ class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainServic
         if register_id != _ANIMAL_REGISTER_ID:
             return
         await refresh_total_animals(session, getattr(register_row, "link_internal_record_id", None))
+        # A new animal's Vaccination Status follows its vaccination records,
+        # not what the intake (staff form, ODK, file import) said: NONE with
+        # no vaccination on file (E2E TC45). A vaccination ingested after the
+        # animal recomputes it again (G2PRegisterDomainServiceVaccination).
+        # Only on a first approval: a change request may be the Animals
+        # page's bulk status update, which an officer chose on purpose.
+        import importlib
+
+        from .vaccination_status_service import sync_animal_vaccination_status
+
+        vaccination_model = importlib.import_module(
+            "openg2p_registry_extensions.register_domain.models"
+        ).G2PRegisterVaccination
+        await sync_animal_vaccination_status(session, register_row, vaccination_model)
 
     async def post_approve(self, change_request, session) -> None:
         if change_request.section_register_id != _ANIMAL_REGISTER_ID:
@@ -114,6 +128,11 @@ class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainServic
             # The dialog's Registration Date defaults to the literal string
             # "today" on the official staff-ui; resolve it before any check.
             resolve_today_default(record, "registration_date")
+            # Read-only on the staff form and derived from the vaccination
+            # records once approved (vaccination_status_service): a new
+            # animal starts at NONE rather than being refused as incomplete.
+            if is_blank(record.get("vaccination_status")):
+                record["vaccination_status"] = "NONE"
             self._validate_required_fields(record)
             await validate_species_known(record)
             requires_ear_tag, is_flock_species = await get_species_config(record.get("species"))
@@ -258,7 +277,7 @@ class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainServic
         if value is None or str(value).strip() == "":
             return
         normalized = re.sub(r"\s+", "", str(value)).upper()
-        if not _EAR_TAG_PATTERN.match(normalized):
+        if not EAR_TAG_PATTERN.match(normalized):
             validation_error(
                 "Ear tag must be ET followed by exactly 10 digits, e.g. ET0000000013."
             )

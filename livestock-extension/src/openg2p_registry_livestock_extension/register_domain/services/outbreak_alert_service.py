@@ -88,7 +88,7 @@ def detect_outbreak_clusters(
 
     query = text("""
         SELECT
-            he.disease_type AS disease_type,
+            d.code AS disease_type,
             ls.woreda AS district,
             ls.region AS region,
             COUNT(*) AS case_count,
@@ -97,13 +97,19 @@ def detect_outbreak_clusters(
         FROM g2p_register_health_events he
         JOIN g2p_register_livestocks ls
             ON ls.internal_record_id = he.link_internal_record_id
+        -- disease_type is a list of codes: a case counts once for each disease named
+        CROSS JOIN LATERAL jsonb_array_elements_text(
+            CASE jsonb_typeof(he.disease_type)
+                WHEN 'array' THEN he.disease_type
+                WHEN 'string' THEN jsonb_build_array(he.disease_type #>> '{}')
+                ELSE '[]'::jsonb END) AS d(code)
         WHERE he.is_notifiable IS TRUE
-          AND he.disease_type IS NOT NULL AND he.disease_type <> ''
+          AND d.code <> ''
           AND he.date_onset >= :window_start
           AND he.date_onset <= :as_of
           AND he.record_status = 'ACTIVE'
           AND ls.woreda IS NOT NULL AND ls.woreda <> ''
-        GROUP BY he.disease_type, ls.woreda, ls.region
+        GROUP BY d.code, ls.woreda, ls.region
         HAVING COUNT(*) >= :threshold
         ORDER BY case_count DESC
     """)
@@ -218,11 +224,16 @@ def _send_alert_email(cluster: dict, recipients: list[str]) -> bool:
         _logger.warning("OUTBREAK_ALERT_SMTP_HOST not set — outbreak alert email not sent.")
         return False
 
-    port = int(os.getenv("OUTBREAK_ALERT_SMTP_PORT", "25"))
+    # No built-in relay settings: port and sender come from the deployment (Helm). TLS is on unless
+    # it is explicitly turned off.
+    raw_port, sender = os.getenv("OUTBREAK_ALERT_SMTP_PORT"), os.getenv("OUTBREAK_ALERT_FROM_EMAIL")
+    if not raw_port or not sender:
+        _logger.warning("OUTBREAK_ALERT_SMTP_PORT and OUTBREAK_ALERT_FROM_EMAIL must be set — email not sent.")
+        return False
+    port = int(raw_port)
     username = os.getenv("OUTBREAK_ALERT_SMTP_USERNAME")
     password = os.getenv("OUTBREAK_ALERT_SMTP_PASSWORD")
-    use_tls = os.getenv("OUTBREAK_ALERT_SMTP_USE_TLS", "false").lower() == "true"
-    sender = os.getenv("OUTBREAK_ALERT_FROM_EMAIL", "no-reply@livestock-registry.local")
+    use_tls = os.getenv("OUTBREAK_ALERT_SMTP_USE_TLS", "true").lower() != "false"
 
     disease = plain_code_text(cluster["disease_type"])
     subject = f"⚠ Possible outbreak: {disease} in {cluster['district']}"

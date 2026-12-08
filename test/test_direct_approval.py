@@ -6,7 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "livestock-extension/src/openg2p_registry_livestock_extension"
 GUARDED = {
-    "farmer_reference/native.py": ["ReferenceIntakeService", "ReferenceChangeRequestService"],
+    "farmer_reference/validate.py": ["FarmerLinkIntakeService"],
+    "farmer_reference/runtime.py": ["GuardedChangeRequestService"],
 }
 WORKFLOW_METHODS = {"approve_submission_with_session", "approve_change_request_from_awe_webhook",
                     "_approve_change_request_core"}

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 PACKAGE = "openg2p_registry_livestock_extension"
-native = importlib.import_module(PACKAGE + ".farmer_reference.native")
+native = importlib.import_module(PACKAGE + ".farmer_reference.validate")
 view = importlib.import_module(PACKAGE + ".fayda_id_view")
 rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 
@@ -28,10 +28,10 @@ class Row:
 
 class ReadTests(unittest.IsolatedAsyncioTestCase):
     def test_service_uses_the_mixin_first(self):
-        self.assertIs(native.ReferenceIntakeService.__mro__[1], view.FaydaIdMixin)
+        self.assertIs(native.FarmerLinkIntakeService.__mro__[1], view.FaydaIdMixin)
 
     async def read(self, method, *records):
-        service = object.__new__(native.ReferenceIntakeService)
+        service = object.__new__(native.FarmerLinkIntakeService)
         with patch.object(Platform, method, AsyncMock(return_value=[item(*records)])):
             if method == "get_tab_records":
                 return (await service.get_tab_records("s1", "t1"))[0].records
@@ -55,7 +55,7 @@ class ReadTests(unittest.IsolatedAsyncioTestCase):
 
 class SaveTests(unittest.IsolatedAsyncioTestCase):
     async def save(self, payload, stored_rows):
-        service = object.__new__(native.ReferenceIntakeService)
+        service = object.__new__(native.FarmerLinkIntakeService)
         service._resolve_intake_form_class = AsyncMock(return_value=Row)
         service._get_intake_rows = AsyncMock(return_value=stored_rows)
         # The required-field check and the post-save domain hook have their own tests;
@@ -102,12 +102,13 @@ class SaveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rules.clean_records(sent), [])
         self.assertEqual((sent[0]["fayda_fin"], sent[0]["fayda_fan_id"]), (None, FAN))
 
-    async def test_blank_box_with_nothing_stored_is_still_refused(self):
+    async def test_blank_box_with_nothing_stored_saves_a_farmer_without_a_fayda_id(self):
         for rows in ({}, {"r1": Row()}):
             payload = [{"internal_record_id": "r1", "farmer_id": "FR-906129387150", "fayda_id": ""}]
             sent = await self.save(payload, rows)
             self.assertIn("fayda_id", sent[0])
-            self.assertTrue(rules.clean_records(sent))
+            self.assertEqual(rules.clean_records(sent), [])
+            self.assertEqual((sent[0]["fayda_fin"], sent[0]["fayda_fan_id"]), (None, None))
 
     async def test_a_new_record_does_not_borrow_another_records_value(self):
         payload = [{"internal_record_id": "new", "fayda_id": ""}]

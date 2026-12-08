@@ -40,7 +40,7 @@ ANIMAL_ROW = {'ear_tag_id': 'ET0000000013', 'species': 'CATTLE', 'breed': 'BREED
 BASE = {**IDENTITY_ROW, **ANIMAL_ROW}
 RETIRED_REGISTER = '0fd11be9-83d7-5d2e-9dea-e0653add7059'
 ODK_SQL_SHA256 = 'e37a083e4b3d95562870d0f761a896dfd8d5c606403a1717b9bd36b92a61b4a8'
-ODK_TEMPLATE_SHA256 = '9fb6851a25ee4b6dd2eafcf9a5ccaa58a92305db8083dcf5fa648bbb4791764b'
+ODK_TEMPLATE_SHA256 = 'e426e57938ea6130c801fb5c76cbcd2415fdde9a36aef7d79a78a3ffc484743b'
 
 
 def sql(folder, name):
@@ -134,7 +134,8 @@ def test_blank_file_is_header_only_and_every_column_is_documented():
     section = doc.split('## Livestock intake')[1].split('\n## ')[0]
     documented = dict(re.findall(r'^\| `(\w+)` \|[^|]*\|\s*(Yes|No|Conditional) \|', section, re.MULTILINE))
     assert list(documented) == columns
-    assert {c for c, required in documented.items() if required == 'Yes'} == IDENTITY | ANIMAL_REQUIRED
+    # The Fayda ID is optional: a farmer without one is found by the Farmer ID alone.
+    assert {c for c, required in documented.items() if required == 'Yes'} == {'farmer_id'} | ANIMAL_REQUIRED
     assert {c for c, required in documented.items() if required == 'Conditional'} == {
         'ear_tag_id', 'secondary_identifier', 'quantity', 'date_of_birth'}
 
@@ -213,9 +214,13 @@ def test_the_rendered_intake_passes_the_finalize_rule_that_refuses_an_intake_wit
     assert required_fields.section_problems(schema, True, [], {}, messages) == ['Livestock details: add at least one row']
     records = render(BASE)['ls_animal_details']
     assert required_fields.section_problems(schema, True, records, {}, messages) == []
-    for column in sorted(ANIMAL_REQUIRED):
+    # Vaccination Status is read-only on the form and derived from the vaccination
+    # records on approval (vaccination_status_service): a row without it is complete.
+    for column in sorted(ANIMAL_REQUIRED - {'vaccination_status'}):
         without = {k: v for k, v in records[0].items() if k != column}
         assert required_fields.section_problems(schema, True, [without], {}, messages), column
+    without = {k: v for k, v in records[0].items() if k != 'vaccination_status'}
+    assert required_fields.section_problems(schema, True, [without], {}, messages) == []
 
 
 def test_farmer_lookup_is_a_typed_fan_with_the_animal_count():
@@ -262,7 +267,6 @@ def test_location_stops_at_the_deepest_level_given_and_numbers_become_numbers():
     ({'farmer_id': 'FR-1'}, 'column farmer_id'),
     ({'farmer_id': ''}, 'column farmer_id'),
     ({'fayda_id': '12345'}, 'column fayda_id'),
-    ({'fayda_id': ''}, 'column fayda_id'),
     ({'species': ''}, 'column species is required'),
     ({'breed': ''}, 'column breed is required'),
     ({'gender': ''}, 'column gender is required'),
@@ -285,6 +289,12 @@ def test_location_stops_at_the_deepest_level_given_and_numbers_become_numbers():
 def test_a_value_the_register_cannot_take_fails_the_row_naming_the_column(change, message):
     with pytest.raises(UndefinedError, match=message):
         render({**BASE, **change})
+
+
+@pytest.mark.parametrize('fayda_id', ['', '   '])
+def test_a_row_without_a_fayda_id_imports_by_farmer_id(fayda_id):
+    lookup = render({**BASE, 'fayda_id': fayda_id})['livestock_farmer_lookup'][0]
+    assert (lookup['farmer_id'], lookup['fayda_fin'], lookup['fayda_fan_id']) == ('FR-000000000001', None, None)
 
 
 @pytest.mark.parametrize('value, code', [('MALE', 'SEX_MALE'), ('mixed', 'SEX_MIXED'), ('SEX_FEMALE', 'SEX_FEMALE'),

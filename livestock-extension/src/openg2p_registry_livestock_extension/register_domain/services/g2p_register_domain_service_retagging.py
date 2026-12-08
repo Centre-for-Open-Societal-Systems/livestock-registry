@@ -19,12 +19,12 @@ see ear_tag_is_retired, also enforced on the Animal section.
 
 import importlib
 import logging
-import re
 
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.services import G2PRegisterDomainService
 from sqlalchemy import exists, select, update
 
+from .identifier_rules import EAR_TAG_PATTERN
 from .local_date import local_today
 from .audit_snapshot import AuditSnapshotMixin, _get_change_payload_rows
 from .domain_validation_utils import (
@@ -40,8 +40,6 @@ from .domain_validation_utils import (
 _logger = logging.getLogger("g2p-register-domain-service")
 
 RETAGGING_REGISTER_ID = "b853f1db-6dd6-5b16-a0d8-25a8524142e6"
-
-_EAR_TAG_PATTERN = re.compile(r"^ET\d{10}$")
 
 # field -> human label used in the "Please provide the ... " message, mirroring
 # the fields marked "widget-required" on the Ear Tag Replacement form.
@@ -118,7 +116,7 @@ class G2PRegisterDomainServiceRetagging(AuditSnapshotMixin, G2PRegisterDomainSer
             self._validate_required_fields(record)
             record["ear_tag_id"] = old_tag = normalize_ear_tag_text(record.get("ear_tag_id")) or ""
             record["new_ear_tag_id"] = new_tag = normalize_ear_tag_text(record.get("new_ear_tag_id")) or ""
-            if not _EAR_TAG_PATTERN.match(new_tag):
+            if not EAR_TAG_PATTERN.match(new_tag):
                 validation_error(
                     f"New ear tag '{new_tag}' must follow the national format: ET followed by 10 digits, "
                     "e.g. ET0000000123."
@@ -233,7 +231,7 @@ class G2PRegisterDomainServiceRetagging(AuditSnapshotMixin, G2PRegisterDomainSer
         for field, label in _REQUIRED_FIELDS.items():
             if is_blank(getattr(row, field, None)):
                 _reject(f"Cannot apply retagging: the {label} is missing.")
-        if not _EAR_TAG_PATTERN.match(new_tag):
+        if not EAR_TAG_PATTERN.match(new_tag):
             _reject(f"Cannot apply retagging: new ear tag '{new_tag}' must be ET followed by 10 digits.")
         if old_tag == new_tag:
             _reject("Cannot apply retagging: the new ear tag must be different from the old ear tag.")

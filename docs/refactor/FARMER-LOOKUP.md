@@ -5,11 +5,15 @@ Every intake form of the Livestock registry starts with one section, **Farmer lo
 
 | Field | Rule |
 | --- | --- |
-| Farmer ID | Required. FR- followed by 12 digits. |
-| Fayda ID (FAN or FIN) | Required. A 16-digit FAN (spaces allowed) or a 12-digit FIN. |
+| Farmer ID | Required. FR- followed by 10 digits, or 12 for IDs issued earlier. |
+| Fayda ID (FAN or FIN) | Optional. A 16-digit FAN (spaces allowed) or a 12-digit FIN; left blank when the farmer has none. |
 
 There is no FIN display, no Verify with Fayda button and no Farmer reference status on the
 intake (decision of 2026-10-28: Crop Sown and Livestock do not use eSignet). 
+
+The Farmer Registry is searched by the Farmer ID (`functional_record_id`). A Fayda ID, when
+given, is added to the search and must match; many farmers have none yet, so it is not
+required. The ODK form (v11) and the file import follow the same rule.
 
 ## How it works
 
@@ -27,8 +31,8 @@ intake (decision of 2026-10-28: Crop Sown and Livestock do not use eSignet).
   the other. Stored data, deduplication and the Farmer reference lookup keep the two fields.
 - The ODK and DCI templates put the farmer identity block under `livestock_farmer_lookup`.
 
-## Known limitation
+## Saved drafts
 
-A saved draft reopens with the Fayda ID field empty, because the stored value lives in the
-FAN or FIN column. The stored value is kept; the field is required, so the officer types it
-again before moving on.
+`fayda_id_view.py` shows a saved FIN or FAN in the Fayda ID field when a draft reopens. A
+blank Fayda ID posted for a record that already has one is treated as unchanged, not as
+clearing it; a record with none is saved without a Fayda ID.

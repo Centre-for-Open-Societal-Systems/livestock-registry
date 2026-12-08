@@ -41,11 +41,11 @@ No registry code was modified in runs 1 and 2. Fixes found in run 3 are in their
 ## 2. New in the refactor (verified)
 
 - No platform patches: behaviour comes from registered service subclasses, `ui/staff-ui/overrides`, metadata seeds and `CELERY_IMPORTS`.
-- Farmer linkage: the intake carries only Farmer ID and Fayda FIN/FAN. On submit a signed DCI lookup verifies the farmer; a new farmer gets a Farmer ADD change request, an approved farmer is reused ("Farmer reference linked"). Kafka UPDATE change requests are wired (not testable locally).
-- Approval: default OpenG2P pattern, two sequential stages with fixed reviewers (`*.default` policies, `on_empty=block`). The geographic routing tested in run 1 is deferred (`configuration/deferred-geographic/`). Reviewers on dev are configuration (Asmit, 28 Oct).
+- Farmer linkage: the intake carries only Farmer ID and Fayda FIN/FAN. On submit a signed DCI lookup (Farmer Registry Partner API) checks that the farmer exists and links the record by Farmer ID ("Farmer reference linked"); an unknown or unapproved farmer is refused with the reason. Nothing is created in the Farmer register.
+- Approval: default OpenG2P pattern, two sequential stages with fixed reviewers (`*.default` policies, `on_empty=block`). The geographic routing tested in run 1 was removed. Reviewers on dev are configuration (Asmit, 28 Oct).
 - Location: one native `geo-hierarchy` widget with a holding-location map (#88), values from Master Data P-codes.
 - Fayda eSignet verification popup with read-only FIN; manual FAN works without a provider.
-- Field format rules (names, Farmer ID `FR-` + 12 digits, FAN 16, FIN 12, dates) and extension unit tests.
+- Field format rules (names, Farmer ID `FR-` + 10 digits (or 12 for older IDs), FAN 16, FIN 12, dates) and extension unit tests.
 - Verified: API chain end to end in both runs (approval in either order, reject paths, dedup, admin edit → change request → history, DCI by FID in run 1); browser login and the first three sections in run 2.
 
 ## 3. Bugs
@@ -83,7 +83,7 @@ No registry code was modified in runs 1 and 2. Fixes found in run 3 are in their
 
 - Master Data: the platform needs develop.118 (new geo and attribute endpoints). Asmit's stack has it. The Commons chart in oan-helm ships develop.118; an environment that still runs an older Master Data has empty dropdowns until it is upgraded.
 - Geography: P-codes from the ETH-OAN pack. Dev data uses older ids (`kebele-ET…`); the pack's `migration/id_map.csv` maps them.
-- Farmer lookup (`REGISTRY_FARMER_REFERENCE_*`, keys, record contract, AWE client) is mandatory for Submit; there is no local skip. #81 wires it on New Dev to the real Farmer partner API.
+- Farmer lookup (`REGISTRY_FARMER_REFERENCE_*`, keys, record contract) is mandatory for Submit; there is no local skip. #81 wires it on New Dev to the real Farmer partner API.
 - Reviewers: `alex.carter` / `nina.patel` are example users; real reviewers and roles must be configured in AWE and Keycloak on each environment, otherwise requests stall (`on_empty=block`).
 - Fayda eSignet provider and Kafka for farmer UPDATE change requests: not configured locally.
 

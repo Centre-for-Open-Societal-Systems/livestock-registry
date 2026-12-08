@@ -11,6 +11,12 @@
 {{- ns.text | replace('LIVESTOCK_BREED_', '') | replace('BREED_', '') | replace('LIVESTOCK_DISEASE_', '') | replace('VACCINE_TYPE_', '') | replace('_', ' ') | title -}}
 {%- endmacro -%}
 
+{#- A list of code-list value ids (disease_type) as labels, separated by commas; a single code is read as a list of one. -#}
+{%- macro titles(value) -%}
+{%- set items = value if (value is iterable and value is not string) else [value] -%}
+{%- for item in items if item -%}{{ title(item) }}{{ ', ' if not loop.last }}{%- endfor -%}
+{%- endmacro -%}
+
 {%- macro sex(value) -%}
 {%- set v = norm(value) -%}
 {#- Farmer gender (MALE / FEMALE) and animal sex (LIVESTOCK_SEX codes; a neutered animal keeps its sex). -#}
@@ -90,7 +96,6 @@
         }
       ],
       "farmer_id": {{ (holding.get('farmer_id') or '') | tojson }},
-      "farmer_uuid": {{ (holding.get('farmer_uuid') or '') | tojson }},
       "phone_number": {{ (farmer.get('mobile_number') or '') | tojson }},
       "demographic_info": {
         "name": {
@@ -153,7 +158,7 @@
       "ear_tag_id": {{ (event.get('ear_tag_id') or '') | tojson }},
       "species": {{ title(event.get('species')) | tojson }},
       "event_type": {{ title(event.get('event_type')) | tojson }},
-      "disease_type": {{ title(event.get('disease_type')) | tojson }},
+      "disease_type": {{ titles(event.get('disease_type')) | tojson }},
       "date_onset": {{ (event.get('date_onset') or '') | tojson }},
       "date_resolution": {{ (event.get('date_resolution') or '') | tojson }},
       "treatment": {{ (event.get('treatment') or '') | tojson }},

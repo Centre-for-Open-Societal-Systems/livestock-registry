@@ -172,7 +172,7 @@ def test_reporting_views_read_model_columns():
     tables = models()[1]
     sql = re.sub(r"--[^\n]*", " ", (ROOT / "docker/db-seed/reporting_views.sql").read_text())
     aliases = {alias: tables[table] for table, alias in re.findall(r"\b(?:FROM|JOIN)\s+(g2p_\w+)\s+(\w+)", sql, re.I)}
-    assert set(aliases.values()) == {"Animal", "Livestock", "Farmer"}, aliases
+    assert set(aliases.values()) == {"Animal", "Livestock"}, aliases
     reads = {(aliases[alias], column) for alias, column in re.findall(r"\b(\w+)\.(\w+)\b", sql) if alias in aliases}
     assert len(reads) > 20
     missing = sorted((mnemonic, column) for mnemonic, column in reads if column not in columns(mnemonic))
