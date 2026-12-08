@@ -7,9 +7,10 @@ from openg2p_registry_core.models import (
     G2PRegisterChangeRequest,
 )
 from openg2p_registry_core.services import G2PRegisterDomainService
-from sqlalchemy import and_, func, select
+from sqlalchemy import String, and_, cast, func, select
 
 from .identifier_rules import EAR_TAG_PATTERN
+from .disease_codes import disease_codes, normalize_disease_type, same_diseases_text, search_word
 from .local_date import local_today
 from .plain_text import name_part
 from .audit_snapshot import AuditSnapshotMixin
@@ -86,6 +87,7 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
             resolve_today_default(record, "event_date")
             await self._validate_ear_tag_exists(record, batch_reference)
             await fill_species_and_age_from_animal(record)
+            normalize_disease_type(record)
             self._validate_required_fields(record)
             self._validate_disease_type(record)
             await validate_known_code(record, "disease_type", "LIVESTOCK_DISEASE", "Disease")
@@ -310,11 +312,10 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
             if str(record.get("event_type") or "").upper() != "DISEASE":
                 continue
             ear_tag_id = record.get("ear_tag_id")
-            disease_type = record.get("disease_type")
-            if is_blank(ear_tag_id) or is_blank(disease_type):
+            disease_type = tuple(sorted({code.lower() for code in disease_codes(record.get("disease_type"))}))
+            if is_blank(ear_tag_id) or not disease_type:
                 continue
             ear_tag_id = str(ear_tag_id).strip()
-            disease_type = str(disease_type).strip().lower()
             onset = parse_date(record.get("date_onset")) or parse_date(record.get("event_date"))
             if onset is None:
                 continue
@@ -337,7 +338,7 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
                 )
 
     async def _disease_case_exists(
-        self, ear_tag_id: str, disease_type: str, onset, exclude_internal_record_ids: set[str],
+        self, ear_tag_id: str, disease_type: tuple[str, ...], onset, exclude_internal_record_ids: set[str],
         exclude_submission_ids: set[str] | None = None,
         search: tuple[str, ...] = ("register", "intake"),
     ) -> bool:
@@ -348,7 +349,8 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
             conditions = [
                 model.ear_tag_id == ear_tag_id,
                 model.event_type == "DISEASE",
-                func.lower(model.disease_type) == disease_type,
+                # The same diseases (the jsonb list is stored sorted), whatever the case.
+                func.lower(cast(model.disease_type, String)) == same_diseases_text(disease_type),
                 effective_onset == onset,
             ]
             exclude_own_rows(model, conditions, exclude_internal_record_ids, exclude_submission_ids)
@@ -693,9 +695,9 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
         if extra:
             search_text.extend(str(item).strip() for item in extra if str(item).strip())
         search_text.extend(
-            str(payload.get(key) or "").strip()
+            search_word(payload.get(key))
             for key in keys
-            if str(payload.get(key) or "").strip()
+            if search_word(payload.get(key))
         )
 
         return " ".join(search_text).strip()
