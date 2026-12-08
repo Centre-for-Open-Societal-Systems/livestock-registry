@@ -24,6 +24,8 @@ from .profile import FarmerReferenceError, IDENTITY_FIELDS, intake_identity
 _logger = logging.getLogger("oan-farmer-reference-validate")
 LINKED_REGISTERS = {"Livestock"}
 _DEADLINE_SECONDS = 8.0
+_ROW_SENTENCE = ("This intake must have exactly one Livestock record with a Farmer ID. "
+                 "Nothing was submitted; check the intake and try again")
 
 
 def domain_models():
@@ -70,22 +72,25 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
     # The mixins are the intake rules every channel shares (fayda_id_view.py,
     # required_intake.py, intake_upsert_hook.py, direct_approval.py).
 
-    async def _linked_row(self, submission_id, session):
-        """The Livestock intake row of the submission, or None for any other register."""
+    async def _linked_rows(self, submission_id, session):
+        """None for a register that is not checked; else the submission's intake rows, however many."""
         submission = await self._get_submission_or_error(submission_id, session)
         definition = await self._get_register_definition(submission.register_id, session)
         if definition.register_mnemonic not in LINKED_REGISTERS:
             return None
         root = getattr(domain_models(), "G2PIntakeForm" + definition.register_mnemonic)
-        rows = (await session.execute(select(root).where(root.submission_id == submission_id))).scalars().all()
-        return rows[0] if len(rows) == 1 else None
+        return list((await session.execute(select(root).where(root.submission_id == submission_id))).scalars().all())
 
     async def validate_submission_for_approval_with_session(self, submission_id, session):
         """Validate also looks the farmer up (read only), so a wrong or unknown Farmer ID is
-        reported here and not first by Submit."""
+        reported here and not first by Submit. A blank Farmer ID is left to the required-field check."""
         result = await super().validate_submission_for_approval_with_session(submission_id, session)
-        row = None if result.issues else await self._linked_row(submission_id, session)
-        problem = await farmer_problem(_identity(row)) if row is not None and row.farmer_id else None
+        rows = None if result.issues else await self._linked_rows(submission_id, session)
+        problem = None
+        if rows is not None and len(rows) != 1:
+            problem = ("LIVESTOCK_INTAKE_ROW_REQUIRED", _ROW_SENTENCE)
+        elif rows and rows[0].farmer_id:
+            problem = await farmer_problem(_identity(rows[0]))
         if problem:
             from openg2p_registry_core.schemas.intake_form import IntakeSubmissionValidationIssue
             from ..required_fields import join_sentences
@@ -98,11 +103,14 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
                                                 bearer_token=None, requester_sub=None):
         # An incomplete intake is refused before the Farmer Registry is asked.
         await self.ensure_complete_on_finalize(submission_id, session)
-        row = await self._linked_row(submission_id, session)
-        if row is not None:
-            problem = await farmer_problem(_identity(row))
+        rows = await self._linked_rows(submission_id, session)
+        if rows is not None:
+            # Fail closed: exactly one row, and its farmer must be found (a blank Farmer ID is a refusal).
+            problem = ("LIVESTOCK_INTAKE_ROW_REQUIRED", _ROW_SENTENCE) if len(rows) != 1 \
+                else await farmer_problem(_identity(rows[0]))
             if problem:
                 raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=problem[1])
+            row = rows[0]
             # The link: the normalized IDs the Farmer Registry confirmed.
             for field, value in intake_identity(_identity(row)).items():
                 setattr(row, field, value)

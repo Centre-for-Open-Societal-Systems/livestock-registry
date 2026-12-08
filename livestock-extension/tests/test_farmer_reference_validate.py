@@ -134,57 +134,96 @@ def test_an_unexpected_failure_never_escapes_or_leaks_its_text(validate, monkeyp
     assert found == "LOOKUP_UNAVAILABLE" and "secret" not in sentence
 
 
-def service(validate, row, monkeypatch, problem):
+def service(validate, rows, monkeypatch, problem):
     instance = validate.FarmerLinkIntakeService()
 
-    async def linked_row(*args):
-        return row
+    async def linked_rows(*args):
+        return rows
 
     async def complete(*args):
         return None
 
     async def answer(identity, lookup=None):
         return problem
-    instance._linked_row, instance.ensure_complete_on_finalize = linked_row, complete
+    instance._linked_rows, instance.ensure_complete_on_finalize = linked_rows, complete
     monkeypatch.setattr(validate, "farmer_problem", answer)
     return instance
 
 
+def good(**kw):
+    return SimpleNamespace(**{"farmer_id": FARMER, "fayda_fan_id": None, "fayda_fin": None,
+                              "farmer_reference_status": None, **kw})
+
+
+def validated(validate, monkeypatch, rows, problem=None):
+    return run(service(validate, rows, monkeypatch, problem).validate_submission_for_approval_with_session("s", None))
+
+
+def submitted(validate, monkeypatch, rows, problem=None, session=None):
+    return run(service(validate, rows, monkeypatch, problem).finalize_submission_with_session("s", session))
+
+
 def test_validate_adds_an_issue_for_an_unknown_farmer(validate, monkeypatch):
-    row = SimpleNamespace(farmer_id=FARMER, fayda_fan_id=None, fayda_fin=None)
-    result = run(service(validate, row, monkeypatch, ("FARMER_NOT_FOUND", "No farmer.")).validate_submission_for_approval_with_session("s", None))
+    result = validated(validate, monkeypatch, [good()], ("FARMER_NOT_FOUND", "No farmer."))
     assert result.is_valid is False
     assert [(issue.code, issue.message) for issue in result.issues] == [("FARMER_NOT_FOUND", "No farmer.")]
 
 
-def test_validate_leaves_a_missing_farmer_id_to_the_required_field_check(validate, monkeypatch):
-    row = SimpleNamespace(farmer_id=None, fayda_fan_id=None, fayda_fin=None)
-    result = run(service(validate, row, monkeypatch, ("X", "never asked")).validate_submission_for_approval_with_session("s", None))
+def test_validate_leaves_a_blank_farmer_id_to_the_required_field_check(validate, monkeypatch):
+    result = validated(validate, monkeypatch, [good(farmer_id=None)], ("X", "never asked"))
     assert result.is_valid and not result.issues
 
 
+@pytest.mark.parametrize("rows", [[], [good(), good()]])
+def test_validate_reports_a_wrong_number_of_rows(validate, monkeypatch, rows):
+    result = validated(validate, monkeypatch, rows)
+    assert not result.is_valid and result.issues[0].code == "LIVESTOCK_INTAKE_ROW_REQUIRED"
+
+
 def test_validate_ignores_other_registers(validate, monkeypatch):
-    result = run(service(validate, None, monkeypatch, ("X", "never")).validate_submission_for_approval_with_session("s", None))
-    assert result.is_valid
+    assert validated(validate, monkeypatch, None, ("X", "never")).is_valid
 
 
 def test_submit_links_the_intake_by_the_normalized_ids(validate, monkeypatch):
-    row = SimpleNamespace(farmer_id=" " + FARMER, fayda_fan_id="0012 3456 7890 1234", fayda_fin="", farmer_reference_status=None)
+    row = good(farmer_id=" " + FARMER, fayda_fan_id="0012 3456 7890 1234", fayda_fin="")
     flushed = []
     session = SimpleNamespace(flush=lambda: asyncio.sleep(0, flushed.append(1)))
-    assert run(service(validate, row, monkeypatch, None).finalize_submission_with_session("s", session)) == "finalized"
+    assert submitted(validate, monkeypatch, [row], None, session) == "finalized"
     assert (row.farmer_id, row.fayda_fan_id, row.fayda_fin) == (FARMER, FAN, "")
     assert row.farmer_reference_status == "Farmer reference linked" and flushed
     assert _Base.calls[0][2]["required_checked"] is True
 
 
 def test_submit_is_refused_with_the_sentence_and_does_not_continue(validate, monkeypatch):
-    row = SimpleNamespace(farmer_id=FARMER, fayda_fan_id=None, fayda_fin=None, farmer_reference_status=None)
+    row = good()
     with pytest.raises(_Registry) as refused:
-        run(service(validate, row, monkeypatch, ("FARMER_NOT_FOUND", "No farmer with these IDs.")).finalize_submission_with_session("s", None))
+        submitted(validate, monkeypatch, [row], ("FARMER_NOT_FOUND", "No farmer with these IDs."))
     assert refused.value.message == "No farmer with these IDs." and refused.value.code == "INVALID_REQUEST"
     assert _Base.calls == [] and row.farmer_reference_status is None
 
 
+@pytest.mark.parametrize("rows", [[], [good(), good()]])
+def test_submit_fails_closed_on_zero_or_two_rows(validate, monkeypatch, rows):
+    with pytest.raises(_Registry) as refused:
+        submitted(validate, monkeypatch, rows)
+    assert "exactly one Livestock record" in refused.value.message and _Base.calls == []
+
+
+def test_submit_fails_closed_on_a_blank_farmer_id_without_a_lookup(validate, monkeypatch):
+    client = lookup_that(SimpleNamespace())
+    monkeypatch.setattr(validate, "configured_lookup", lambda: client)
+    instance = validate.FarmerLinkIntakeService()
+
+    async def linked_rows(*args):
+        return [good(farmer_id="")]
+
+    async def complete(*args):
+        return None
+    instance._linked_rows, instance.ensure_complete_on_finalize = linked_rows, complete
+    with pytest.raises(_Registry) as refused:
+        run(instance.finalize_submission_with_session("s", None))
+    assert "Farmer ID: enter" in refused.value.message and client.asked == [] and _Base.calls == []
+
+
 def test_submit_of_another_register_is_not_checked(validate, monkeypatch):
-    assert run(service(validate, None, monkeypatch, ("X", "never")).finalize_submission_with_session("s", None)) == "finalized"
+    assert submitted(validate, monkeypatch, None, ("X", "never")) == "finalized"
