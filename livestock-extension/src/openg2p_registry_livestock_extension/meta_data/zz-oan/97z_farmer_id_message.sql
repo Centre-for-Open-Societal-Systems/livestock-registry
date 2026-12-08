@@ -5,7 +5,7 @@
 UPDATE registry_languages
    SET domain_translation = replace(
          domain_translation::text,
-         'enter FR- followed by exactly 12 digits, preserving leading zeroes.',
-         'enter FR- followed by exactly 10 digits (or exactly 12 for older IDs), preserving leading zeroes.')::json
+         'followed by exactly 12 digits, preserving leading zeroes.',
+         'followed by exactly 10 digits (or exactly 12 for older IDs), preserving leading zeroes.')::json
  WHERE language_code = 'en'
-   AND domain_translation::text LIKE '%enter FR- followed by exactly 12 digits, preserving leading zeroes.%';
+   AND domain_translation::text LIKE '%followed by exactly 12 digits, preserving leading zeroes.%';
