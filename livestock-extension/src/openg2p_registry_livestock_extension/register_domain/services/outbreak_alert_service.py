@@ -88,7 +88,7 @@ def detect_outbreak_clusters(
 
     query = text("""
         SELECT
-            he.disease_type AS disease_type,
+            d.code AS disease_type,
             ls.woreda AS district,
             ls.region AS region,
             COUNT(*) AS case_count,
@@ -97,13 +97,19 @@ def detect_outbreak_clusters(
         FROM g2p_register_health_events he
         JOIN g2p_register_livestocks ls
             ON ls.internal_record_id = he.link_internal_record_id
+        -- disease_type is a list of codes: a case counts once for each disease named
+        CROSS JOIN LATERAL jsonb_array_elements_text(
+            CASE jsonb_typeof(he.disease_type)
+                WHEN 'array' THEN he.disease_type
+                WHEN 'string' THEN jsonb_build_array(he.disease_type #>> '{}')
+                ELSE '[]'::jsonb END) AS d(code)
         WHERE he.is_notifiable IS TRUE
-          AND he.disease_type IS NOT NULL AND he.disease_type <> ''
+          AND d.code <> ''
           AND he.date_onset >= :window_start
           AND he.date_onset <= :as_of
           AND he.record_status = 'ACTIVE'
           AND ls.woreda IS NOT NULL AND ls.woreda <> ''
-        GROUP BY he.disease_type, ls.woreda, ls.region
+        GROUP BY d.code, ls.woreda, ls.region
         HAVING COUNT(*) >= :threshold
         ORDER BY case_count DESC
     """)

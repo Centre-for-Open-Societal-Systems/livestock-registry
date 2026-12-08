@@ -147,6 +147,22 @@
   'other': 'LIVESTOCK_DISEASE_OTHER_DISEASE'
 } %}
 
+{# The form's disease question may be ticked more than once (select_multiple: space separated; a JSON list also
+   works). Each choice is mapped as above, kept once, and the codes come out comma separated; the callers split
+   them into the list the register stores. #}
+{%- macro disease_list(raw) -%}
+{%- set items = raw if (raw is iterable and raw is not string) else ((raw or '') | string).replace(',', ' ').split() -%}
+{%- set ns = namespace(codes=[]) -%}
+{%- for item in items -%}
+{%- set key = (item | string | trim) -%}
+{%- if key -%}
+{%- set code = (key | upper) if (key | lower).startswith('livestock_disease_') else disease_map.get(key | lower, key) -%}
+{%- if code not in ns.codes %}{% set ns.codes = ns.codes + [code] %}{% endif -%}
+{%- endif -%}
+{%- endfor -%}
+{{- ns.codes | join(',') -}}
+{%- endmacro %}
+
 {% set fayda_val = f.get('fayda_id') or d.get('fayda_id') or f.get('fayda_fin') or f.get('fayda_fan_id') or d.get('fayda_fin') or d.get('fayda_fan_id') or '' %}
 {% set farmer_id_val = f.get('farmer_id') or d.get('farmer_id') or '' %}
 {% set submission_date = f.get('registration_date') or sys.get('submissionDate') or (d.get('start', '').split('T')[0]) or '' %}
@@ -248,7 +264,7 @@
           "species": a_sp,
           "age": a.get('age'),
           "event_type": (he.get('event_type') or he.get('health_event_type') or 'treatment') | upper,
-          "disease_type": (he.get('disease_type') | upper) if (he.get('disease_type') | string | lower).startswith('livestock_disease_') else (disease_map.get(he.get('disease_type') | string | lower | trim, he.get('disease_type')) if he.get('disease_type') else none),
+          "disease_type": (disease_list(he.get('disease_type')).split(',') if disease_list(he.get('disease_type')) else none),
           "date_onset": he.get('date_onset'),
           "date_resolution": he.get('date_resolution'),
           "is_notifiable": (he.get('is_notifiable') == true or he.get('is_notifiable') == 'true' or he.get('is_notifiable') == 'yes'),
@@ -386,7 +402,7 @@
           "location": "HOME" if "HOME" in raw_loc else ("VETERINARY" if "VET" in raw_loc else ("MARKET" if "MARKET" in raw_loc else ("QUARANTINE_CENTER" if "QUARANTINE" in raw_loc else ("FIELD" if "FIELD" in raw_loc else "OTHER")))),
           "location_details": ve.get('location_details'),
           "reporting_officer": ve.get('reporting_officer') or ve.get('reporting_officer_id'),
-          "disease_type": (vd | upper) if (vd | string | lower).startswith('livestock_disease_') else (disease_map.get(vd | string | lower | trim, vd) if vd else none),
+          "disease_type": (disease_list(vd).split(',') if disease_list(vd) else none),
           "date_onset": dd.get('vital_date_onset') or dd.get('date_onset') or ve.get('date_onset'),
           "date_resolution": dd.get('vital_date_resolution') or dd.get('date_resolution') or ve.get('date_resolution'),
           "treatment": dd.get('treatment') or ve.get('treatment'),

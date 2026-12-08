@@ -16,7 +16,7 @@ from unittest.mock import MagicMock
 import pytest
 
 sa = pytest.importorskip("sqlalchemy")
-from sqlalchemy import Column, Date, String, create_engine, select  # noqa: E402
+from sqlalchemy import JSON, Column, Date, String, create_engine, select  # noqa: E402
 from sqlalchemy.orm import declarative_base, sessionmaker  # noqa: E402
 
 SERVICES = (
@@ -54,9 +54,9 @@ def table_pair(name, **columns):
 
 
 ANIMAL = table_pair("Animal", ear_tag_id=String, species=String, breed=String, secondary_identifier=String)
-VITAL = table_pair("VitalEvent", ear_tag_id=String, event_type=String, disease_type=String,
+VITAL = table_pair("VitalEvent", ear_tag_id=String, event_type=String, disease_type=JSON,
                    date_onset=Date, event_date=Date)
-HEALTH = table_pair("HealthEvent", ear_tag_id=String, event_type=String, disease_type=String,
+HEALTH = table_pair("HealthEvent", ear_tag_id=String, event_type=String, disease_type=JSON,
                     date_onset=Date, date_resolution=Date)
 BREEDING = table_pair("Breeding", ear_tag_id=String, event_type=String, breeding_date=Date)
 
@@ -254,27 +254,38 @@ def test_a_mortality_in_another_intake_or_the_register_is_still_refused(world):
 
 def test_resaving_a_disease_event_passes_and_a_namesake_elsewhere_is_refused(world):
     put(world, VITAL[1], internal_record_id="v-stored", submission_id="s-1", ear_tag_id=TAG,
-        event_type="DISEASE", disease_type="anthrax", date_onset=date(2026, 10, 1))
+        event_type="DISEASE", disease_type=["anthrax"], date_onset=date(2026, 10, 1))
     row = {"internal_record_id": "v-sent", "ear_tag_id": TAG, "event_type": "DISEASE",
-           "disease_type": "Anthrax", "date_onset": "2026-10-01"}
+           "disease_type": ["Anthrax"], "date_onset": "2026-10-01"}
     run(vital_service(world)._validate_no_duplicate_disease([row]))
     put(world, VITAL[1], internal_record_id="v-other", submission_id="s-2", ear_tag_id=TAG,
-        event_type="DISEASE", disease_type="anthrax", date_onset=date(2026, 10, 1))
+        event_type="DISEASE", disease_type=["anthrax"], date_onset=date(2026, 10, 1))
     with pytest.raises(world.Refusal):
         run(vital_service(world)._validate_no_duplicate_disease(
             [row], search=("intake",), exclude_submission_ids={"s-1"}))
+
+
+def test_the_same_diseases_in_any_order_are_one_disease_event(world):
+    put(world, VITAL[1], internal_record_id="v-stored", submission_id="s-1", ear_tag_id=TAG,
+        event_type="DISEASE", disease_type=["anthrax", "fmd"], date_onset=date(2026, 10, 1))
+    row = {"internal_record_id": "v-sent", "ear_tag_id": TAG, "event_type": "DISEASE",
+           "disease_type": ["FMD", "anthrax"], "date_onset": "2026-10-01"}
+    with pytest.raises(world.Refusal):
+        run(vital_service(world)._validate_no_duplicate_disease([row], search=("intake",), exclude_submission_ids={"s-2"}))
+    other = {**row, "disease_type": ["fmd"]}
+    run(vital_service(world)._validate_no_duplicate_disease([other], search=("intake",), exclude_submission_ids={"s-2"}))
 
 
 # health events ---------------------------------------------------------------
 
 def test_resaving_a_health_event_passes_and_another_intake_is_refused(world):
     put(world, HEALTH[1], internal_record_id="h-stored", submission_id="s-1", ear_tag_id=TAG,
-        event_type="DISEASE", disease_type="anthrax", date_onset=date(2026, 10, 1))
+        event_type="DISEASE", disease_type=["anthrax"], date_onset=date(2026, 10, 1))
     row = {"internal_record_id": "h-sent", "ear_tag_id": TAG, "event_type": "DISEASE",
-           "disease_type": "anthrax", "date_onset": "2026-10-01"}
+           "disease_type": ["anthrax"], "date_onset": "2026-10-01"}
     run(health_service(world)._validate_no_duplicate_events([row]))
     put(world, HEALTH[1], internal_record_id="h-other", submission_id="s-2", ear_tag_id=TAG,
-        event_type="DISEASE", disease_type="anthrax", date_onset=date(2026, 10, 1))
+        event_type="DISEASE", disease_type=["anthrax"], date_onset=date(2026, 10, 1))
     with pytest.raises(world.Refusal):
         run(health_service(world)._validate_no_duplicate_events(
             [row], search=("intake",), exclude_submission_ids={"s-1"}))
