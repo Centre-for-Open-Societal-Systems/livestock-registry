@@ -59,13 +59,14 @@ def _ids(identity: Mapping | None) -> str:
     return " and ".join(parts) or "these IDs"
 
 
-def explain(code: str, identity: Mapping | None = None) -> str:
+def explain(code: str, identity: Mapping | None = None, detail: str | None = None) -> str:
     if not code.startswith("FARMER_REFERENCE_"):
         return code
+    suffix = f" (reason: {detail})" if detail else ""
     if code in MESSAGES:
-        return MESSAGES[code].format(ids=_ids(identity))
+        return MESSAGES[code].format(ids=_ids(identity)) + suffix
     if code in UNAVAILABLE:
-        return "The Farmer Registry's answer about the farmer could not be verified. " + _TRY_AGAIN
+        return "The Farmer Registry's answer about the farmer could not be verified. " + _TRY_AGAIN + suffix
     _logger.warning("Farmer reference message missing for %s", code)
     return ("The Farmer Registry check could not be completed. Nothing was submitted. "
             "Check the Farmer ID and Fayda ID and try again; if it keeps failing, tell the administrator.")

@@ -94,6 +94,17 @@ def reconcile_sections(rows, metadata, transitions):
                                  and widget['widget-data-path'].get('hierarchy')==hierarchy_path
                                  for widget in widgets(target['section_ui_schema'])))
                 outcomes.append({**rule,'verified':bool(valid)})
+            elif len(rules)==1 and rules[0]['mechanism']=='retired_display_column':
+                # A read-only display column removed on purpose (the stored column and its
+                # data stay). Valid only when the same section, of the same register, no
+                # longer shows it, and the transition says why.
+                rule = rules[0]
+                target = sections.get(rule['to_section'])
+                valid = (rule['to_section']==row['section_id'] and target is not None
+                         and target['section_register_id']==row['section_register_id']
+                         and path not in paths(target['section_ui_schema'])
+                         and bool(str(rule.get('reason') or '').strip()))
+                outcomes.append({**rule,'verified':bool(valid)})
             if not valid: unresolved.append(path)
         row['unexplained_removed_field_paths'] = unresolved
     return outcomes
