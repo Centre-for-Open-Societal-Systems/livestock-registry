@@ -34,3 +34,11 @@ def test_unreachable_source_says_nothing_was_submitted():
 def test_unknown_code_is_never_shown_and_sentences_pass_through():
     assert "FARMER_REFERENCE_SOMETHING_NEW" not in messages.explain("FARMER_REFERENCE_SOMETHING_NEW")
     assert messages.explain("Fayda FIN: enter exactly 12 digits") == "Fayda FIN: enter exactly 12 digits"
+
+
+def test_a_system_failure_names_its_reason_without_any_farmer_value():
+    from openg2p_registry_livestock_extension.farmer_reference.messages import explain
+
+    text = explain("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", {"farmer_id": "FR-0000000001"}, "ConnectError")
+    assert text.endswith("(reason: ConnectError)") and "FR-0000000001" not in text
+    assert "(reason" not in explain("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", {"farmer_id": "FR-0000000001"})
