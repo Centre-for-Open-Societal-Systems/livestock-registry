@@ -30,7 +30,9 @@ window; an alert older than the window does not suppress a new outbreak.
 Every detected outbreak is also kept in `g2p_outbreak_detections` and logged
 as a warning, whether or not the email goes out (G2R-699): one row per new or
 grown cluster, with the email's outcome (SENT, NO_RECIPIENTS,
-EMAIL_NOT_CONFIGURED, FAILED), updated to SENT once a retry succeeds. Without
+EMAIL_NOT_CONFIGURED, FAILED). The detection is written first, as PENDING,
+before the email is tried, then given the outcome; a retry that succeeds sets
+SENT. An email problem, a bad setting included, never stops the sweep. Without
 it a deployment with no mail relay detected outbreaks and left no trace.
 
 Recipients: gen1 resolved "Woreda Approver" / "Regional Vet Officer" by
@@ -90,7 +92,9 @@ _DETECTIONS_INDEX_DDL = (
     "ON g2p_outbreak_detections (disease_type, district, detected_at)"
 )
 
-# What happened to a detected outbreak's email.
+# What happened to a detected outbreak's email. PENDING is written before the
+# email is tried, so a detection is kept whatever happens to the email.
+EMAIL_PENDING = "PENDING"
 EMAIL_SENT = "SENT"
 EMAIL_NO_RECIPIENTS = "NO_RECIPIENTS"
 EMAIL_NOT_CONFIGURED = "EMAIL_NOT_CONFIGURED"
@@ -237,8 +241,8 @@ def _record_detection(engine: Engine, cluster: dict, email_status: str, recipien
         )
 
 
-def _mark_detection_emailed(engine: Engine, cluster: dict, recipients: list[str]) -> None:
-    """A retried email went out: the cluster's latest detection says so."""
+def _set_detection_email(engine: Engine, cluster: dict, email_status: str, recipients: list[str]) -> None:
+    """The email outcome on the cluster's latest detection."""
     with engine.begin() as conn:
         conn.execute(
             text("""
@@ -247,7 +251,7 @@ def _mark_detection_emailed(engine: Engine, cluster: dict, recipients: list[str]
                             WHERE disease_type = :d AND district = :w
                             ORDER BY detected_at DESC, id DESC LIMIT 1)
             """),
-            {"st": EMAIL_SENT, "r": ",".join(recipients) or None,
+            {"st": email_status, "r": ",".join(recipients) or None,
              "d": cluster["disease_type"], "w": cluster["district"]},
         )
 
@@ -319,7 +323,13 @@ def _send_alert_email(cluster: dict, recipients: list[str]) -> str:
     if not raw_port or not sender:
         _logger.warning("OUTBREAK_ALERT_SMTP_PORT and OUTBREAK_ALERT_FROM_EMAIL must be set — email not sent.")
         return EMAIL_NOT_CONFIGURED
-    port = int(raw_port)
+    try:
+        port = int(raw_port)
+    except ValueError:
+        port = 0
+    if not 0 < port < 65536:
+        _logger.warning("OUTBREAK_ALERT_SMTP_PORT %r is not a port number — email not sent.", raw_port)
+        return EMAIL_NOT_CONFIGURED
     username = os.getenv("OUTBREAK_ALERT_SMTP_USERNAME")
     password = os.getenv("OUTBREAK_ALERT_SMTP_PASSWORD")
     use_tls = os.getenv("OUTBREAK_ALERT_SMTP_USE_TLS", "true").lower() != "false"
@@ -389,29 +399,34 @@ def check_and_alert_outbreaks(
         if emailed and not new_detection:
             continue
 
-        recipients: list[str] = []
-        status = EMAIL_SENT
-        if not emailed:
-            recipients = _resolve_recipients(district)
-            status = _send_alert_email(cluster, recipients)
-            if status == EMAIL_SENT:
-                _record_alert(
-                    engine, disease, district, cluster["case_count"], cluster["window_start"], recipients,
-                )
-                alerted.append(cluster)
-            # else: no _record_alert, so the next sweep retries once recipients/SMTP are fixed.
-
         if new_detection:
-            _record_detection(engine, cluster, status, recipients)
+            # Kept before any email is tried: no email problem can lose a detection.
+            _record_detection(engine, cluster, EMAIL_SENT if emailed else EMAIL_PENDING, [])
             _logger.warning(
-                "Outbreak detected: %s in %s%s, %d notifiable cases since %s (most recent: ear tag %s on %s); "
-                "email: %s",
+                "Outbreak detected: %s in %s%s, %d notifiable cases since %s (most recent: ear tag %s on %s)",
                 plain_code_text(disease), district,
                 f", {cluster['region']}" if cluster.get("region") else "",
                 cluster["case_count"], cluster["window_start"],
-                cluster.get("most_recent_ear_tag") or "-", cluster.get("most_recent_onset"), status,
+                cluster.get("most_recent_ear_tag") or "-", cluster.get("most_recent_onset"),
             )
-        elif status == EMAIL_SENT:
-            _mark_detection_emailed(engine, cluster, recipients)
+        if emailed:
+            continue
+
+        recipients: list[str] = []
+        try:
+            recipients = _resolve_recipients(district)
+            status = _send_alert_email(cluster, recipients)
+        except Exception:  # noqa: BLE001 - one cluster's email never stops the sweep
+            _logger.exception("Outbreak alert email for %s in %s could not be sent", disease, district)
+            status = EMAIL_FAILED
+        if status == EMAIL_SENT:
+            _record_alert(
+                engine, disease, district, cluster["case_count"], cluster["window_start"], recipients,
+            )
+            alerted.append(cluster)
+        # else: no _record_alert, so the next sweep retries once recipients/SMTP are fixed.
+        _set_detection_email(engine, cluster, status, recipients)
+        if status != EMAIL_SENT:
+            _logger.warning("Outbreak alert email for %s in %s: %s", disease, district, status)
 
     return alerted
