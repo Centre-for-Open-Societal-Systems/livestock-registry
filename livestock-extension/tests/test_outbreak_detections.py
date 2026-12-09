@@ -131,3 +131,40 @@ def test_cases_outside_the_window_or_of_another_disease_do_not_count(engine):
     add_cases(engine, 1, disease="fmd")
     sweep(engine)
     assert detections(engine) == []
+
+
+@pytest.mark.parametrize("port", ["smtp", "0", "70000"])
+def test_an_invalid_smtp_port_keeps_the_detection_and_finishes_the_sweep(engine, monkeypatch, port):
+    # Review of #289: a configured recipient and host with a nonnumeric port raised ValueError and lost it.
+    for name, value in (("OUTBREAK_ALERT_SMTP_HOST", "relay"), ("OUTBREAK_ALERT_SMTP_PORT", port),
+                        ("OUTBREAK_ALERT_FROM_EMAIL", "registry@example.org"),
+                        ("OUTBREAK_ALERT_FALLBACK_EMAILS", "vet@example.org")):
+        monkeypatch.setenv(name, value)
+    add_cases(engine, 3)
+    assert sweep(engine) == []
+    assert detections(engine) == [("anthrax", "ET040706", "ET04", 3, "EMAIL_NOT_CONFIGURED", "vet@example.org")]
+
+
+def test_any_email_error_keeps_the_detection_and_the_next_outbreak_is_still_handled(engine, monkeypatch):
+    def broken(cluster, recipients):
+        raise RuntimeError("unexpected")
+
+    monkeypatch.setattr(alerts, "_send_alert_email", broken)
+    add_cases(engine, 3)
+    add_cases(engine, 3, disease="fmd")
+    assert sweep(engine) == []
+    assert sorted((row[0], row[4]) for row in detections(engine)) == [("anthrax", "FAILED"), ("fmd", "FAILED")]
+
+
+def test_the_detection_is_saved_before_the_email_is_tried(engine, monkeypatch):
+    seen = []
+
+    def send(cluster, recipients):
+        seen.append(detections(engine))
+        return alerts.EMAIL_NO_RECIPIENTS
+
+    monkeypatch.setattr(alerts, "_send_alert_email", send)
+    add_cases(engine, 3)
+    sweep(engine)
+    assert seen == [[("anthrax", "ET040706", "ET04", 3, "PENDING", None)]]
+    assert detections(engine)[0][4] == "NO_RECIPIENTS"
