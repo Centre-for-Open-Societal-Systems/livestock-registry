@@ -65,3 +65,24 @@ def test_level_id_may_be_derived_from_the_geo_hierarchy_widget(failure):
     if failure=='unreviewed': rules=[]
     comparison.reconcile_sections(rows,metadata,rules)
     assert bool(rows[0]['unexplained_removed_field_paths']) == bool(failure)
+
+
+@pytest.mark.parametrize('failure',[None,'still-shown','other-section','register-changed','no-reason','unreviewed'])
+def test_a_retired_display_column_must_be_gone_from_its_own_section_with_a_reason(failure):
+    path = 'res_record_id'
+    rows = [{'section_id':'audit','section_register_id':'audit-register','removed_field_paths':[path]}]
+    columns = [{'column-key':'res_model','widget-data-path':'res_model'}]
+    metadata = {'g2p_register_sections':[
+            {'section_id':'audit','section_register_id':'audit-register',
+             'section_ui_schema':{'widgets':[{'widget':'dialog-table','widget-data-columns':columns}]}},
+            {'section_id':'elsewhere','section_register_id':'audit-register','section_ui_schema':{'widgets':[]}}],
+        'g2p_intake_form_ui_tab_sections':[],'g2p_register_ui_tab_sections':[]}
+    rules = [{'from_section':'audit','to_section':'audit','path':path,'mechanism':'retired_display_column',
+              'reason':'Always empty; the record id is in Changes'}]
+    if failure=='still-shown': columns.append({'column-key':path,'widget-data-path':path})
+    if failure=='other-section': rules[0]['to_section']='elsewhere'
+    if failure=='register-changed': metadata['g2p_register_sections'][0]['section_register_id']='another-register'
+    if failure=='no-reason': rules[0]['reason']=' '
+    if failure=='unreviewed': rules=[]
+    comparison.reconcile_sections(rows,metadata,rules)
+    assert bool(rows[0]['unexplained_removed_field_paths']) == bool(failure)

@@ -35,6 +35,9 @@ class Initializer(BaseInitializer):
             # Existing types/constraints/data are never altered or dropped.
             for name in MODEL_NAMES:
                 await getattr(models, name).create_migrate()
+            # The approver's role kept for the audit log (audit_roles.py).
+            from .audit_roles import G2PAuditDecisionRole
+            await G2PAuditDecisionRole.create_migrate()
             from .schema_migration import add_missing_mapped_columns
             await add_missing_mapped_columns(dbengine.get(),
                 [getattr(models,name) for name in MODEL_NAMES])

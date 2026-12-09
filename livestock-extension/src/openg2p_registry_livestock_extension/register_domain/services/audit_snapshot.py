@@ -9,12 +9,12 @@ the register row — so "before" values come straight off the still-untouched ro
 in this same session, no history-table digging required. Self-contained inside
 the livestock extension; no platform (openg2p-registry-core) changes needed.
 
-Known limitation: user_role / ip_address / session_id are left blank. Neither
-pre_approve() nor anything above it in the approval call chain carries the
-acting user's HTTP request context down to this layer today — only
-created_by / approved_by on the change request itself reach here. Populating
-those three would mean threading request context from the controller down
-through G2PRegisterChangeRequestService, which is a platform-level change
+user_role is the approver's role, recorded when they submitted the approve
+decision through the staff API (audit_roles.py), since the decision webhook
+that runs this carries no user request. ip_address / session_id are left
+blank: neither pre_approve() nor anything above it in the approval call chain
+carries the acting user's HTTP request context down to this layer, and
+threading it through G2PRegisterChangeRequestService is a platform-level change
 outside this extension's reach.
 """
 
@@ -142,6 +142,9 @@ async def write_audit_snapshot(change_request: G2PRegisterChangeRequest, session
 
     valid_columns = set(register_class.__table__.columns.keys())
     actor = change_request.approved_by or change_request.created_by or "system"
+    from ... import audit_roles  # here, not at import: some tests load this folder on its own
+
+    role = await audit_roles.decision_role(change_request.change_request_id, change_request.approved_by)
     now = datetime.now()
 
     for row in rows:
@@ -179,6 +182,7 @@ async def write_audit_snapshot(change_request: G2PRegisterChangeRequest, session
                 animal_id=affected_animal_id(row, before_dict),
                 action_type=action_type,
                 user_name=actor,
+                user_role=role,
                 changes=json.dumps(
                     {
                         "internal_record_id": record_id,
