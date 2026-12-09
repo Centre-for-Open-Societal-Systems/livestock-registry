@@ -224,11 +224,16 @@ def _send_alert_email(cluster: dict, recipients: list[str]) -> bool:
         _logger.warning("OUTBREAK_ALERT_SMTP_HOST not set — outbreak alert email not sent.")
         return False
 
-    port = int(os.getenv("OUTBREAK_ALERT_SMTP_PORT", "25"))
+    # No built-in relay settings: port and sender come from the deployment (Helm). TLS is on unless
+    # it is explicitly turned off.
+    raw_port, sender = os.getenv("OUTBREAK_ALERT_SMTP_PORT"), os.getenv("OUTBREAK_ALERT_FROM_EMAIL")
+    if not raw_port or not sender:
+        _logger.warning("OUTBREAK_ALERT_SMTP_PORT and OUTBREAK_ALERT_FROM_EMAIL must be set — email not sent.")
+        return False
+    port = int(raw_port)
     username = os.getenv("OUTBREAK_ALERT_SMTP_USERNAME")
     password = os.getenv("OUTBREAK_ALERT_SMTP_PASSWORD")
-    use_tls = os.getenv("OUTBREAK_ALERT_SMTP_USE_TLS", "false").lower() == "true"
-    sender = os.getenv("OUTBREAK_ALERT_FROM_EMAIL", "no-reply@livestock-registry.local")
+    use_tls = os.getenv("OUTBREAK_ALERT_SMTP_USE_TLS", "true").lower() != "false"
 
     disease = plain_code_text(cluster["disease_type"])
     subject = f"⚠ Possible outbreak: {disease} in {cluster['district']}"

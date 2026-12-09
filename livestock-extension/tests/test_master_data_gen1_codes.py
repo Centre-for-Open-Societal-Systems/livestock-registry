@@ -22,10 +22,6 @@ def columns():
 
 
 def test_the_migration_moves_the_farmer_copy_and_disease_in_every_table():
-    text = (ROOT / "farmer_reference" / "projection.py").read_text(encoding="utf-8")
-    mirrored = dict(re.findall(r'"(\w+)": "(farmer_\w+)"', text.split("MIRRORED_PROFILE_FIELDS = {")[1].split("}")[0]))
-    for source in ("gender", "marital_status", "education_level", "language_spoken"):
-        assert mirrored[source] in {c for r, c, _ in columns() if r == "livestocks"}, source
     assert {("farmers", "farming_type", "FARMING_TYPE"), ("farmers", "income_sources", "SOURCE_OF_INCOME"),
             ("health_events", "disease_type", "LIVESTOCK_DISEASE"),
             ("vital_events", "disease_type", "LIVESTOCK_DISEASE")} <= columns()
@@ -48,9 +44,3 @@ def test_odk_writes_no_disease_code_the_migration_replaces():
     old = {o for list_id, o, _ in renamed() if list_id == "LIVESTOCK_DISEASE"}
     assert written and not written & old
     assert {n for list_id, _, n in renamed() if list_id == "LIVESTOCK_DISEASE"} <= written
-
-
-def test_the_record_farmer_profile_offers_the_gender_codes():
-    text = (ROOT / "meta_data" / "zz-oan" / "96_record_farmer_profile.sql").read_text(encoding="utf-8")
-    assert '{"label": "Male", "value": "Male"}, {"label": "Female", "value": "Female"}' in text
-    assert '"value": "MALE"' not in text and '"value": "FEMALE"' not in text

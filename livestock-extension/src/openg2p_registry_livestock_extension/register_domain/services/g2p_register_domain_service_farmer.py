@@ -164,13 +164,7 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
         for row in rows:
             await sync_admin_area(row)
 
-    async def pre_approve(self, change_request, session):
-        from ...farmer_reference.native import guard_farmer_approval
-        await guard_farmer_approval(change_request, session)
-
     async def post_approve(self, change_request, session) -> None:
-        from ...farmer_reference.native import record_native_decision
-        await record_native_decision(session, change_request.change_request_id, True)
         if change_request.section_register_id == FARMER_REGISTER_ID:
             # A Farmer Location edit writes the hierarchy; refresh ids and names.
             import importlib
@@ -185,8 +179,3 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
             ).scalar_one_or_none()
             if farmer is not None:
                 await sync_admin_area(farmer)
-        # Stored Livestock mirrors require their own domain approval. Farmer approval
-        # changes only this Farmer and releases already approved waiting intakes.
-
-    async def post_ingest(self, register_id, register_row, session):
-        raise FarmerReferenceError("FARMER_REFERENCE_CHANGE_REQUEST_REQUIRED")

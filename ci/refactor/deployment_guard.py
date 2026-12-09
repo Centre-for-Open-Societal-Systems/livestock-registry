@@ -1,4 +1,4 @@
-"""Check the registered Farmer extension configuration without exposing values."""
+"""Check the Farmer Registry lookup configuration of the staff API without exposing values."""
 import argparse
 import base64
 import json
@@ -8,11 +8,9 @@ import sys
 from urllib.parse import urlsplit
 
 PREFIX='REGISTRY_FARMER_REFERENCE_'
-LEGACY_PREFIX='COSS_FARMER_'  # still accepted for one release
 REQUIRED=('DCI_URL','SENDER_ID','SOURCE_ID','SIGNING_KID','SOURCE_KID','CONSENT_AUDIENCE',
-          'CONSENT_CONTROLLER','CONSENT_PURPOSE','CONSENT_SCOPES','SOURCE_PARTNER_ID',
-          'AWE_TOKEN_URL','AWE_CLIENT_ID')
-FILES=('SIGNING_KEY_FILE','SOURCE_PUBLIC_KEY_FILE','RECORD_CONTRACT_FILE','AWE_CLIENT_SECRET_FILE')
+          'CONSENT_CONTROLLER','CONSENT_PURPOSE','CONSENT_SCOPES')
+FILES=('SIGNING_KEY_FILE','SOURCE_PUBLIC_KEY_FILE','RECORD_CONTRACT_FILE')
 
 
 def resources(stream):
@@ -41,10 +39,10 @@ def check(items,release,namespace,secret_loader=None):
         env={item['name']:item for item in entries}
         assert len(env)==len(entries), 'Duplicate extension environment setting'
         def value(key):
-            return str(env.get(PREFIX+key,env.get(LEGACY_PREFIX+key,{})).get('value','')).strip()
+            return str(env.get(PREFIX+key,{}).get('value','')).strip()
         for key in REQUIRED+FILES:
             assert value(key), 'Required extension setting missing: '+PREFIX+key
-        for key in ('DCI_URL','AWE_TOKEN_URL'):
+        for key in ('DCI_URL',):
             uri=urlsplit(value(key))
             assert uri.scheme in ('https','http') and uri.hostname and not (uri.username or uri.password or uri.query or uri.fragment), 'Invalid extension service URL'
         for key in ('SIGNING_ALGORITHM','SOURCE_ALGORITHM'):
@@ -57,7 +55,7 @@ def check(items,release,namespace,secret_loader=None):
                      path==PurePosixPath(item['mountPath']) or PurePosixPath(item['mountPath']) in path.parents]
             assert len(matches)==1 and matches[0].get('readOnly') is True, 'Required read-only extension configuration mount missing'
             volume=volumes.get(matches[0]['name'],{})
-            private=key in ('SIGNING_KEY_FILE','AWE_CLIENT_SECRET_FILE')
+            private=key=='SIGNING_KEY_FILE'
             source=volume.get('secret',{}) if private else volume.get('configMap',volume.get('secret',{}))
             source_name=source.get('secretName',source.get('name'))
             assert source_name and not source.get('optional',False), 'Required extension Secret/ConfigMap volume missing'

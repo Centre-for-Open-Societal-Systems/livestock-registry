@@ -2,7 +2,7 @@
 
 An approval is routed by policy_key across two databases seeded by different files:
   * registry: g2p_registry_awe_policy_configurations binds a register, intake form or section to a policy_key
-    (meta_data/register-metadata/zzz_default_approval_awe.sql and zzz_farmer_reference_awe.sql; the reset in
+    (meta_data/register-metadata/zzz_default_approval_awe.sql; the reset in
     zzzzzzzzz_default_binding_reset.sql re-keys older rows to the same defaults)
   * AWE: approval_policy, approval_stage and approver_rule (awe_meta_data/)
 Nothing checks the join at runtime: a binding to a key the AWE does not have leaves the change request or intake
@@ -59,8 +59,8 @@ def test_registry_bindings_join_the_awe_policies():
     reset = re.findall(r"\('([0-9a-f-]+)','(change_request|intake_form)','([^']+)'\)",
                        (META / "register-metadata/zzzzzzzzz_default_binding_reset.sql").read_text())
     bound = bindings()
-    assert len(registers) == 10 and len(forms) >= 2 and len(bound) >= 4 and len(reset) == 3
-    assert len(policies) == 4 and stages and rules
+    assert len(registers) == 10 and len(forms) >= 1 and len(bound) >= 3 and len(reset) == 3
+    assert len(policies) == 3 and stages and rules
 
     problems = []
     for config_id, (scope, register, form, section, policy_type, key) in sorted(bound.items()):

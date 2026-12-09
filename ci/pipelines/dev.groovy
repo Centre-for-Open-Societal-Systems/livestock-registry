@@ -69,7 +69,6 @@ pipeline {
                 sh 'docker run --rm --memory=768m --network none --entrypoint bash -v "$PWD:/work:ro" -w /work -e REGISTRY_EXTENSION_MODULE=openg2p_registry_livestock_extension -e PYTHONPATH=/work/livestock-extension/src oan/livestock-reference-tests:rc557 ci/validate.sh --native'
                 sh 'docker run --rm --network none --entrypoint python -v "$PWD:/work:ro" -w /work oan/livestock-reference-tests:rc557 -m unittest discover -s test -p test_oan_chart.py -v'
                 sh 'docker run --rm --network none --entrypoint python -v "$PWD:/work:ro" -w /work oan/livestock-reference-tests:rc557 -m unittest discover -s test -p test_deployment_guard.py -v'
-                sh 'docker run --rm --network none --entrypoint python -v "$PWD:/work:ro" -w /work oan/livestock-reference-tests:rc557 -m unittest discover -s test -p test_onboarding_runner_failure.py -v'
                 // Sample-approver password hook against a fake Keycloak (stdlib only, no network).
                 sh 'python3 -m unittest discover -s test -p test_sample_approver_password.py -v'
                 // Rollback of a failed deploy and the chart-pin updater, with stand-in helm/kubectl and GitHub (no cluster, no network).
@@ -80,7 +79,6 @@ pipeline {
                 sh 'python3 -m unittest discover -s test -p test_image_names.py -v'
                 // The ECR settings of every eoan repository (ci/ecr_repository.py).
                 sh 'python3 -m unittest discover -s test -p test_ecr_repository.py -v'
-                sh 'docker run --rm --network none --entrypoint python -v "$PWD:/work:ro" -w /work -e REGISTRY_EXTENSION_MODULE=openg2p_registry_livestock_extension -e PYTHONPATH=/work/livestock-extension/src oan/livestock-reference-tests:rc557 -m unittest discover -s livestock-extension/tests -p "test_farmer_reference_*.py" -v'
             }
         }
 

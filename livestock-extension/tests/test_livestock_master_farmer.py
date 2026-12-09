@@ -20,8 +20,7 @@ MIGRATIONS = ROOT / "docker" / "db-seed" / "migrations"
 FARMER = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
 LIVESTOCK = "997676d3-7008-59f9-b23e-613ad79bbb08"
 
-projection = importlib.import_module(PACKAGE + ".farmer_reference.projection")
-Error = importlib.import_module(PACKAGE + ".farmer_reference.profile").FarmerReferenceError
+link = importlib.import_module(PACKAGE + ".farmer_reference.link")
 
 
 def _sql(path: Path) -> str:
@@ -55,17 +54,6 @@ def test_existing_databases_get_the_master_from_the_overlay():
             assert "master_register_id" not in _sql(path), path.name
 
 
-def test_migration_copies_farmer_uuid_into_the_link():
-    path = MIGRATIONS / "0014_livestock_link_to_farmer.sql"
-    sql = " ".join(_sql(path).split())
-    assert 'UPDATE "public"."g2p_register_livestocks" l SET link_internal_record_id = l.farmer_uuid' in sql
-    assert 'f.internal_record_id = l.farmer_uuid' in sql
-    assert "g2p_intake_form_livestocks" not in sql and "history" not in sql
-    # After 0013 (animal sex); later migrations may follow it.
-    names = sorted(p.name for p in MIGRATIONS.glob("*.sql"))
-    assert names.index(path.name) == names.index("0013_animal_sex_codes.sql") + 1
-
-
 class Base(DeclarativeBase):
     pass
 
@@ -73,37 +61,19 @@ class Base(DeclarativeBase):
 class Farmer(Base):
     __tablename__ = "farmers"
     internal_record_id: Mapped[str] = mapped_column(String, primary_key=True)
-    farmer_id: Mapped[str] = mapped_column(String)
-    fayda_fan_id: Mapped[str] = mapped_column(String)
+    functional_record_id: Mapped[str] = mapped_column(String)
     record_status: Mapped[str] = mapped_column(String)
-    last_approved_at: Mapped[str] = mapped_column(String, nullable=True)
-    last_approved_by: Mapped[str] = mapped_column(String, nullable=True)
-    first_name: Mapped[str] = mapped_column(String, nullable=True)
-    middle_name: Mapped[str] = mapped_column(String, nullable=True)
-    last_name: Mapped[str] = mapped_column(String, nullable=True)
 
 
 class Holding(Base):
-    """The live Livestock row: farmer_uuid plus the platform's parent link."""
+    """The live Livestock row: farmer_id plus the platform's parent link."""
     __tablename__ = "holdings"
     internal_record_id: Mapped[str] = mapped_column(String, primary_key=True)
     link_internal_record_id: Mapped[str] = mapped_column(String, nullable=True)
-    farmer_uuid: Mapped[str] = mapped_column(String, nullable=True)
     farmer_id: Mapped[str] = mapped_column(String, nullable=True)
-    fayda_fan_id: Mapped[str] = mapped_column(String, nullable=True)
-    link_foundational_id: Mapped[str] = mapped_column(String, nullable=True)
-    farmer_name: Mapped[str] = mapped_column(String, nullable=True)
-    search_text: Mapped[str] = mapped_column(String, nullable=True)
-    record_name: Mapped[str] = mapped_column(String, nullable=True)
-
-    def get_search_text_fields(self):
-        return f"{self.farmer_name} {self.farmer_id}"
-
-    def get_record_name_fields(self):
-        return self.farmer_name
 
 
-class LinkProjectionTests(unittest.IsolatedAsyncioTestCase):
+class LinkTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.engine = create_async_engine("sqlite+aiosqlite://")
         async with self.engine.begin() as connection:
@@ -111,42 +81,42 @@ class LinkProjectionTests(unittest.IsolatedAsyncioTestCase):
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False, autoflush=False)
         async with self.sessions.begin() as session:
             session.add_all([
-                Farmer(internal_record_id="farmer-1", farmer_id="FR-000000000001",
-                       fayda_fan_id="0000000000000001", record_status="ACTIVE",
-                       last_approved_at="2026-12-01", last_approved_by="reviewer",
-                       first_name="Abebe", last_name="Kebede"),
-                Holding(internal_record_id="holding-1", farmer_uuid="farmer-1",
-                        farmer_id="FR-000000000001"),
-                Holding(internal_record_id="holding-2", farmer_uuid="farmer-2",
-                        farmer_id="FR-000000000001"),
+                Farmer(internal_record_id="farmer-1", functional_record_id="FR-000000000001", record_status="ACTIVE"),
+                Farmer(internal_record_id="farmer-2", functional_record_id="FR-000000000002", record_status="ARCHIVED"),
+                Farmer(internal_record_id="farmer-3", functional_record_id="FR-000000000003", record_status="ACTIVE"),
+                Farmer(internal_record_id="farmer-4", functional_record_id="FR-000000000003", record_status="ACTIVE"),
+                Holding(internal_record_id="h1", farmer_id="FR-000000000001"),
+                Holding(internal_record_id="h2", farmer_id="FR-000000000002"),
+                Holding(internal_record_id="h3", farmer_id="FR-000000000003"),
+                Holding(internal_record_id="h4", farmer_id="FR-000000000009"),
+                Holding(internal_record_id="h5", farmer_id=None),
             ])
 
     async def asyncTearDown(self):
         await self.engine.dispose()
 
-    async def test_approved_farmer_becomes_the_parent_link(self):
+    async def linked(self, holding):
         async with self.sessions.begin() as session:
-            row = await session.get(Holding, "holding-1")
-            self.assertEqual(await projection.refresh_domain_on_ingest(session, Farmer, row), 1)
-            self.assertEqual(row.link_internal_record_id, "farmer-1")
-            self.assertEqual(row.link_internal_record_id, row.farmer_uuid)
-            # Nothing left to change on a second pass.
-            self.assertEqual(await projection.refresh_domain_on_ingest(session, Farmer, row), 0)
+            row = await session.get(Holding, holding)
+            changed = await link.link_local_farmer(session, Farmer, row)
+            return changed, row.link_internal_record_id
 
-    async def test_a_lost_link_is_restored(self):
+    async def test_the_one_active_local_farmer_with_that_farmer_id_becomes_the_parent(self):
+        self.assertEqual(await self.linked("h1"), (True, "farmer-1"))
+
+    async def test_a_second_pass_changes_nothing(self):
         async with self.sessions.begin() as session:
-            row = await session.get(Holding, "holding-1")
-            await projection.refresh_domain_on_ingest(session, Farmer, row)
-            row.link_internal_record_id = None
-            self.assertEqual(await projection.refresh_domain_on_ingest(session, Farmer, row), 1)
-            self.assertEqual(row.link_internal_record_id, "farmer-1")
+            row = await session.get(Holding, "h1")
+            self.assertTrue(await link.link_local_farmer(session, Farmer, row))
+            self.assertFalse(await link.link_local_farmer(session, Farmer, row))
 
-    async def test_no_link_without_an_approved_farmer(self):
-        with self.assertRaisesRegex(Error, "DEPENDENCY_REQUIRED"):
-            async with self.sessions.begin() as session:
-                await projection.refresh_domain_on_ingest(session, Farmer, await session.get(Holding, "holding-2"))
-        async with self.sessions() as session:
-            self.assertIsNone((await session.get(Holding, "holding-2")).link_internal_record_id)
+    async def test_a_farmer_only_in_the_farmer_registry_leaves_the_link_empty(self):
+        self.assertEqual(await self.linked("h4"), (False, None))
+        self.assertEqual(await self.linked("h5"), (False, None))
+
+    async def test_an_inactive_or_ambiguous_local_farmer_is_never_chosen(self):
+        self.assertEqual(await self.linked("h2"), (False, None))
+        self.assertEqual(await self.linked("h3"), (False, None))
 
 
 def test_live_and_intake_livestock_models_carry_the_link_column():
