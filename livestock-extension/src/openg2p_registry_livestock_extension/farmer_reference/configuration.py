@@ -19,8 +19,10 @@ def configured_lookup():
     def required(name):
         value = setting(name, "").strip()
         if not value:
-            raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED")
+            raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED",
+                                       _SETTING_PREFIX + name + " is not set")
         return value
+    step = "the record contract"
     try:
         contract_data = json.loads(Path(required("RECORD_CONTRACT_FILE")).read_text(encoding="utf-8"))
         if not isinstance(contract_data, dict) or set(contract_data) - {field.name for field in fields(RecordContract)}:
@@ -29,6 +31,7 @@ def configured_lookup():
         if not all(isinstance(path, str) and path and all(path.split("."))
                    for path in (getattr(contract, field.name) for field in fields(RecordContract))):
             raise ValueError
+        step = "the lookup settings and key files"
         config = LookupConfig(url=required("DCI_URL"), sender_id=required("SENDER_ID"),
             source_id=required("SOURCE_ID"), signing_key=Path(required("SIGNING_KEY_FILE")).read_text(),
             signing_kid=required("SIGNING_KID"), source_public_key=Path(required("SOURCE_PUBLIC_KEY_FILE")).read_text(),
@@ -38,5 +41,8 @@ def configured_lookup():
             algorithm=setting("SIGNING_ALGORITHM", "RS256"),
             source_algorithm=setting("SOURCE_ALGORITHM", "RS256"))
         return FarmerLookup(config, contract)
-    except (OSError, ValueError, TypeError, AttributeError):
-        raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED") from None
+    except FarmerReferenceError:
+        raise
+    except (OSError, ValueError, TypeError, AttributeError) as error:
+        raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED",
+                                   f"{step}: {type(error).__name__}") from None
