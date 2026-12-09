@@ -1,6 +1,4 @@
 """Farmer Registry lookup configuration; private material is read only from mounted files."""
-from dataclasses import fields
-import json
 import os
 from pathlib import Path
 
@@ -22,31 +20,11 @@ def configured_lookup():
             raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED",
                                        _SETTING_PREFIX + name + " is not set")
         return value
-    step = "the record contract"
+    # The mapping of the Farmer Registry's answer onto Livestock's fields is part of the code
+    # (RecordContract); a stale contract file or value from an earlier release cannot change it.
+    contract = RecordContract()
+    step = "the lookup settings and key files"
     try:
-        try:
-            contract_data = json.loads(Path(required("RECORD_CONTRACT_FILE")).read_text(encoding="utf-8"))
-        except ValueError as error:
-            if isinstance(error, FarmerReferenceError):
-                raise
-            step = "the record contract file is not valid JSON"
-            raise
-        names = {field.name for field in fields(RecordContract)}
-        if not isinstance(contract_data, dict):
-            step = "the record contract is not a JSON object"
-            raise ValueError
-        unknown = sorted(set(contract_data) - names)
-        if unknown:
-            step = "the record contract has unknown keys " + ",".join(unknown)
-            raise ValueError
-        contract = RecordContract(**contract_data)
-        bad = [field.name for field in fields(RecordContract)
-               if not (isinstance(getattr(contract, field.name), str) and getattr(contract, field.name)
-                       and all(getattr(contract, field.name).split(".")))]
-        if bad:
-            step = "the record contract has an empty or malformed path for " + ",".join(bad)
-            raise ValueError
-        step = "the lookup settings and key files"
         config = LookupConfig(url=required("DCI_URL"), sender_id=required("SENDER_ID"),
             source_id=required("SOURCE_ID"), signing_key=Path(required("SIGNING_KEY_FILE")).read_text(),
             signing_kid=required("SIGNING_KID"), source_public_key=Path(required("SOURCE_PUBLIC_KEY_FILE")).read_text(),
