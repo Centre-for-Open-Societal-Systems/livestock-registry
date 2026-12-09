@@ -11,9 +11,21 @@ from .awe_task_scope import ScopedAweTasksMixin
 
 _logger = logging.getLogger("oan-awe-task-scope")
 
+CHANGE_REQUEST_ARTIFACT = "registry.change_request"
+
 
 class ScopedAweProxyControllerService(ScopedAweTasksMixin, G2PAweProxyControllerService):
     scope_package_dir = Path(__file__).resolve().parent
+
+    async def submit_task_decision(self, payload, *, bearer_token):
+        # The approver's role for the audit log (audit_roles.py). Recorded before the
+        # decision is sent: AWE may call the decision webhook, which writes the audit
+        # lines, before it answers this request.
+        if payload.action == "approve" and payload.artifact_type == CHANGE_REQUEST_ARTIFACT:
+            from . import audit_roles
+
+            await audit_roles.record_decision_roles(payload.artifact_id, bearer_token)
+        return await super().submit_task_decision(payload, bearer_token=bearer_token)
 
     def _awe_helper(self):
         return AweHelper.get_component()
