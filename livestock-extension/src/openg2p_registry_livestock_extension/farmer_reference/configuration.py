@@ -24,12 +24,27 @@ def configured_lookup():
         return value
     step = "the record contract"
     try:
-        contract_data = json.loads(Path(required("RECORD_CONTRACT_FILE")).read_text(encoding="utf-8"))
-        if not isinstance(contract_data, dict) or set(contract_data) - {field.name for field in fields(RecordContract)}:
+        try:
+            contract_data = json.loads(Path(required("RECORD_CONTRACT_FILE")).read_text(encoding="utf-8"))
+        except ValueError as error:
+            if isinstance(error, FarmerReferenceError):
+                raise
+            step = "the record contract file is not valid JSON"
+            raise
+        names = {field.name for field in fields(RecordContract)}
+        if not isinstance(contract_data, dict):
+            step = "the record contract is not a JSON object"
+            raise ValueError
+        unknown = sorted(set(contract_data) - names)
+        if unknown:
+            step = "the record contract has unknown keys " + ",".join(unknown)
             raise ValueError
         contract = RecordContract(**contract_data)
-        if not all(isinstance(path, str) and path and all(path.split("."))
-                   for path in (getattr(contract, field.name) for field in fields(RecordContract))):
+        bad = [field.name for field in fields(RecordContract)
+               if not (isinstance(getattr(contract, field.name), str) and getattr(contract, field.name)
+                       and all(getattr(contract, field.name).split(".")))]
+        if bad:
+            step = "the record contract has an empty or malformed path for " + ",".join(bad)
             raise ValueError
         step = "the lookup settings and key files"
         config = LookupConfig(url=required("DCI_URL"), sender_id=required("SENDER_ID"),
