@@ -60,10 +60,10 @@ async def farmer_problem(identity: dict, lookup=None):
             raise FarmerReferenceError("FARMER_REFERENCE_FARMER_ID_REQUIRED")
         await verify_farmer(declared, lookup)
     except FarmerReferenceError as error:
-        return issue_code(str(error)), explain(str(error), ids)
+        return issue_code(str(error)), explain(str(error), ids, getattr(error, "detail", None))
     except Exception as error:  # noqa: BLE001 - signing or transport failure: the person is told to retry
         _logger.warning("Farmer lookup failed: %s", type(error).__name__)
-        return "LOOKUP_UNAVAILABLE", explain("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", ids)
+        return "LOOKUP_UNAVAILABLE", explain("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", ids, type(error).__name__)
     return None
 
 
