@@ -39,8 +39,8 @@ def test_a_complete_configuration_builds_the_lookup(tmp_path):
     with mock.patch.dict(os.environ, _env(tmp_path, {"farmer_id": "farmer.functional_id"}), clear=True):
         client = configuration.configured_lookup()
     assert client.config.consent_scopes == ("one", "two")
-    assert client.contract.farmer_id == "functional_record_id"
-    assert client.contract.status == "record_status"
+    assert client.contract.farmer_id == "farmer_reference.farmer_id"
+    assert client.contract.status == "farmer_reference.record_status"
 
 
 @pytest.mark.parametrize("missing", ["DCI_URL", "SIGNING_KEY_FILE", "CONSENT_SCOPES"])
