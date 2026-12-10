@@ -15,12 +15,52 @@ connectorDefinitions:
     # Read at run time with the Job's ServiceAccount (grant in ci/k8s/livestock-deploy-rbac.yaml).
     clientSecret: {namespace: commons, name: registry-connector, key: client_secret}
   # Rows to delete when present (by name). The Farmer-reference and farmer-profile receivers are
-  # retired: the livestock registry only looks the farmer up in the Farmer Registry and no longer
-  # receives Farmer change notices.
+  # retired: replaced by the receivers below (Farmer search answer and Farmer profile notice).
   retired:
     - Approved Farmer reference refresh v1
     - Farmer registry farmer-profile changed v1 receiver
   definitions:
+    - name: Farmer registry search response v1 receiver
+      # The Farmer Registry's answer to Livestock's asynchronous DCI search (POST /dci/async/search), published to
+      # Livestock's PARTNER topic. The answer is already signed by the Farmer Registry, so it is forwarded as it is
+      # (sign_registry_payload false) and the platform verifies that signature against partner
+      # PARTNER_FARMER_REGISTRY (oan-helm addons/commons-partners). Seeds: meta_data/zz-oan/96a and 96b.
+      platform: internal_registry
+      transport_type: websub
+      data_model_mnemonic: FARMER_REGISTRY_SEARCH_RESPONSE_V1
+      g2p_sender_id: Live_stock_partner_internal
+      g2p_register_mnemonic: Farmer
+      auth_type: none
+      webhook_path_slug: farmer-registry-search-response-v1
+      webhook_verifier: hmac_sha256
+      webhook_secret_from: {secret: farmer-search-response-websub-v1, key: hmac-secret, generate: true}
+      source_config:
+        hub_url: http://commons-services-websub.commons.svc.cluster.local
+        callback_url: http://livestock-connector-api.livestock.svc.cluster.local/webhook/by-slug/farmer-registry-search-response-v1
+        topics: [farmer-registry.search-response.livestock.v1]
+        websub_content_envelope: true
+        sign_registry_payload: false
+    - name: Farmer registry farmer profile v1 receiver
+      # The Farmer Registry's notice of an approved farmer change with the farmer's profile
+      # (farmer-registry.farmer-profile.v1). The notice is not signed by the sender, so the connector wraps and
+      # signs it (sign_registry_payload true). The Farmer Registry publishes it only when its topic is enabled
+      # (seeded inactive: no consent check per request, no sender signature). Seeds: meta_data/zz-oan/96c.
+      platform: internal_registry
+      transport_type: websub
+      data_model_mnemonic: FARMER_REGISTRY_FARMER_PROFILE_V1
+      g2p_sender_id: Live_stock_partner_internal
+      g2p_register_mnemonic: Farmer
+      auth_type: none
+      webhook_path_slug: farmer-registry-farmer-profile-v1
+      webhook_verifier: hmac_sha256
+      webhook_secret_from: {secret: farmer-profile-notice-websub-v1, key: hmac-secret, generate: true}
+      source_config:
+        hub_url: http://commons-services-websub.commons.svc.cluster.local
+        callback_url: http://livestock-connector-api.livestock.svc.cluster.local/webhook/by-slug/farmer-registry-farmer-profile-v1
+        topics: [farmer-registry.farmer-profile.v1]
+        websub_content_envelope: true
+        sign_registry_payload: true
+      validation_schema: {"type": "object", "required": ["event_id", "event_type", "farmer_id", "farmer_reference"]}
     - name: Livestock ODK Central
       platform: odk_central
       transport_type: odk_central
