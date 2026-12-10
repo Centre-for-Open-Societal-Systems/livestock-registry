@@ -115,6 +115,12 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
             for field, value in intake_identity(_identity(row)).items():
                 setattr(row, field, value)
             await session.flush()
+        if not bearer_token:
+            # Ingestion workers have no human bearer; the registry's own service client submits the normal
+            # intake policy (service_bearer.py).
+            from ..service_bearer import service_bearer
+
+            bearer_token = await service_bearer()
         return await super().finalize_submission_with_session(submission_id, session, finalized_by,
             bearer_token=bearer_token, requester_sub=requester_sub, required_checked=True)
 
