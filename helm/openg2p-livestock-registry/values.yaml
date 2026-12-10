@@ -417,12 +417,12 @@ farmerReference:
   # (RecordContract in the extension): the Farmer ID, the Fayda ID and the record status the
   # lookup checks. Not a client trust setting. Only these keys are accepted.
   recordContract:
-    source_id: internal_record_id
-    farmer_id: functional_record_id
-    uid: foundational_id
-    fin: foundational_id
-    approved_at: last_approved_at
-    status: record_status
+    source_id: farmer_reference.source_record_id
+    farmer_id: farmer_reference.farmer_id
+    uid: farmer_reference.fan
+    fin: farmer_reference.fin
+    approved_at: farmer_reference.approved_at
+    status: farmer_reference.record_status
     farmer_id_query_field: functional_record_id
     uid_query_field: foundational_id
     fin_query_field: foundational_id
