@@ -63,6 +63,12 @@ def test_a_request_signed_by_the_farmer_registry_carries_its_source(installed):
     assert installed.started == [[{"first_name": "A", "change_type": "UPDATE", "source": "farmer-registry"}]]
 
 
+def test_the_api_process_protects_the_facts_without_the_worker_install(installed):
+    module = importlib.import_module(PACKAGE + ".pipeline_change_request")
+    original = installed.aware.__class__.start_change_request_workflow
+    assert module.protect_approval_facts() is True and installed.aware.__class__.start_change_request_workflow is original
+
+
 def test_a_payload_cannot_claim_the_farmer_registry_as_its_source(installed):
     change_request = SimpleNamespace(source_partner_id=None, internal_record_id="rec-1")
     asyncio.run(installed.aware.start_change_request_workflow(
