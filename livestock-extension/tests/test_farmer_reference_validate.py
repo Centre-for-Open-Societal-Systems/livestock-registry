@@ -88,10 +88,10 @@ def service(validate, rows, monkeypatch, held=None):
     async def complete(*args):
         return None
 
-    async def ask(session, identity):
+    async def gate(session, farmer_id, fan=None, fin=None):
         return held
     instance._linked_rows, instance.ensure_complete_on_finalize = linked_rows, complete
-    monkeypatch.setattr(validate, "ask_for_missing_farmer", ask)
+    monkeypatch.setattr(validate, "farmer_gate", gate)
     return instance
 
 
@@ -166,30 +166,3 @@ def test_a_signed_in_users_bearer_is_kept_and_no_service_token_is_asked(validate
     instance = service(validate, None, monkeypatch)
     assert run(instance.finalize_submission_with_session("s", None, bearer_token="user-token")) == "finalized"
     assert _Base.service_asked == 0 and _Base.calls[0][2]["bearer_token"] == "user-token"
-
-
-def test_a_missing_farmer_is_asked_for_only_when_the_feature_is_on_and_the_farmer_is_not_here(validate, monkeypatch):
-    asked = []
-
-    async def request(farmer_id, fan, fin):
-        asked.append((farmer_id, fan, fin))
-        return True
-
-    async def here(session, farmer_id):
-        return here.answer
-    monkeypatch.setattr(validate, "request_farmer", request)
-    monkeypatch.setattr(validate, "farmer_is_here", here)
-    identity = {"farmer_id": FARMER, "fayda_fan_id": FAN, "fayda_fin": None}
-
-    monkeypatch.setattr(validate, "farmer_request_enabled", lambda: False)
-    here.answer = False
-    assert run(validate.ask_for_missing_farmer(None, identity)) is None and asked == []
-
-    monkeypatch.setattr(validate, "farmer_request_enabled", lambda: True)
-    here.answer = True
-    assert run(validate.ask_for_missing_farmer(None, identity)) is None and asked == []
-
-    here.answer = False
-    sentence = run(validate.ask_for_missing_farmer(None, identity))
-    assert FARMER in sentence and "Submit again in a minute" in sentence
-    assert asked == [(FARMER, FAN, None)]

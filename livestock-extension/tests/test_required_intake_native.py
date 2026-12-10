@@ -124,7 +124,7 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
     async def _worker_finalize(self, session, submission_id):
         # The Farmer Registry check is replaced by a mock so the tests can see whether it was asked.
         lookup = AsyncMock(return_value=None)
-        with patch.object(self.native, "ask_for_missing_farmer", lookup):
+        with patch.object(self.native, "farmer_gate", lookup):
             try:
                 return await self.service.finalize_submission_with_session(submission_id, session)
             finally:

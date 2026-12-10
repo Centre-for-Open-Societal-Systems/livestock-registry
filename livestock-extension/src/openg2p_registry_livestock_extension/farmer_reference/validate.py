@@ -3,7 +3,8 @@
 The livestock registry (a) links the intake to its farmer by Farmer ID (the Fayda ID is optional),
 storing the normalized IDs at Submit, and (b) when that farmer is not in this registry's Farmer
 register yet, asks the Farmer Registry for it (request.py) and stops Submit until the answer has
-added the farmer through the platform's pipeline (docs/farmer-from-registry-search.md).
+added the farmer through the platform's pipeline (docs/farmer-from-registry-search.md); with that switched
+off a farmer that is not in the register is refused, and a Fayda ID that is not the farmer's own is refused.
 """
 from importlib import import_module
 
@@ -17,8 +18,7 @@ from ..intake_upsert_hook import IntakeUpsertHook
 from ..required_intake import RequiredFieldsMixin
 from .messages import explain
 from .profile import FarmerReferenceError, IDENTITY_FIELDS, intake_identity
-from .request import enabled as farmer_request_enabled
-from .request import farmer_is_here, request_farmer
+from .request import farmer_gate
 
 LINKED_REGISTERS = {"Livestock"}
 _ROW_SENTENCE = ("This intake must have exactly one Livestock record with a Farmer ID. "
@@ -28,18 +28,6 @@ _ROW_SENTENCE = ("This intake must have exactly one Livestock record with a Farm
 def domain_models():
     """The extension's register models, resolved as the platform resolves the domain extension."""
     return import_module("openg2p_registry_extensions.register_domain.models")
-
-
-async def ask_for_missing_farmer(session, identity: dict) -> str | None:
-    """The sentence that stops Submit when the farmer is being fetched from the Farmer Registry, else None.
-
-    Only when the feature is switched on and the farmer is not in this registry's Farmer register yet."""
-    declared = intake_identity({key: identity[key] for key in IDENTITY_FIELDS if identity.get(key)})
-    farmer_id = declared.get("farmer_id")
-    if not farmer_request_enabled() or not farmer_id or await farmer_is_here(session, farmer_id):
-        return None
-    await request_farmer(farmer_id, declared.get("fayda_fan_id"), declared.get("fayda_fin"))
-    return f"The farmer {farmer_id} is being added from the Farmer Registry. Submit again in a minute"
 
 
 class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHook, DirectApprovalClosed,
@@ -90,7 +78,8 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
             for field, value in normalized.items():
                 setattr(row, field, value)
             await session.flush()
-            held = await ask_for_missing_farmer(session, _identity(row))
+            held = await farmer_gate(session, normalized["farmer_id"], normalized.get("fayda_fan_id"),
+                                     normalized.get("fayda_fin"))
             if held:
                 raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=held)
         if not bearer_token:

@@ -20,15 +20,6 @@ def enabled() -> bool:
     return bool((setting("ASYNC_SEARCH_URL") or "").strip())
 
 
-async def farmer_is_here(session, farmer_id: str) -> bool:
-    """True when an active Farmer with this Farmer ID is in this registry's Farmer register."""
-    from ..register_domain.models import G2PRegisterFarmer
-    found = (await session.execute(select(G2PRegisterFarmer.internal_record_id).where(
-        G2PRegisterFarmer.functional_record_id == farmer_id,
-        G2PRegisterFarmer.record_status == "ACTIVE").limit(1))).first()
-    return found is not None
-
-
 async def request_farmer(farmer_id: str, fayda_fan_id: str | None = None, fayda_fin: str | None = None) -> bool:
     """Send the asynchronous search; True when the Farmer Registry acknowledged it."""
     try:
@@ -43,3 +34,34 @@ async def request_farmer(farmer_id: str, fayda_fan_id: str | None = None, fayda_
     except (FarmerReferenceError, httpx.HTTPError, ValueError, OSError) as error:
         _logger.warning("Farmer search could not be sent: %s", type(error).__name__)
     return False
+
+
+def _digits(value) -> str:
+    return "".join(str(value or "").split())
+
+
+async def local_farmer(session, farmer_id: str):
+    """(Fayda FAN, Fayda FIN) of the active Farmer with this Farmer ID in this registry, or None."""
+    from ..register_domain.models import G2PRegisterFarmer
+    return (await session.execute(select(G2PRegisterFarmer.fayda_fan_id, G2PRegisterFarmer.fayda_fin).where(
+        G2PRegisterFarmer.functional_record_id == farmer_id,
+        G2PRegisterFarmer.record_status == "ACTIVE").limit(1))).first()
+
+
+async def farmer_gate(session, farmer_id: str, fan: str | None = None, fin: str | None = None) -> str | None:
+    """The sentence that stops Submit, or None when the Farmer is here and its IDs agree with the declared ones.
+
+    A Farmer this registry does not hold is asked for from the Farmer Registry when that is switched on, and
+    refused outright when it is not (nothing else can vouch for it). A Fayda ID that differs from the Farmer's
+    own is refused, so a record cannot be linked to a Farmer by an ID that belongs to someone else."""
+    local = await local_farmer(session, farmer_id)
+    if local is None:
+        if not enabled():
+            return (f"The farmer {farmer_id} is not in this registry and fetching farmers from the Farmer Registry "
+                    "is not switched on")
+        await request_farmer(farmer_id, fan, fin)
+        return f"The farmer {farmer_id} is being added from the Farmer Registry. Submit again in a minute"
+    for declared, stored in ((fan, local[0]), (fin, local[1])):
+        if _digits(declared) and _digits(stored) and _digits(declared) != _digits(stored):
+            return f"The Fayda ID entered does not belong to farmer {farmer_id}"
+    return None

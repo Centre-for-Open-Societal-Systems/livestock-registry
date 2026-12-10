@@ -28,11 +28,17 @@ Submit (Livestock)       Farmer Registry                 Livestock connector / p
     `PARTNER_FARMER_REGISTRY`); a staff edit, or a notice the connector signed itself, still goes to two people.
   * The levels are the ministry's: edit that policy's stages in the AWE editor (a stage without `skip_if` is
     always required), point the binding at `registry.change_request.livestock-farmer.default`, or at any policy it builds.
-* **Submit.** With `REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL` set, a Livestock record whose Farmer is not in the
-  Farmer register asks the Farmer Registry for it (`farmer_reference/request.py`) and is refused with "Submit again
-  in a minute"; once the answer has added the Farmer, Submit goes through. Unset, behaviour is unchanged. Validate no
-  longer looks the Farmer up (the synchronous existence check was removed): a Farmer ID the Farmer Registry does not
-  know is asked for at Submit and never arrives.
+* **Submit.** A Livestock record whose Farmer is not in the Farmer register stops at Submit. With
+  `REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL` set, the registry asks the Farmer Registry for the Farmer
+  (`farmer_reference/request.py`, `farmer_gate`) and refuses with "Submit again in a minute"; once the answer has
+  added the Farmer, Submit goes through. With it unset, such a record is refused outright: the earlier
+  synchronous existence check was removed, so nothing else can vouch for the Farmer. A Fayda ID that is not the
+  Farmer's own is refused. A Farmer ID the Farmer Registry does not know is asked for at Submit and never arrives.
+* **Intake auto-approve (accepted tradeoff).** The pipeline-only Farmer intake form is bound to a policy that
+  approves without a task. What guards it is the signature on the message (PARTNER_FARMER_REGISTRY's key) and
+  that no human can use that form; an unsolicited but validly signed answer from the Farmer Registry would still
+  add that Farmer, which the Farmer Registry vouches for anyway. Matching answers to outstanding requests is not
+  built. To require people, point the form's binding at the default intake policy.
 
 ## The Farmer's own change notice
 
