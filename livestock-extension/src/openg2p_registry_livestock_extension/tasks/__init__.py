@@ -21,3 +21,6 @@ current_app.conf.beat_schedule = {
     **(current_app.conf.beat_schedule or {}),
     **{name: {"task": name, "schedule": frequency} for name, frequency in DOMAIN_SCHEDULE.items()},
 }
+
+# The worker saves ODK and other ingested intakes: give it the API's intake service (intake_worker.py).
+from .. import intake_worker  # noqa: E402,F401
