@@ -42,12 +42,14 @@ def detached_sign(value: bytes, key: str, algorithm: str, kid: str) -> str:
 
 @dataclass(frozen=True)
 class RecordContract:
-    source_id: str = "internal_record_id"
-    farmer_id: str = "functional_record_id"
-    uid: str = "foundational_id"
-    approved_at: str = "last_approved_at"
-    status: str = "record_status"
-    fin: str = "foundational_id"
+    # Paths in the Farmer Registry's answer: the "farmer_reference" block of its DCI search response.
+    source_id: str = "farmer_reference.source_record_id"
+    farmer_id: str = "farmer_reference.farmer_id"
+    uid: str = "farmer_reference.fan"
+    approved_at: str = "farmer_reference.approved_at"
+    status: str = "farmer_reference.record_status"
+    fin: str = "farmer_reference.fin"
+    # Column names the Farmer Registry searches on (not paths in its answer).
     uid_query_field: str = "foundational_id"
     fin_query_field: str = "foundational_id"
     farmer_id_query_field: str = "functional_record_id"
