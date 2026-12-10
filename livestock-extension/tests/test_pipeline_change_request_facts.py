@@ -80,3 +80,17 @@ def test_another_partner_is_unverified(installed):
     payload = SimpleNamespace(change_payload=[{}])
     asyncio.run(installed.worker.create_change_request(payload, None, "PARTNER_CROP_SOWN_PARTNER_INTERNAL", "system"))
     assert installed.started[0][0]["source"] == "unverified"
+
+
+def test_a_change_never_carries_the_record_identifier():
+    module = importlib.import_module(PACKAGE + ".pipeline_change_request")
+    row = {"functional_record_id": "FR-1", "first_name": "A"}
+    module.drop_record_identifier(row)
+    assert row == {"first_name": "A"}
+
+    class Row:
+        __pydantic_extra__ = {"functional_record_id": "FR-1", "first_name": "A"}
+        model_fields_set = {"functional_record_id", "first_name"}
+    model = Row()
+    module.drop_record_identifier(model)
+    assert model.__pydantic_extra__ == {"first_name": "A"} and model.model_fields_set == {"first_name"}

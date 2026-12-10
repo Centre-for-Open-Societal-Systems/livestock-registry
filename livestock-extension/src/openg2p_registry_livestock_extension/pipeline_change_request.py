@@ -26,6 +26,16 @@ FARMER_REGISTRY_PARTNER = "PARTNER_FARMER_REGISTRY"
 FARMER_REGISTRY_SOURCE = "farmer-registry"
 
 
+def drop_record_identifier(item) -> None:
+    """A change never rewrites which record it is about. The answer's template carries functional_record_id
+    for the ADD path (the Farmer's functional ID is its Farmer ID); on an UPDATE the section does not allow it."""
+    if isinstance(item, dict):
+        item.pop("functional_record_id", None)
+        return
+    (getattr(item, "__pydantic_extra__", None) or {}).pop("functional_record_id", None)
+    getattr(item, "model_fields_set", set()).discard("functional_record_id")
+
+
 def protect_approval_facts() -> bool:
     """Write change_type and source of every approval request from the request itself (every process).
 
@@ -68,6 +78,8 @@ def install() -> bool:
 
     async def create_change_request(self, payload, session, source_partner_id=None, created_by=None,
                                     change_request_source=None):
+        for item in payload.change_payload or []:
+            drop_record_identifier(item)
         change_request = await create(self, payload, session, source_partner_id, created_by, change_request_source)
         await G2PAweIntegrationService.get_component().start_change_request_workflow(
             session,

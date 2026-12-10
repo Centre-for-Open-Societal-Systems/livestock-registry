@@ -28,7 +28,7 @@ INSERT INTO "public"."g2p_intake_form_ui_tab_sections" ("tab_section_id","tab_id
 ON CONFLICT ("tab_section_id") DO UPDATE SET "tab_id" = EXCLUDED."tab_id", "section_id" = EXCLUDED."section_id", "section_order" = EXCLUDED."section_order";
 
 INSERT INTO public.data_models ("data_model_id","data_model_mnemonic","pattern_for_data_model","response_template_document_id","is_active") VALUES
-('99386104-beb0-5629-b486-4afd80c09ed2','FARMER_REGISTRY_SEARCH_RESPONSE_V1','$.body.header.action=>^on-search$',NULL,TRUE)
+('99386104-beb0-5629-b486-4afd80c09ed2','FARMER_REGISTRY_SEARCH_RESPONSE_V1','$.body.header.action=>^on-search$','livestock_farmer_changed_v1_response_document',TRUE)
 ON CONFLICT ("data_model_id") DO UPDATE SET "pattern_for_data_model" = EXCLUDED."pattern_for_data_model", "is_active" = EXCLUDED."is_active";
 
 INSERT INTO public.incoming_model_key_paths ("key_path_id","data_model_id","key_path_for_message_id","key_path_for_sender","key_path_for_signature","key_path_for_signature_payload","is_list","key_path_for_list_elements") VALUES

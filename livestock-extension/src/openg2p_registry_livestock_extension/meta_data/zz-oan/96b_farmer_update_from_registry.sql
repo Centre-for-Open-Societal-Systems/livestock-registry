@@ -15,6 +15,16 @@ INSERT INTO public.incoming_model_semantic_patterns ("semantic_pattern_id","data
 ('85ae3029-a174-5a4d-a713-0705356efedb','99386104-beb0-5629-b486-4afd80c09ed2','f9c6a359-9563-5a43-b0fe-6c7e452037a3',NULL,'livestock_farmer_identity_section_01','$.body.header.action=>^on-search$','$.body.header.action=>^NEVER_CLASSIFY$','$.body.header.action=>^on-search$','$.body.message.search_response[0].data.reg_records[0]','G2PPassThroughEnricherService')
 ON CONFLICT ("semantic_pattern_id") DO UPDATE SET "pattern_for_register" = EXCLUDED."pattern_for_register", "pattern_for_section" = EXCLUDED."pattern_for_section", "key_path_for_business_payload" = EXCLUDED."key_path_for_business_payload", "raw_payload_enricher_class" = EXCLUDED."raw_payload_enricher_class";
 
-INSERT INTO "public"."g2p_registry_awe_policy_configurations" ("awe_policy_config_id","policy_scope","register_id","intake_form_id","section_id","policy_type","policy_key","context_field_names") VALUES
-('867b73ed-bc54-506c-938a-a26102f50106','SECTION','f9c6a359-9563-5a43-b0fe-6c7e452037a3',NULL,'livestock_farmer_identity_section_01','registry.change_request','registry.change_request.livestock-farmer.verified-update-skips-review','["change_type", "source"]')
-ON CONFLICT ("awe_policy_config_id") DO UPDATE SET "policy_key" = EXCLUDED."policy_key", "context_field_names" = EXCLUDED."context_field_names";
+-- One binding per scope: when the identity section already has one (a deployment may have bound it), point it
+-- at the verified-update policy; otherwise add it. Two bindings for one scope make every change request fail.
+UPDATE "public"."g2p_registry_awe_policy_configurations"
+   SET "policy_key" = 'registry.change_request.livestock-farmer.verified-update-skips-review',
+       "context_field_names" = '["change_type", "source"]'
+ WHERE "policy_scope" = 'SECTION' AND "register_id" = 'f9c6a359-9563-5a43-b0fe-6c7e452037a3'
+   AND "section_id" = 'livestock_farmer_identity_section_01' AND "policy_type" = 'registry.change_request';
+
+INSERT INTO "public"."g2p_registry_awe_policy_configurations" ("awe_policy_config_id","policy_scope","register_id","intake_form_id","section_id","policy_type","policy_key","context_field_names")
+SELECT '867b73ed-bc54-506c-938a-a26102f50106','SECTION','f9c6a359-9563-5a43-b0fe-6c7e452037a3',NULL,'livestock_farmer_identity_section_01','registry.change_request','registry.change_request.livestock-farmer.verified-update-skips-review','["change_type", "source"]'
+ WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_registry_awe_policy_configurations"
+                    WHERE "policy_scope" = 'SECTION' AND "register_id" = 'f9c6a359-9563-5a43-b0fe-6c7e452037a3'
+                      AND "section_id" = 'livestock_farmer_identity_section_01' AND "policy_type" = 'registry.change_request');

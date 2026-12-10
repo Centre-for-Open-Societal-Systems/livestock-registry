@@ -42,9 +42,17 @@ def test_a_value_the_answer_lacks_is_left_out_and_unlisted_fields_are_not_sent()
     assert "fayda_fin" not in identity and "email" not in identity and "marital_status" not in identity
 
 
+def test_a_mobile_number_without_its_leading_zero_gets_it_and_others_are_kept():
+    def mobile(value):
+        return render({"farmer_id": "FR-0123456789", "mobile_number": value})["ls_farmer_identity"][0]["mobile_number"]
+    assert mobile("912345678") == "0912345678"
+    assert mobile("0912345678") == "0912345678" and mobile("+251912345678") == "+251912345678"
+    assert mobile("812345678") == "812345678"
+
+
 def test_a_farmer_with_only_an_id_still_renders():
     sections = render({"farmer_id": "FR-0123456789"})
-    assert sections == {"ls_farmer_identity": [{"farmer_id": "FR-0123456789"}], "ls_farmer_location": [{}]}
+    assert sections == {"ls_farmer_identity": [{"functional_record_id": "FR-0123456789", "farmer_id": "FR-0123456789"}], "ls_farmer_location": [{}]}
 
 
 def test_seed_files_name_the_template_the_form_the_policies_and_one_binding_per_scope():
@@ -56,7 +64,8 @@ def test_seed_files_name_the_template_the_form_the_policies_and_one_binding_per_
     assert "registry.intake_form.livestock-farmer.auto-approve" in seed and "registry.intake_form.livestock-farmer.auto-approve" in policies
     assert "registry.change_request.livestock-farmer.verified-update-skips-review" in update and "registry.change_request.livestock-farmer.verified-update-skips-review" in policies
     # the update seed binds only the identity section; the Farmer register's own binding stays REGISTER-wide
-    assert update.count("'SECTION'") == 1 and "livestock_farmer_identity_section_01" in update
+    assert "livestock_farmer_identity_section_01" in update and update.count("INSERT INTO \"public\".\"g2p_registry_awe_policy_configurations\"") == 1
+    assert "WHERE NOT EXISTS" in update and "UPDATE \"public\".\"g2p_registry_awe_policy_configurations\"" in update
     # the profile notice reuses the form, template and section, adds no binding, and targets the record it renders
     assert "farmer_registry_search_response_form" in notice and "livestock_farmer_identity_section_01" in notice
     assert "livestock_farmer_search_response_intake_document" in notice and "awe_policy_configurations" not in notice
