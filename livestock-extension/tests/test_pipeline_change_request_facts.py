@@ -19,28 +19,32 @@ def _module(name, **attrs):
 @pytest.fixture
 def installed(monkeypatch):
     started = []
+    registry = []
 
-    class Aware:
-        _instance = None
+    class Component:
+        def __init__(self):
+            registry.append(self)
 
+        @classmethod
+        def get_component(cls):
+            return next((item for item in registry if isinstance(item, cls)), None)
+
+    class Aware(Component):
         async def start_change_request_workflow(self, session, change_request, domain_fields, **kwargs):
             started.append(domain_fields)
 
-        @classmethod
-        def get_component(cls):
-            return cls._instance
-    Aware._instance = Aware()
+    class Payload(Component):
+        pass
 
-    class Payload:
-        @classmethod
-        def get_component(cls):
-            return object()
-
-    class Worker:
+    class Worker(Component):
         async def create_change_request(self, payload, session, source_partner_id=None, created_by=None,
                                         change_request_source=None):
             return SimpleNamespace(source_partner_id=source_partner_id, internal_record_id="rec-1")
+    Aware()
+    Worker()
     stubs = {
+        "openg2p_fastapi_common": _module("openg2p_fastapi_common"),
+        "openg2p_fastapi_common.context": _module("openg2p_fastapi_common.context", component_registry=registry),
         "openg2p_registry_core": _module("openg2p_registry_core"),
         "openg2p_registry_core.services": _module("openg2p_registry_core.services",
             G2PAweIntegrationService=Aware, G2PChangeRequestSectionPayloadService=Payload),
@@ -54,7 +58,8 @@ def installed(monkeypatch):
         monkeypatch.setitem(sys.modules, key, value)
     module = importlib.import_module(PACKAGE + ".pipeline_change_request")
     assert module.install() is True
-    return SimpleNamespace(aware=Aware._instance, worker=Worker(), started=started)
+    return SimpleNamespace(aware=Aware.get_component(), worker=Worker.get_component(), started=started,
+                           registry=registry, Aware=Aware, Worker=Worker)
 
 
 def test_a_request_signed_by_the_farmer_registry_carries_its_source(installed):
@@ -63,10 +68,14 @@ def test_a_request_signed_by_the_farmer_registry_carries_its_source(installed):
     assert installed.started == [[{"first_name": "A", "change_type": "UPDATE", "source": "farmer-registry"}]]
 
 
-def test_the_api_process_protects_the_facts_without_the_worker_install(installed):
+def test_the_api_process_registers_the_facts_service_once_without_the_worker_install(installed):
     module = importlib.import_module(PACKAGE + ".pipeline_change_request")
-    original = installed.aware.__class__.start_change_request_workflow
-    assert module.protect_approval_facts() is True and installed.aware.__class__.start_change_request_workflow is original
+    assert module.protect_approval_facts() is True and module.protect_approval_facts() is True
+    assert [type(item).__name__ for item in installed.registry].count("ApprovalFactsAweIntegrationService") == 1
+    assert type(installed.Aware.get_component()).__name__ == "ApprovalFactsAweIntegrationService"
+    assert type(installed.Worker.get_component()).__name__ == "PipelineChangeRequestWorkerService"
+    assert module.install() is True
+    assert [type(item).__name__ for item in installed.registry].count("PipelineChangeRequestWorkerService") == 1
 
 
 def test_a_payload_cannot_claim_the_farmer_registry_as_its_source(installed):

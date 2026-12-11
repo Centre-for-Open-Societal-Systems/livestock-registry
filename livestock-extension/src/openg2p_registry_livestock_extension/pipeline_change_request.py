@@ -36,62 +36,86 @@ def drop_record_identifier(item) -> None:
     getattr(item, "model_fields_set", set()).discard("functional_record_id")
 
 
-def protect_approval_facts() -> bool:
-    """Write change_type and source of every approval request from the request itself (every process).
+def _use_in_place_of(extension, base) -> None:
+    """Idempotent: one instance of the extension, at the position of the platform's own service, so
+    get_component() on the platform class (and on the extension) finds it first."""
+    from openg2p_fastapi_common.context import component_registry
 
-    Whatever a client put under those names in a payload is discarded, so a staff edit can never claim to come
-    from the Farmer Registry. Called at API start-up (app.py) and by install() in the Celery worker."""
+    if extension in component_registry:
+        component_registry.remove(extension)
+    first = next((index for index, item in enumerate(component_registry) if isinstance(item, base)),
+                 len(component_registry))
+    component_registry.insert(first, extension)
+
+
+def _extensions():
+    """The two component classes, built when the platform is there (a no-op on a platform without them)."""
+    from openg2p_registry_core.services import G2PAweIntegrationService
+    from openg2p_registry_core.services.change_request_payload_utils import domain_fields_from_change_payload
+    from openg2p_registry_core.services.g2p_change_request_worker_service import G2PChangeRequestWorkerService
+
+    class ApprovalFactsAweIntegrationService(G2PAweIntegrationService):
+        """Writes change_type and source of every approval request from the request itself, in every process.
+
+        Whatever a client put under those names in a payload is discarded, so a staff edit can never claim to
+        come from the Farmer Registry."""
+
+        async def start_change_request_workflow(self, session, change_request, domain_fields, *args, **kwargs):
+            source = (FARMER_REGISTRY_SOURCE
+                      if getattr(change_request, "source_partner_id", None) == FARMER_REGISTRY_PARTNER
+                      else "unverified")
+            facts = {"change_type": "UPDATE" if getattr(change_request, "internal_record_id", None) else "ADD",
+                     "source": source}
+            cleaned = [{**{key: value for key, value in (item or {}).items() if key not in facts}, **facts}
+                       for item in domain_fields or []]
+            return await super().start_change_request_workflow(session, change_request, cleaned, *args, **kwargs)
+
+    class PipelineChangeRequestWorkerService(G2PChangeRequestWorkerService):
+        """A change request raised by the pipeline starts its approval workflow."""
+
+        async def create_change_request(self, payload, session, source_partner_id=None, created_by=None,
+                                        change_request_source=None):
+            for item in payload.change_payload or []:
+                drop_record_identifier(item)
+            change_request = await super().create_change_request(
+                payload, session, source_partner_id, created_by, change_request_source)
+            await G2PAweIntegrationService.get_component().start_change_request_workflow(
+                session,
+                change_request,
+                [domain_fields_from_change_payload(item) for item in payload.change_payload or []],
+                bearer_token=None,
+                requester=created_by,
+                skip_awe_when_token_missing=True,
+            )
+            return change_request
+
+    return G2PAweIntegrationService, ApprovalFactsAweIntegrationService, \
+        G2PChangeRequestWorkerService, PipelineChangeRequestWorkerService
+
+
+def protect_approval_facts() -> bool:
+    """Register the approval-facts service (every process: API start-up in app.py, and install() below)."""
     try:
-        from openg2p_registry_core.services import G2PAweIntegrationService
+        base, extension, _, _ = _extensions()
     except ImportError:
         return False
-    start = G2PAweIntegrationService.start_change_request_workflow
-    if getattr(start, "_livestock_facts", False):
-        return True
-
-    async def start_change_request_workflow(self, session, change_request, domain_fields, *args, **kwargs):
-        source = FARMER_REGISTRY_SOURCE if getattr(change_request, "source_partner_id", None) == FARMER_REGISTRY_PARTNER \
-            else "unverified"
-        facts = {"change_type": "UPDATE" if getattr(change_request, "internal_record_id", None) else "ADD", "source": source}
-        cleaned = [{**{key: value for key, value in (item or {}).items() if key not in facts}, **facts}
-                   for item in domain_fields or []]
-        return await start(self, session, change_request, cleaned, *args, **kwargs)
-
-    start_change_request_workflow._livestock_facts = True
-    G2PAweIntegrationService.start_change_request_workflow = start_change_request_workflow
+    existing = base.get_component()
+    if type(existing).__name__ != extension.__name__:
+        _use_in_place_of(extension(), base)
     return True
 
 
 def install() -> bool:
+    """The Celery worker: the section payload validator exists, and a pipeline change request is approved."""
     try:
-        from openg2p_registry_core.services import G2PAweIntegrationService, G2PChangeRequestSectionPayloadService
-        from openg2p_registry_core.services.change_request_payload_utils import domain_fields_from_change_payload
-        from openg2p_registry_core.services.g2p_change_request_worker_service import G2PChangeRequestWorkerService
+        from openg2p_registry_core.services import G2PChangeRequestSectionPayloadService
+        _, _, base, extension = _extensions()
     except ImportError:
         return False
     protect_approval_facts()
-    if getattr(G2PChangeRequestWorkerService.create_change_request, "_livestock_starts_approval", False):
-        return True
     if G2PChangeRequestSectionPayloadService.get_component() is None:
         G2PChangeRequestSectionPayloadService()
-    create = G2PChangeRequestWorkerService.create_change_request
-
-    async def create_change_request(self, payload, session, source_partner_id=None, created_by=None,
-                                    change_request_source=None):
-        for item in payload.change_payload or []:
-            drop_record_identifier(item)
-        change_request = await create(self, payload, session, source_partner_id, created_by, change_request_source)
-        await G2PAweIntegrationService.get_component().start_change_request_workflow(
-            session,
-            change_request,
-            [domain_fields_from_change_payload(item) for item in payload.change_payload or []],
-            bearer_token=None,
-            requester=created_by,
-            skip_awe_when_token_missing=True,
-        )
-        return change_request
-
-    create_change_request._livestock_starts_approval = True
-    G2PChangeRequestWorkerService.create_change_request = create_change_request
-    _logger.info("Pipeline change requests start their approval workflow")
+    if type(base.get_component()).__name__ != extension.__name__:
+        _use_in_place_of(extension(), base)
+        _logger.info("Pipeline change requests start their approval workflow")
     return True
