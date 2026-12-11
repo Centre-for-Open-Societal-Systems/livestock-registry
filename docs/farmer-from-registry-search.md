@@ -64,5 +64,5 @@ Consent: the Livestock partner's Consent Manager policy must allow the subject t
 ## Platform gaps worked around (registry-platform 1.2.2-rc.625)
 
 `pipeline_change_request.py`: the Celery worker lacks the section payload validator and never starts the approval
-workflow of a pipeline change request. Both are added for the Celery worker only (a no-op on an older platform;
-this repository still pins rc.614). Remove when the platform does them.
+workflow of a pipeline change request. Both are added for the Celery worker only (a no-op on an older platform);
+remove when the platform does them.

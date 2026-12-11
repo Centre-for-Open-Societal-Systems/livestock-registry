@@ -10,16 +10,20 @@ INSERT INTO public.approval_policy (id,policy_key,version,name,description,statu
 ON CONFLICT (policy_key,version) DO NOTHING;
 
 INSERT INTO public.approval_stage (id,policy_id,stage_order,name,mode,mode_value,sla_hours,parallel_group,skip_if,on_empty,on_breach,escalation_rules_json,created_at,updated_at)
-SELECT 'fcbf8a4e-e1e8-58b2-a492-4dd49b782903',p.id,1,'Auto approval','any-n',1,CAST(NULL AS integer),CAST(NULL AS integer),CAST('{"==": [1, 1]}' AS json),'block',CAST(NULL AS integer),'null',NOW(),NOW()
-FROM public.approval_policy p WHERE p.policy_key='registry.intake_form.livestock-farmer.auto-approve' AND p.version=1
-AND NOT EXISTS (SELECT 1 FROM public.approval_stage s WHERE s.policy_id=p.id AND s.stage_order=1)
+SELECT v.id,p.id,v.stage_order,v.name,'any-n',1,CAST(NULL AS integer),CAST(NULL AS integer),CAST('{"==": [1, 1]}' AS json),'block',CAST(NULL AS integer),'null',NOW(),NOW()
+FROM (VALUES
+('fcbf8a4e-e1e8-58b2-a492-4dd49b782903','registry.intake_form.livestock-farmer.auto-approve',1,'Auto approval')) AS v(id,policy_key,stage_order,name)
+JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
+WHERE NOT EXISTS (SELECT 1 FROM public.approval_stage s WHERE s.policy_id=p.id AND s.stage_order=v.stage_order)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.approver_rule (id,stage_id,rule_type,rule_value,kind,required,created_at,updated_at)
-SELECT 'f25daac3-7d02-5f8e-8eef-743679d5e692',s.id,'user','{"user_id": "admin"}'::json,'approver',FALSE,NOW(),NOW()
-FROM public.approval_policy p JOIN public.approval_stage s ON s.policy_id=p.id AND s.stage_order=1
-WHERE p.policy_key='registry.intake_form.livestock-farmer.auto-approve' AND p.version=1
-AND NOT EXISTS (SELECT 1 FROM public.approver_rule r WHERE r.stage_id=s.id AND r.rule_type='user')
+SELECT v.id,s.id,'user',v.rule_value::json,'approver',FALSE,NOW(),NOW()
+FROM (VALUES
+('f25daac3-7d02-5f8e-8eef-743679d5e692','registry.intake_form.livestock-farmer.auto-approve',1,'{"user_id": "admin"}')) AS v(id,policy_key,stage_order,rule_value)
+JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
+JOIN public.approval_stage s ON s.policy_id=p.id AND s.stage_order=v.stage_order
+WHERE NOT EXISTS (SELECT 1 FROM public.approver_rule r WHERE r.stage_id=s.id AND r.rule_type='user' AND r.rule_value::text=v.rule_value)
 ON CONFLICT (id) DO NOTHING;
 
 -- Optional policy for Farmer-reference change requests: the default two human

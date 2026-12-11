@@ -27,4 +27,5 @@ INSERT INTO "public"."g2p_registry_awe_policy_configurations" ("awe_policy_confi
 SELECT '867b73ed-bc54-506c-938a-a26102f50106','SECTION','f9c6a359-9563-5a43-b0fe-6c7e452037a3',NULL,'livestock_farmer_identity_section_01','registry.change_request','registry.change_request.livestock-farmer.verified-update-skips-review','["change_type", "source"]'
  WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_registry_awe_policy_configurations"
                     WHERE "policy_scope" = 'SECTION' AND "register_id" = 'f9c6a359-9563-5a43-b0fe-6c7e452037a3'
-                      AND "section_id" = 'livestock_farmer_identity_section_01' AND "policy_type" = 'registry.change_request');
+                      AND "section_id" = 'livestock_farmer_identity_section_01' AND "policy_type" = 'registry.change_request')
+ON CONFLICT ("awe_policy_config_id") DO NOTHING;
