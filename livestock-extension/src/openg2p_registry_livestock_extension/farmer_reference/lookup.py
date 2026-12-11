@@ -42,12 +42,14 @@ def detached_sign(value: bytes, key: str, algorithm: str, kid: str) -> str:
 
 @dataclass(frozen=True)
 class RecordContract:
-    source_id: str = "internal_record_id"
-    farmer_id: str = "functional_record_id"
-    uid: str = "foundational_id"
-    approved_at: str = "last_approved_at"
-    status: str = "record_status"
-    fin: str = "foundational_id"
+    # Paths in the Farmer Registry's answer: the "farmer_reference" block of its DCI search response.
+    source_id: str = "farmer_reference.source_record_id"
+    farmer_id: str = "farmer_reference.farmer_id"
+    uid: str = "farmer_reference.fan"
+    approved_at: str = "farmer_reference.approved_at"
+    status: str = "farmer_reference.record_status"
+    fin: str = "farmer_reference.fin"
+    # Column names the Farmer Registry searches on (not paths in its answer).
     uid_query_field: str = "foundational_id"
     fin_query_field: str = "foundational_id"
     farmer_id_query_field: str = "functional_record_id"
@@ -211,26 +213,40 @@ class FarmerLookup:
                     algorithms=[cfg.source_algorithm])
         except (jwt.PyJWTError, ValueError, TypeError, KeyError) as error:
             raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_SIGNATURE_INVALID", type(error).__name__) from None
+        check = "the answer's header"
         try:
             header, message = body["header"], body["message"]
-            if (header.get("version") != "1.0.0" or header.get("is_msg_encrypted", False) is not False or
-                    header["status"] != "succ" or header["sender_id"] != cfg.source_id or
-                    header["receiver_id"] != cfg.sender_id or header["action"] != "search" or
-                    header["message_id"] != request["header"]["message_id"] or
-                    message["transaction_id"] != request["message"]["transaction_id"] or
-                    header["meta"]["signature_validation"] != "enabled" or
-                    header["meta"]["consent_enforcement"] != "enabled"):
+            failed = [name for name, bad in (
+                ("version", header.get("version") != "1.0.0"),
+                ("is_msg_encrypted", header.get("is_msg_encrypted", False) is not False),
+                ("status", header.get("status") != "succ"),
+                ("sender_id", header.get("sender_id") != cfg.source_id),
+                ("receiver_id", header.get("receiver_id") != cfg.sender_id),
+                ("action", header.get("action") != "search"),
+                ("message_id", header.get("message_id") != request["header"]["message_id"]),
+                ("transaction_id", message.get("transaction_id") != request["message"]["transaction_id"]),
+                ("signature_validation", (header.get("meta") or {}).get("signature_validation") != "enabled"),
+                ("consent_enforcement", (header.get("meta") or {}).get("consent_enforcement") != "enabled")) if bad]
+            if failed:
+                # Protocol constants only: which header fields differ, and the Farmer Registry's own status words.
+                reason = " ".join(f"{key}={str(header.get(key))[:60]}" for key in
+                                  ("status", "status_reason_code", "status_reason_message") if header.get(key))
+                check = "the answer's header: " + ",".join(failed) + (" (" + reason + ")" if reason else "")
                 raise ValueError
+            check = "the answer's time"
             age = (now - _timestamp(header["message_ts"])).total_seconds()
             if not -cfg.clock_skew_seconds <= age <= cfg.max_age_seconds:
                 raise ValueError
+            check = "the search response"
             responses = message["search_response"]
             if not isinstance(responses, list) or len(responses) != 1:
                 raise ValueError
             item = responses[0]
+            check = "the search result status"
             if (item["status"] != "succ" or item["reference_id"] !=
                     request["message"]["search_request"][0]["reference_id"]):
                 raise ValueError
+            check = "the returned records"
             records = item["data"]["reg_records"]
             if isinstance(records, list) and not records:
                 raise FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND")
@@ -239,8 +255,9 @@ class FarmerLookup:
             record = records[0]
         except FarmerReferenceError:
             raise
-        except (TypeError, KeyError, ValueError):
-            raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_REJECTED") from None
+        except (TypeError, KeyError, ValueError) as error:
+            missing = f" (no {error.args[0]})" if isinstance(error, KeyError) and error.args else ""
+            raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_REJECTED", check + missing) from None
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
         actual = {"farmer_id": normalize_farmer_id(_at(record, contract.farmer_id))}
         # Collect both source identifiers when supplied, so the profile does not

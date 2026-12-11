@@ -24,6 +24,7 @@ class _Registry(Exception):
 
 class _Base:
     calls = []
+    service_asked = 0
 
     async def validate_submission_for_approval_with_session(self, submission_id, session):
         return SimpleNamespace(issues=[], is_valid=True)
@@ -31,6 +32,11 @@ class _Base:
     async def finalize_submission_with_session(self, submission_id, session, finalized_by=None, **kwargs):
         _Base.calls.append(("finalize", submission_id, kwargs))
         return "finalized"
+
+
+async def _service_bearer():
+    _Base.service_asked += 1
+    return "service-token"
 
 
 def _module(name, **attrs):
@@ -56,6 +62,7 @@ def validate(monkeypatch):
         PACKAGE + ".fayda_id_view": _module("fayda_id_view", FaydaIdMixin=mixin("FaydaIdMixin")),
         PACKAGE + ".intake_upsert_hook": _module("intake_upsert_hook", IntakeUpsertHook=mixin("IntakeUpsertHook")),
         PACKAGE + ".required_intake": _module("required_intake", RequiredFieldsMixin=mixin("RequiredFieldsMixin")),
+        PACKAGE + ".service_bearer": _module("service_bearer", service_bearer=_service_bearer),
     }
     name = PACKAGE + ".farmer_reference.validate"
     for key, value in stubs.items():
@@ -63,6 +70,7 @@ def validate(monkeypatch):
     monkeypatch.delitem(sys.modules, name, raising=False)
     module = importlib.import_module(name)
     _Base.calls.clear()
+    _Base.service_asked = 0
     yield module
     sys.modules.pop(name, None)
 
@@ -227,3 +235,14 @@ def test_submit_fails_closed_on_a_blank_farmer_id_without_a_lookup(validate, mon
 
 def test_submit_of_another_register_is_not_checked(validate, monkeypatch):
     assert submitted(validate, monkeypatch, None, ("X", "never")) == "finalized"
+
+
+def test_an_ingested_intake_has_no_bearer_so_the_service_token_is_used(validate, monkeypatch):
+    assert submitted(validate, monkeypatch, None) == "finalized"
+    assert _Base.service_asked == 1 and _Base.calls[0][2]["bearer_token"] == "service-token"
+
+
+def test_a_signed_in_users_bearer_is_kept_and_no_service_token_is_asked(validate, monkeypatch):
+    instance = service(validate, None, monkeypatch, None)
+    assert run(instance.finalize_submission_with_session("s", None, bearer_token="user-token")) == "finalized"
+    assert _Base.service_asked == 0 and _Base.calls[0][2]["bearer_token"] == "user-token"

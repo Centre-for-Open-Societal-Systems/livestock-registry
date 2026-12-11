@@ -138,7 +138,7 @@ All names below have the `REGISTRY_FARMER_REFERENCE_` environment prefix:
 | SIGNING_KEY_FILE, SIGNING_KID, SIGNING_ALGORITHM | Existing caller signing key mount; RS256 or EdDSA |
 | SOURCE_PUBLIC_KEY_FILE, SOURCE_KID, SOURCE_ALGORITHM | Pinned source verifier; never an untrusted response key URL |
 | CONSENT_AUDIENCE, CONSENT_CONTROLLER, CONSENT_PURPOSE, CONSENT_SCOPES | Existing consent policy inputs |
-| RECORD_CONTRACT_FILE | Server-owned JSON mapping matching `RecordContract`; not a client trust flag |
+| RECORD_CONTRACT_FILE | Not read by the app: the mapping onto Livestock's fields is `RecordContract` in the code, so a stale file or value from an earlier release cannot change it |
 | SOURCE_PARTNER_ID | Exact receiving connector classification partner ID; reused, not provisioned here |
 | AWE_TOKEN_URL, AWE_CLIENT_ID, AWE_CLIENT_SECRET_FILE | Service account for native workflow submission |
 

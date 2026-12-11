@@ -413,15 +413,17 @@ farmerReference:
   # openg2p-farmer-registry chart's dciSigning hook publishes it in ConfigMap
   # <farmer release>-dci-signing-public (key public-key.pem) and in its log.
   sourcePublicKey: ''
-  # Server-owned paths of the signed Farmer record (RecordContract in the extension):
-  # where its ids, approval time and status are. Not a client trust setting.
+  # Server-owned mapping of the signed Farmer Registry record onto the fields Livestock reads
+  # (RecordContract in the extension): the Farmer ID, the Fayda ID and the record status the
+  # lookup checks. Not a client trust setting. Only these keys are accepted.
   recordContract:
-    source_id: farmer_reference.farmer_id
+    source_id: farmer_reference.source_record_id
     farmer_id: farmer_reference.farmer_id
     uid: farmer_reference.fan
     fin: farmer_reference.fin
     approved_at: farmer_reference.approved_at
     status: farmer_reference.record_status
+    farmer_id_query_field: functional_record_id
     uid_query_field: foundational_id
     fin_query_field: foundational_id
 
