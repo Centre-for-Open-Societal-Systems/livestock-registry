@@ -1,13 +1,12 @@
 """Check the farmer named on a Livestock intake, and link the intake to it.
 
-The livestock registry only (a) checks that the farmer exists and is approved in the
-Farmer Registry and (b) links the intake to that farmer by Farmer ID (the Fayda ID is
-optional). Validate runs the check read-only; Submit runs it again and stores the
-normalized IDs. Nothing else of the farmer's record is read or kept here.
+The livestock registry (a) links the intake to its farmer by Farmer ID (the Fayda ID is optional),
+storing the normalized IDs at Submit, and (b) when that farmer is not in this registry's Farmer
+register yet, asks the Farmer Registry for it (request.py) and stops Submit until the answer has
+added the farmer through the platform's pipeline (docs/farmer-from-registry-search.md); with that switched
+off a farmer that is not in the register is refused, and a Fayda ID that is not the farmer's own is refused.
 """
-import asyncio
 from importlib import import_module
-import logging
 
 from sqlalchemy import select
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
@@ -17,13 +16,11 @@ from ..direct_approval import DirectApprovalClosed
 from ..fayda_id_view import FaydaIdMixin
 from ..intake_upsert_hook import IntakeUpsertHook
 from ..required_intake import RequiredFieldsMixin
-from .configuration import configured_lookup
-from .messages import UNAVAILABLE, explain
+from .messages import explain
 from .profile import FarmerReferenceError, IDENTITY_FIELDS, intake_identity
+from .request import farmer_gate
 
-_logger = logging.getLogger("oan-farmer-reference-validate")
 LINKED_REGISTERS = {"Livestock"}
-_DEADLINE_SECONDS = 8.0
 _ROW_SENTENCE = ("This intake must have exactly one Livestock record with a Farmer ID. "
                  "Nothing was submitted; check the intake and try again")
 
@@ -31,40 +28,6 @@ _ROW_SENTENCE = ("This intake must have exactly one Livestock record with a Farm
 def domain_models():
     """The extension's register models, resolved as the platform resolves the domain extension."""
     return import_module("openg2p_registry_extensions.register_domain.models")
-
-
-def issue_code(code: str) -> str:
-    """The Validate issue code for a refusal."""
-    if code in UNAVAILABLE or code == "FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED":
-        return "LOOKUP_UNAVAILABLE"
-    return "FARMER_IDENTITY_MISMATCH" if code == "FARMER_REFERENCE_IDENTITY_MISMATCH" else "FARMER_NOT_FOUND"
-
-
-async def verify_farmer(declared: dict, lookup=None) -> None:
-    """Raise FarmerReferenceError unless the declared IDs name one approved Farmer Registry farmer."""
-    client = lookup or configured_lookup()
-    try:
-        # The HTTP timeout applies to each phase (connect, then the answer); the whole lookup gets two.
-        async with asyncio.timeout(2 * (getattr(getattr(client, "config", None), "timeout_seconds", None) or _DEADLINE_SECONDS)):
-            await client.lookup(declared.get("farmer_id"), declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"))
-    except (TimeoutError, OSError) as error:
-        raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE") from error
-
-
-async def farmer_problem(identity: dict, lookup=None):
-    """(issue code, sentence) when the farmer cannot be used, else None. Never raises."""
-    ids = {key: identity[key] for key in IDENTITY_FIELDS if identity.get(key)}
-    try:
-        declared = intake_identity(ids)
-        if not declared.get("farmer_id"):
-            raise FarmerReferenceError("FARMER_REFERENCE_FARMER_ID_REQUIRED")
-        await verify_farmer(declared, lookup)
-    except FarmerReferenceError as error:
-        return issue_code(str(error)), explain(str(error), ids, getattr(error, "detail", None))
-    except Exception as error:  # noqa: BLE001 - signing or transport failure: the person is told to retry
-        _logger.warning("Farmer lookup failed: %s", type(error).__name__)
-        return "LOOKUP_UNAVAILABLE", explain("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", ids, type(error).__name__)
-    return None
 
 
 class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHook, DirectApprovalClosed,
@@ -82,15 +45,10 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
         return list((await session.execute(select(root).where(root.submission_id == submission_id))).scalars().all())
 
     async def validate_submission_for_approval_with_session(self, submission_id, session):
-        """Validate also looks the farmer up (read only), so a wrong or unknown Farmer ID is
-        reported here and not first by Submit. A blank Farmer ID is left to the required-field check."""
+        """Validate reports a wrong number of Livestock rows; a blank Farmer ID is left to the required-field check."""
         result = await super().validate_submission_for_approval_with_session(submission_id, session)
         rows = None if result.issues else await self._linked_rows(submission_id, session)
-        problem = None
-        if rows is not None and len(rows) != 1:
-            problem = ("LIVESTOCK_INTAKE_ROW_REQUIRED", _ROW_SENTENCE)
-        elif rows and rows[0].farmer_id:
-            problem = await farmer_problem(_identity(rows[0]))
+        problem = ("LIVESTOCK_INTAKE_ROW_REQUIRED", _ROW_SENTENCE) if rows is not None and len(rows) != 1 else None
         if problem:
             from openg2p_registry_core.schemas.intake_form import IntakeSubmissionValidationIssue
             from ..required_fields import join_sentences
@@ -105,16 +63,25 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
         await self.ensure_complete_on_finalize(submission_id, session)
         rows = await self._linked_rows(submission_id, session)
         if rows is not None:
-            # Fail closed: exactly one row, and its farmer must be found (a blank Farmer ID is a refusal).
-            problem = ("LIVESTOCK_INTAKE_ROW_REQUIRED", _ROW_SENTENCE) if len(rows) != 1 \
-                else await farmer_problem(_identity(rows[0]))
-            if problem:
-                raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=problem[1])
+            # Fail closed: exactly one row, and a Farmer ID that is valid (a blank one is a refusal).
+            if len(rows) != 1:
+                raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=_ROW_SENTENCE)
             row = rows[0]
-            # The link: the normalized IDs the Farmer Registry confirmed.
-            for field, value in intake_identity(_identity(row)).items():
+            try:
+                normalized = intake_identity(_identity(row))
+                if not normalized.get("farmer_id"):
+                    raise FarmerReferenceError("FARMER_REFERENCE_FARMER_ID_REQUIRED")
+            except FarmerReferenceError as error:
+                raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
+                                           message=explain(str(error), _identity(row))) from None
+            # The link: the normalized IDs.
+            for field, value in normalized.items():
                 setattr(row, field, value)
             await session.flush()
+            held = await farmer_gate(session, normalized["farmer_id"], normalized.get("fayda_fan_id"),
+                                     normalized.get("fayda_fin"))
+            if held:
+                raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=held)
         if not bearer_token:
             # Ingestion workers have no human bearer; the registry's own service client submits the normal
             # intake policy (service_bearer.py).

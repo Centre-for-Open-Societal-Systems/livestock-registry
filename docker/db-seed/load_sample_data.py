@@ -31,7 +31,7 @@ passes (global.aweApproverUserPassword). The loader never uses the password
 grant and never changes Keycloak.
 
 The staff IAM address is STAFF_IAM_URL when set. The platform's db-seed job
-(registry chart 1.2.2-rc.614) passes the staff API, the Keycloak token URL and
+(registry chart 1.2.2-rc.625) passes the staff API, the Keycloak token URL and
 the sample users, but no IAM address, so without it the loader takes IAM's
 public host from the Keycloak host the job does pass: keycloak.<domain> gives
 staff-iam.<domain>, the platform's own host names. It must be the public host:
