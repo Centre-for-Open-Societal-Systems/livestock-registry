@@ -58,7 +58,7 @@ def verify(repo: Path, domain: str) -> dict:
     for name in ("openg2p-connector-service", "openg2p-connector-ui"):
         if any((repo / name).rglob("Chart.yaml")) or (repo / name / "Dockerfile").exists():
             errors.append("retired vendored source remains: " + name)
-    if pins != {"1.2.2-rc.614"}:
+    if pins != {"1.2.2-rc.625"}:
         errors.append(f"split platform pins: {pins}")
     if (repo / "farmer-extension").exists():
         errors.append("upstream Farmer example package remains")
@@ -78,7 +78,7 @@ def verify(repo: Path, domain: str) -> dict:
         # 50_either_officer_or_admin.sql moves stages seeded before 28 Oct 2026
         # to any-n/1 in place (reviewed: test/test_default_approvals.py).
         supported = {"10_approval_policy.sql", "20_approval_stage.sql", "30_approver_rule.sql", "40_callback_secret.sql.tpl",
-                     "50_either_officer_or_admin.sql"}
+                     "50_either_officer_or_admin.sql", "70_farmer_from_registry_auto_approve.sql"}
         files = {path.name for path in awe.iterdir() if path.is_file()}
         if files != supported:
             errors.append("Unreviewed or legacy approval seed files remain")

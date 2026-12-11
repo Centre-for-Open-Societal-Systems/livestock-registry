@@ -28,6 +28,8 @@ class Initializer(BaseInitializer):
         install_history_without_change_request()
         from .register_domain.services.attribute_messages import install_attribute_messages
         install_attribute_messages()
+        from .pipeline_change_request import protect_approval_facts
+        protect_approval_facts()
 
     def migrate_database(self, args):
         async def migrate():
