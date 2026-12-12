@@ -2,6 +2,8 @@ import logging
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 
+from .plain_text import name_part
+
 _logger = logging.getLogger("g2p-register-domain-service")
 
 
@@ -13,6 +15,7 @@ class G2PRegisterDomainServiceAuditLog(G2PRegisterDomainService):
         keys = [
             "functional_record_id",
             "res_model",
+            "animal_id",
             "action_type",
             "user_name",
             "user_role",
@@ -38,7 +41,7 @@ class G2PRegisterDomainServiceAuditLog(G2PRegisterDomainService):
         if extra:
             record_name.extend(str(item).strip() for item in extra if str(item).strip())
         record_name.extend(
-            str(payload.get(key) or "").strip()
+            name_part(key, payload.get(key))
             for key in keys
             if str(payload.get(key) or "").strip()
         )

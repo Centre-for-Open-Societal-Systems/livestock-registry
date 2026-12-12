@@ -1,49 +1,113 @@
 import logging
 import re
-from datetime import date
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 
-from .domain_validation_utils import parse_date, validation_error
+from .local_date import local_today
+from .admin_area_sync import sync_admin_area
+from .audit_snapshot import AuditSnapshotMixin
+
+from .identifier_rules import title_case_label as _label
+from .domain_validation_utils import (
+    ensure_livestock_intake_row,
+    compose_farmer_name,
+    is_blank,
+    parse_date,
+    resolve_today_default,
+    sync_farmer_identity_to_livestock,
+    validate_farmer_id,
+    validate_mobile_number,
+    validation_error,
+)
+from ...farmer_reference.profile import FarmerReferenceError, validate_identity_fields
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
 
-# FR- followed by exactly 10 digits, as enforced by _check_farmer_id_format in
+# Exactly 16 digits (the Fayda FAN carries no letter prefix), as enforced by
+# _check_fayda_fan_id_format in
 # g2p_livestock_registry/models/livestock_registry.py.
-_FARMER_ID_PATTERN = re.compile(r"^FR-\d{10}$")
-_MOBILE_NUMBER_PATTERN = re.compile(r"^\+?[0-9][0-9\- ]{5,19}$")
+_FAYDA_FAN_ID_PATTERN = re.compile(r"^[0-9]{16}$")
 
 
-class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
+FARMER_REGISTER_ID = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
+
+
+class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
+        from .field_rules import validate_record_fields
+        await validate_record_fields(records)
         for record in records:
+            try:
+                validate_identity_fields(record)
+            except FarmerReferenceError as error:
+                validation_error(str(error))
+            # Registration Date defaults to the literal "today" on the intake form;
+            # resolve it before any check (see resolve_today_default).
+            resolve_today_default(record, "registration_date")
+            # Farmer ID is optional: the form does not mark it required, and
+            # the Old System only checked its format when
+            # one was given -- on its staging data most farmers had none.
+            # Requiring it here while the form did not made a draft saved
+            # with the field blank fail on reopen with "Farmer ID is
+            # required": a new form omits an empty field from the payload
+            # and slips past a key-present guard, a reopened one resends it
+            # as null and does not. _validate_farmer_id still rejects a
+            # malformed value.
+            #
+            # Fayda is guarded by "key present", not unconditionally: the
+            # Farmer register also backs the (currently unused-by-intake)
+            # Farmer Location section, whose payload never carries the key.
+            # Drafts may be partial. The separately gated submission lifecycle
+            # must verify the complete pair before onboarding or activation.
+            self._fill_farmer_name(record)
             self._validate_farmer_id(record)
+            self._validate_fayda_fan_id(record)
             self._validate_mobile_number(record, "mobile_number")
             self._validate_not_in_future(record, "date_of_birth")
             self._validate_not_in_future(record, "registration_date")
 
+    def _fill_farmer_name(self, record: dict) -> None:
+        """Compose farmer_name from First / Middle / Last Name when the payload
+        carries name parts but no farmer_name of its own. The intake form has
+        no farmer_name field, so without this the Farmer register row keeps
+        farmer_name NULL, record_name falls back to the bare FR- id, and the
+        Livestock record's approval-time mirror copies that NULL over the name
+        it had at intake (see G2PRegisterDomainServiceLivestock
+        ._sync_farmer_identity). When the payload carries name parts they are
+        the source of truth (a name corrected on a reopened draft must not
+        keep the old composed value); a payload with no name parts at all
+        (API / migration sending farmer_name only) is left alone."""
+        if not any(key in record for key in ("first_name", "middle_name", "last_name")):
+            return
+        composed = compose_farmer_name(
+            record.get("first_name"), record.get("middle_name"), record.get("last_name")
+        )
+        if composed:
+            record["farmer_name"] = composed
+        elif is_blank(record.get("farmer_name")):
+            record["farmer_name"] = None
+
     def _validate_farmer_id(self, record: dict) -> None:
-        value = record.get("farmer_id")
+        validate_farmer_id(record)
+
+    def _validate_fayda_fan_id(self, record: dict) -> None:
+        value = record.get("fayda_fan_id")
         if value is None or str(value).strip() == "":
             return
-        if not _FARMER_ID_PATTERN.match(str(value).strip().upper()):
+        if not _FAYDA_FAN_ID_PATTERN.match(str(value).strip()):
             validation_error(
-                "farmer_id must be FR- followed by exactly 10 digits, e.g. FR-1234567890"
+                "Fayda ID (FAN): enter exactly 16 digits, for example 1234567890123456"
             )
 
     def _validate_mobile_number(self, record: dict, field: str) -> None:
-        value = record.get(field)
-        if value is None or str(value).strip() == "":
-            return
-        if not _MOBILE_NUMBER_PATTERN.match(str(value).strip()):
-            validation_error(f"{field} is not a valid mobile number")
+        validate_mobile_number(record, field)
 
     def _validate_not_in_future(self, record: dict, field: str) -> None:
         value = parse_date(record.get(field))
-        if value is not None and value > date.today():
-            validation_error(f"{field} must not be in the future")
+        if value is not None and value > local_today():
+            validation_error(f"{_label(field)}: the date cannot be in the future")
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing search text for farmer record")
@@ -52,14 +116,17 @@ class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
             "functional_record_id",
             "farmer_id",
             "fayda_fan_id",
+            "fayda_fin",
             "farmer_name",
             "first_name",
             "middle_name",
             "last_name",
             "mobile_number",
             "status",
-            "address_line_1",
-            "address_line_2",
+            "region",
+            "zone",
+            "woreda",
+            "kebele",
             "country_code",
         ]
         search_text = []
@@ -87,3 +154,28 @@ class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
         )
 
         return " ".join(record_name).strip()
+
+
+    async def post_intake_upsert(self, rows: list, session) -> None:
+        """Right after a Farmer section (Identity, Farmer Location) is saved:
+        the Location section's geo-hierarchy widget wrote the register's
+        geo_code_hierarchy_json; copy it into region_id ... kebele_id and
+        refresh the names (admin_area_sync)."""
+        for row in rows:
+            await sync_admin_area(row)
+
+    async def post_approve(self, change_request, session) -> None:
+        if change_request.section_register_id == FARMER_REGISTER_ID:
+            # A Farmer Location edit writes the hierarchy; refresh ids and names.
+            import importlib
+            from sqlalchemy import select
+            models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
+            farmer = (
+                await session.execute(
+                    select(models.G2PRegisterFarmer).where(
+                        models.G2PRegisterFarmer.internal_record_id == change_request.internal_record_id
+                    )
+                )
+            ).scalar_one_or_none()
+            if farmer is not None:
+                await sync_admin_area(farmer)

@@ -1,104 +1,457 @@
-# Livestock Registry — values overlay for the openg2p-registry chart.
-#
-# This chart has no templates; it deploys the openg2p-registry subchart (pinned
-# in Chart.yaml, aliased `registry`) with the overrides below. Install:
-#
-#     helm repo add openg2p https://openg2p.github.io/openg2p-helm
-#     helm dependency build ./helm/openg2p-livestock-registry
-#     helm install livestock-registry ./helm/openg2p-livestock-registry
-#
-# Two kinds of override:
-#   * global.*    — Helm propagates these to the subchart (and its subcharts).
-#   * registry.*  — values for the openg2p-registry subchart itself.
-# Everything not listed (keycloak/iam wiring, id-generator, demo users) is
-# inherited from the subchart defaults.
-
-# ── Globals (propagate to the openg2p-registry subchart) ──────────────────────
 global:
-  registryVariant: 'livestock-registry'
-  # Ingress host for this registry. Overrides the subchart's generic default.
-  registryHostname: '{{ .Release.Name }}.{{ .Release.Namespace }}.openg2p.org'
-
-# ── openg2p-registry subchart overrides ───────────────────────────────────────
+  registryVariant: livestock-registry
+  registryHostname: livestock-registry.development.oanstaging.com
+  baseDomain: development.oanstaging.com
+  keycloakBaseUrl: https://keycloak.development.oanstaging.com
+  keycloakRealm: staff
+  keycloakIssuerUrl: https://keycloak.development.oanstaging.com/realms/staff
+  keycloakInternalUrl: http://commons-keycloak.commons.svc.cluster.local:80
+  keycloakExternalIssuerUrl: https://keycloak.development.oanstaging.com/realms/staff
+  masterDataTokenUrl: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+  postgresqlHost: commons-postgresql.commons.svc.cluster.local
+  minioHost: minio-farmer.development.oanstaging.com
+  minioSecure: true
+  iamServiceUrl: http://commons-services-iam-staff-portal-api.commons.svc.cluster.local
+  masterDataApiUrl: http://commons-services-master-data-api.commons.svc.cluster.local
+  partnerManagementApiUrl: http://commons-services-pm-partner-api.commons.svc.cluster.local
+  partnerManagementAdminApiUrl: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
+  consentManagerUrl: http://commons-services-cm-partner-api.commons.svc.cluster.local
+  consentManagerStaffUrl: http://commons-services-cm-api.commons.svc.cluster.local
+  auditManagerUrl: http://commons-services-auditmanager.commons.svc.cluster.local:80
+  aweHostname: awe.development.oanstaging.com
+  aweBaseUrl: http://commons-services-awe.commons.svc.cluster.local
+  aweDefaultCallbackUrl: http://{{ .Release.Name }}-staff-portal-api.{{ .Release.Namespace
+    }}.svc.cluster.local/awe/webhooks/decision
+  idGeneratorInternalUrl: http://{{ .Release.Name }}-id-generator.{{ .Release.Namespace
+    }}.svc.cluster.local/v1
+  idGeneratorApiUrl: http://{{ .Release.Name }}-id-generator.{{ .Release.Namespace
+    }}.svc.cluster.local/v1
+  notificationEnabled: false
+  notificationApiHostname: ''
+  notificationWsHostname: ''
+  notificationBackendUrl: ''
+  notificationWebsocketUrl: ''
+  notificationProviderUrl: ''
+  staffPortalBaseUrl: https://livestock-registry.development.oanstaging.com
+  idGeneratorHostname: idgenerator-livestock.development.oanstaging.com
 registry:
-  # Livestock-built images (each FROM the matching openg2p-registry base image).
-  # Only the tag is CI-rewritten in lockstep with the chart version; the base
-  # image they extend is pinned by the openg2p-registry dependency version.
   staffApi:
     image:
-      repository: openg2p/openg2p-livestock-registry-staff-api
-      tag: 0.0.0-develop
+      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/staff-api
+      tag: bf78e69a5fd6@sha256:189809772e28eafdeea66070dddfbe92d7ea840b2633dbc068a6f4fb85ae5ed2
+    envVars:
+      REGISTRY_STAFF_PORTAL_API_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      REGISTRY_STAFF_PORTAL_API_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:5}'
+      REGISTRY_CORE_DOCUMENT_UPLOAD_ALLOWED_EXTENSIONS: png,jpg,jpeg,webp,pdf,csv,xlsx,xls
+      REGISTRY_CORE_DOCUMENT_UPLOAD_ALLOWED_MIME_TYPES: image/png,image/jpeg,image/webp,application/pdf,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip
+      REGISTRY_STAFF_PORTAL_API_DOCUMENT_UPLOAD_ALLOWED_EXTENSIONS: png,jpg,jpeg,webp,pdf,csv,xlsx,xls
+      REGISTRY_STAFF_PORTAL_API_DOCUMENT_UPLOAD_ALLOWED_MIME_TYPES: image/png,image/jpeg,image/webp,application/pdf,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip
+      APPROVER_RESOLVER_SECRET: livestock-approver-resolver-secret
+      KEYCLOAK_BASE_URL: https://keycloak.development.oanstaging.com
+      KEYCLOAK_REALM: '{{ tpl .Values.global.keycloakRealm $ }}'
+      AUTH_CLIENT_ID: '{{ tpl .Values.global.authClientId $ }}'
+      FARMER_REGISTRY_ENRICHMENT_ENABLED: 'false'
+      FARMER_REGISTRY_DCI_SEARCH_URL: ''
+      FARMER_REGISTRY_SENDER_ID: ''
+      FARMER_REGISTRY_RECEIVER_ID: farmer-registry
+      FARMER_REGISTRY_SIGNING_KEY_KID: ''
+      FARMER_REGISTRY_SIGNING_ALGORITHM: RS256
+      FARMER_REGISTRY_CONSENT_AUDIENCE: ''
+      FARMER_REGISTRY_CONSENT_DATA_CONTROLLER: farmer-registry
+      FARMER_REGISTRY_CONSENT_SCOPES: farmer_personal_details
+      FARMER_REGISTRY_CONSENT_PURPOSE: ''
+      REGISTRY_STAFF_PORTAL_API_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
+      REGISTRY_CORE_REGISTRANT_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
+      REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+      REGISTRY_STAFF_PORTAL_API_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name
+        }}-staff-portal-api.{{ .Release.Namespace }}.svc.cluster.local/awe/webhooks/decision
+      REGISTRY_STAFF_PORTAL_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager.commons.svc.cluster.local:80
+      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      NOTIFICATION_ENABLED: 'false'
+      NOTIFICATION_PROVIDER_URL: ''
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_CORE_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      # The platform default ends in {RAND:1}: ten numbers per second, and the
+      # column is unique, so two submissions in the same second can collide.
+      REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:4}'
+    envVarsFrom:
+      AUTH_CLIENT_SECRET:
+        secretKeyRef:
+          name: '{{ tpl .Values.global.authClientSecret $ }}'
+          key: '{{ tpl .Values.global.authClientSecretKey $ }}'
+    hostname: staff-livestock.development.oanstaging.com
+    istio:
+      virtualservice:
+        host: staff-livestock.development.oanstaging.com
+        gateway: istio-system/development
+      gateway:
+        host: staff-livestock.development.oanstaging.com
   partnerApi:
     image:
-      repository: openg2p/openg2p-livestock-registry-partner-api
-      tag: 0.0.0-develop
+      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/partner-api
+      tag: bf78e69a5fd6@sha256:99c37673cb62b52476a408531ffb73fa92d8d06d5ba0e61ea8790d116297f785
+    envVars:
+      REGISTRY_PARTNER_API_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      REGISTRY_PARTNER_API_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:5}'
+      ODK_HOOKS_ENABLED: 'true'
+      REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager.commons.svc.cluster.local/v1/keymanager
+      REGISTRY_PARTNER_API_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+      REGISTRY_PARTNER_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+      REGISTRY_PARTNER_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager.commons.svc.cluster.local:80
+      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      NOTIFICATION_ENABLED: 'false'
+      NOTIFICATION_PROVIDER_URL: ''
+      KEYCLOAK_BASE_URL: https://keycloak.development.oanstaging.com
+      REGISTRY_PARTNER_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:4}'
+    hostname: partner-livestock.development.oanstaging.com
+    istio:
+      virtualservice:
+        host: partner-livestock.development.oanstaging.com
+        gateway: istio-system/development
+      gateway:
+        host: partner-livestock.development.oanstaging.com
   celeryWorker:
     image:
-      repository: openg2p/openg2p-livestock-registry-celery
-      tag: 0.0.0-develop
+      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/celery
+      tag: bf78e69a5fd6@sha256:982e8272993305d90d34ea5a449f915c5ad21689ba0788c48806fd003b1c143a
+    envVars:
+      CELERY_OPTS: worker -Q registry_worker_queue --loglevel=info --concurrency=4
+      REGISTRY_CELERY_WORKERS_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      ODK_HOOKS_ENABLED: 'true'
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL: https://keycloak.development.oanstaging.com
+      REGISTRY_CELERY_WORKERS_AWE_CLIENT_ID: '{{ tpl .Values.global.authClientId $
+        }}'
+      REGISTRY_CELERY_WORKERS_AWE_ENABLED: '{{ .Values.global.aweEnabled }}'
+      REGISTRY_CELERY_WORKERS_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_AWE_HTTP_TIMEOUT_SECONDS: '{{ .Values.global.aweHttpTimeoutSeconds
+        }}'
+      REGISTRY_CELERY_WORKERS_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name }}-staff-portal-api.{{
+        .Release.Namespace }}.svc.cluster.local/awe/webhooks/decision
+      REGISTRY_CELERY_WORKERS_AWE_CALLBACK_SECRET_ID: '{{ tpl .Values.global.aweCallbackSecretId
+        $ }}'
+      REGISTRY_CELERY_WORKERS_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      NOTIFICATION_ENABLED: 'false'
+      NOTIFICATION_PROVIDER_URL: ''
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:4}'
+    envVarsFrom:
+      REGISTRY_CELERY_WORKERS_AWE_CLIENT_SECRET:
+        secretKeyRef:
+          name: '{{ tpl .Values.global.authClientSecret $ }}'
+          key: '{{ tpl .Values.global.authClientSecretKey $ }}'
   celeryBeat:
     image:
-      repository: openg2p/openg2p-livestock-registry-celery
-      tag: 0.0.0-develop
+      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/celery
+      tag: bf78e69a5fd6@sha256:982e8272993305d90d34ea5a449f915c5ad21689ba0788c48806fd003b1c143a
+    envVars:
+      CELERY_OPTS: worker --beat --loglevel=info --schedule=/tmp/celery-beat-schedule.db
+        --concurrency=4
+      ODK_HOOKS_ENABLED: 'true'
+      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      NOTIFICATION_ENABLED: 'false'
+      NOTIFICATION_PROVIDER_URL: ''
+      REGISTRY_CELERY_BEAT_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_CELERY_BEAT_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:4}'
   dbSeed:
     image:
-      repository: openg2p/openg2p-livestock-registry-db-seed
-      tag: 0.0.0-develop
-    # Geo/images/templates loaders are generic and safe to enable. Sample data is
-    # NOT: the platform's load_sample_data.py is hardcoded to the reference
-    # (farmer) registry's tables, so it cannot load livestock records. The livestock
-    # sown sample set ships as SQL at /seed/sample-data in the db-seed image and
-    # is applied explicitly (see local/docker-compose.yml), never by this flag.
-    loadGeoData: true
+      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/db-seed
+      tag: bf78e69a5fd6@sha256:6ba640c81fc5a6eb19b4a81ae2b6b86ce78cd76dc64dc67723de26cffc5efae3
+    loadGeoData: false
     loadSampleData: false
-    loadImages: true
+    loadImages: false
     loadTemplates: true
-
-  # Name of this registry's tile in IAM. The roles/permissions catalog itself is
-  # registry-agnostic and comes from the subchart.
+    envVars:
+      APPROVER_RESOLVER_SECRET: livestock-approver-resolver-secret
   iamRegister:
-    applicationDescription: "Livestock Registry"
-
-  # Functional-ID pools, one per register that generates ids. The subchart
-  # defaults to the REFERENCE registry's registers (individual + household), so
-  # the livestock registers must be declared here. NB Helm merges maps, so the
-  # defaults are inherited too and unused pools are provisioned — harmless, and a
-  # parent `null` cannot remove a subchart default.
+    applicationDescription: Livestock Registry
   idgenerator:
     idGenerator:
       appConfig:
         idTypes:
+          farmer:
+            idLength: 10
           livestock:
+            idLength: 12
+          animal:
             idLength: 12
           land:
             idLength: 12
           cluster:
             idLength: 10
-
-  # staffUi and beneApi are consumed as-is from the openg2p-registry base images
-  # (subchart defaults already point at openg2p/openg2p-registry-*), so they are
-  # intentionally not overridden.
-
-  # ── Livestock e2e sanity suite (image built here; Set 2 field tests) ────────
-  # The subchart ships the reference (Individual) sanity values; override them
-  # for the Livestock register. Behaviour toggles (runE2e/failOnError) keep the
-  # subchart defaults.
+      hostname: '{{ tpl .Values.global.idGeneratorHostname $ }}'
+      istio:
+        virtualservice:
+          host: '{{ tpl .Values.global.idGeneratorHostname $ }}'
+          gateway: istio-system/development
+        gateway:
+          host: '{{ tpl .Values.global.idGeneratorHostname $ }}'
+    postgres-init:
+      postgresql:
+        host: commons-postgresql.commons.svc.cluster.local
+  staffUi:
+    image:
+      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/staff-ui
+      tag: bf78e69a5fd6@sha256:07905855fdbc7dd452e92a36d7076eaddc86c17cc7b339332bf6fe2b2ddf4166
+    iamPublicUrl: https://staff-iam.development.oanstaging.com
+    envVars:
+      COOKIE_DOMAIN: .development.oanstaging.com
+      IAM_URL: https://staff-iam.development.oanstaging.com
+      KEYCLOAK_LOGOUT_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/logout
+      APP_URL: https://livestock-registry.development.oanstaging.com
+      REDIRECT_URL: https://livestock-registry.development.oanstaging.com
+      VERIFY_SERVICE_URL: https://livestock-registry.development.oanstaging.com/v1/verify
+      CSP_SRC_IMG: 'self blob: data: https://minio-farmer.development.oanstaging.com
+        https://tile.openstreetmap.org'
+      MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      PARTNER_INGEST_URL: https://partner-livestock.development.oanstaging.com/partner/ingest_data?data_model=dcivc
+      NOTIFICATION_BACKEND_URL: ''
+      NOTIFICATION_WEBSOCKET_URL: ''
+    partnerIngestUrl: https://partner-livestock.development.oanstaging.com/partner/ingest_data?data_model=dcivc
+    hostname: livestock-registry.development.oanstaging.com
+    istio:
+      virtualservice:
+        host: livestock-registry.development.oanstaging.com
+        gateway: istio-system/development
+      gateway:
+        host: livestock-registry.development.oanstaging.com
   sanity:
     enabled: true
     image:
-      repository: openg2p/openg2p-livestock-registry-sanity-tests
-      tag: 0.0.0-develop
+      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/sanity-tests
+      tag: bf78e69a5fd6@sha256:4bf827ba97d8af32315021bec0fad2d4910e53c3c0a1fa449aa37058d66ddcdc
     regType: Livestock
-    regRecordType: 'spdci-extensions-dci:Livestock'
-    # livestock functional_record_id of the injected sanity record (see
-    # test/sanity/sanity/fixtures.py).
+    regRecordType: spdci-extensions-dci:Livestock
     searchText: SANITY-LIVESTOCK-0001
-    # Consented scope + scopes asserted absent — top-level keys of the livestock
-    # outgoing DCI template (openg2p_livestock_to_dci.json.j2).
-    dataScopes: "livestock_details"
-    deniedScopes: "animal_details,health_event_details,vaccination_details,vital_event_details,breeding_details"
-    # The Livestock register + the UI coordinates the change-request test edits
-    # (must match the livestock-extension seed metadata).
+    dataScopes: livestock_details
+    deniedScopes: animal_details,health_event_details,vaccination_details,vital_event_details,breeding_details
     farmerRegisterId: 6b06a95a-9a6c-5a33-a33d-c1625716c59c
-    crTabId: "livestock_livestock_tab"
-    crSectionId: "livestock_survey_personnel_section_02"
+    crTabId: livestock_livestock_tab
+    crSectionId: livestock_survey_personnel_section_02
+  keycloak-init:
+    keycloak:
+      url: http://commons-keycloak.commons.svc.cluster.local:80
+  postgres-init:
+    postgresql:
+      host: commons-postgresql.commons.svc.cluster.local
+  beneApi:
+    istio:
+      virtualservice:
+        gateway: istio-system/development
+reporting:
+  db:
+    host: ''
+    port: 5432
+    name: '{{ .Release.Name | replace "-" "_" }}'
+    user: '{{ printf "%s_user" .Release.Name | replace "-" "_" }}'
+    secret: '{{ .Release.Name }}'
+    passwordKey: '{{ .Release.Name }}-db-user'
+  masterData:
+    host: ''
+    port: 5432
+    name: master_data
+    user: master_data_user
+    secret: master-data
+    passwordKey: master-data-db-user
+  # Master Data catalogue API for reporting-label-sync.py (species and breed
+  # names), read with the registry's own service account, as the farmer
+  # chart's reporting does. An empty apiUrl skips the label copy.
+  masterDataApi:
+    apiUrl: '{{ .Values.global.masterDataApiUrl }}'
+    tokenUrl: '{{ .Values.global.masterDataTokenUrl }}'
+    clientId: '{{ .Values.global.authClientId }}'
+    clientSecret:
+      name: '{{ .Values.global.authClientSecret }}'
+      key: '{{ .Values.global.authClientSecretKey }}'
+  image:
+    repository: ''
+    tag: ''
+  views:
+    enabled: false
+    waitForSchemaSeconds: 600
+    refreshSchedule: '*/30 * * * *'
+    refreshLog:
+      enabled: true
+      retentionDays: 90
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+# Schema and data migrations from the db-seed image (/seed/migrations), applied
+# once each by apply-migrations.sh. Needs a db-seed image that ships them.
+# Uses reporting.db for the connection and reporting.image for the image.
+schemaMigrations:
+  enabled: false
+  waitForSchemaSeconds: 600
+odkGeoSync:
+  enabled: false
+  schedule: 17 1 * * *
+  runOnInstall: false
+  image:
+    repository: ''
+    tag: ''
+    digest: ''
+  masterData:
+    apiUrl: '{{ .Values.global.masterDataApiUrl }}'
+    tokenUrl: '{{ .Values.global.masterDataTokenUrl }}'
+    clientId: ''
+    clientSecret:
+      name: ''
+      key: client_secret
+  odk:
+    url: ''
+    projectId: ''
+    credentialsSecret:
+      name: ''
+      emailKey: email
+      passwordKey: password
+  levels:
+  - region
+  - zone
+  - woreda
+  - kebele
+  dryRun: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      memory: 256Mi
+dashboardApi:
+  enabled: false
+  image:
+    digest: sha256:f105a023e2cf38149ae194eefae91d9d9a9d8ab8c6839a5b8d8c3a2d40958ce9
+    repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/dashboard-api
+    tag: bf78e69a5fd6
+  replicas: 1
+  workers: 2
+  dbPool:
+    minSize: 1
+    maxSize: 5
+  allowedOrigins: []
+  env: {}
+  virtualService:
+    enabled: false
+    host: ''
+    gateway: ''
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  imagePullSecrets: []
+  envFrom: []
+  auth:
+    enabled: true
+    issuer: '{{ tpl .Values.global.keycloakBaseUrl $ }}/realms/{{ .Values.global.keycloakRealm
+      | default "staff" }}'
+    iamUrl: ''
+    audience: livestock-registry-dashboard-api
+    role: charts:read
+dashboardUi:
+  enabled: false
+  nameOverride: ''
+  image:
+    repository: ''
+    tag: ''
+    digest: ''
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+  replicas: 1
+  containerPort: 3000
+  servicePort: 80
+  env: []
+  envFrom: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 768Mi
+
+# Explicit opt-in; requires a db-seed image containing staff_access.py.
+staffAccess:
+  enabled: false
+  existingSecret: ""
+  imagePullSecrets: []
+  clientId: ""
+  dashboardClientId: ""
+  twoStages: false
+  policyKeys: []
+
+# Farmer lookup: the registry checks a farmer in the Farmer Registry (signed, consent-enforced DCI
+# search) and links the record to it by Farmer ID. Enabled per environment; see README
+# "Farmer reference" for the Secrets and the env/mounts.
+farmerReference:
+  enabled: false
+  # PEM public key the Farmer partner API signs its DCI responses with. The
+  # openg2p-farmer-registry chart's dciSigning hook publishes it in ConfigMap
+  # <farmer release>-dci-signing-public (key public-key.pem) and in its log.
+  sourcePublicKey: ''
+  # Server-owned mapping of the signed Farmer Registry record onto the fields Livestock reads
+  # (RecordContract in the extension): the Farmer ID, the Fayda ID and the record status the
+  # lookup checks. Not a client trust setting. Only these keys are accepted.
+  recordContract:
+    source_id: farmer_reference.source_record_id
+    farmer_id: farmer_reference.farmer_id
+    uid: farmer_reference.fan
+    fin: farmer_reference.fin
+    approved_at: farmer_reference.approved_at
+    status: farmer_reference.record_status
+    farmer_id_query_field: functional_record_id
+    uid_query_field: foundational_id
+    fin_query_field: foundational_id
+
+# Sample approvers (a sample-data environment only): off unless explicitly enabled. When enabled, the
+# listed users sign in with registry.global.aweApproverUserPassword, which the environment must set to its
+# own value (the platform chart's built-in default is not a password to rely on). keycloak-init creates them
+# with it as a temporary password and never updates an existing user; this post-install/upgrade hook makes
+# it the permanent password for the users listed here (templates/sample-approver-password.yaml). An empty
+# aweApproverUserPassword or an empty users list renders nothing.
+sampleApproverPassword:
+  enabled: false
+  realm: staff
+  users: []
+  image: python:3.11.14-slim
+  imagePullSecrets: []
+  waitSeconds: 600
+
+# Pull secret for the ECR images, created before install/upgrade by a hook Job
+# and refreshed by a CronJob from the node's IAM role (ECR tokens last 12 h).
+# Pods use it through the ServiceAccounts named in serviceAccounts, which the
+# job patches to list the secret (the openg2p-registry subchart pods and seed
+# jobs run as "default"). global.imagePullSecrets is not used for this: with
+# the pinned subchart it renders invalid Deployment YAML.
+ecrPullSecret:
+  enabled: false
+  name: ""                 # default: <release>-ecr-pull-secret
+  registry: ""             # required when enabled: <account>.dkr.ecr.<region>.amazonaws.com
+  serviceAccounts: []      # ServiceAccounts to patch with the secret, e.g. [default]
+  schedule: "0 */6 * * *"
+  awsCliImage: amazon/aws-cli:2.36.43
+  kubectlImage: alpine/k8s:1.31.1

@@ -1,7 +1,7 @@
 """LIVESTOCK — the root register and the hub of the model.
 
 One record per farmer's livestock holding. Every livestock line (animals, health
-events, vaccinations, vital events, breeding, vaccine schedule, import batches, audit
+events, vaccinations, vital events, breeding, vaccine schedule, audit
 log) links straight back to this record, mirroring the `line_ids` / `*_event_ids`
 one2many fields on `g2p.livestock.registry`.
 
@@ -15,21 +15,28 @@ from openg2p_registry_core.models.g2p_intake_form import G2PIntakeForm
 from openg2p_registry_core.models import (
     G2PRegister, G2PRegisterHistory, G2PGeo, G2PGeoHistory
 )
-from sqlalchemy import Date, Integer, String, Text
+from sqlalchemy import Boolean, Date, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from .admin_area import G2PAdminArea
 from ..services import G2PRegisterDomainServiceLivestock
 from .enums import LivestockStateEnum, SourceSystemEnum, SyncStatusEnum
 
 
-class G2PLivestock:
+class G2PLivestock(G2PAdminArea):
+    # Popup FIN evidence, distinct from the approved reference UID/FAN16.
+    fayda_fin: Mapped[str] = mapped_column(String, nullable=True)
+    identity_verification_id: Mapped[str] = mapped_column(String, nullable=True)
+    last_authentication_status: Mapped[str] = mapped_column(String, nullable=True)
+    last_authenticated_on: Mapped[str] = mapped_column(String, nullable=True)
+    authentication_expiry_date: Mapped[str] = mapped_column(String, nullable=True)
 
-    # Farmer identity, carried not owned.
-    farmer_uuid: Mapped[str] = mapped_column(String, nullable=True)
+
+    # Farmer identity, carried not owned: farmer_id (the Farmer Registry's Farmer ID) is
+    # the link.
     farmer_id: Mapped[str] = mapped_column(String, nullable=True)
     fayda_fan_id: Mapped[str] = mapped_column(String, nullable=True)
     farmer_name: Mapped[str] = mapped_column(String, nullable=True)
-
     # Holding identity.
     oan_id: Mapped[str] = mapped_column(String, nullable=True)
     secondary_identifier: Mapped[str] = mapped_column(String, nullable=True)

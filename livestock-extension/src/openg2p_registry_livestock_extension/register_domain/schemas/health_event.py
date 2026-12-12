@@ -1,11 +1,14 @@
 from datetime import date
 from typing import Optional
 
+from pydantic import field_validator
+
 from openg2p_registry_core.schemas import (
     G2PRegisterBaseSchema,
     G2PRegisterHistorySchema,
     G2PIntakeFormSchemaBase,
 )
+from ..services.disease_codes import coerce_disease_codes
 from ..models.enums import EventLocationEnum, HealthEventTypeEnum
 
 
@@ -13,8 +16,10 @@ class G2PSchemaHealthEvent:
 
     ear_tag_id: Optional[str] = None
     species: Optional[str] = None
+    age: Optional[str] = None
     event_type: Optional[HealthEventTypeEnum] = None
-    disease_type: Optional[str] = None
+    disease_type: Optional[list[str]] = None
+    _coerce_disease_type = field_validator("disease_type", mode="before")(coerce_disease_codes)
     date_onset: Optional[date] = None
     date_resolution: Optional[date] = None
     treatment: Optional[str] = None
@@ -33,7 +38,7 @@ class G2PRegisterSchemaHealthEvent(G2PRegisterBaseSchema, G2PSchemaHealthEvent):
     """
 
 
-class G2PRegisterHistorySchemaHealthEvent(G2PRegisterHistorySchema):
+class G2PRegisterHistorySchemaHealthEvent(G2PRegisterHistorySchema, G2PSchemaHealthEvent):
     """
     Schema for Health Event history.
     Inherits fields from G2PRegisterHistorySchema.

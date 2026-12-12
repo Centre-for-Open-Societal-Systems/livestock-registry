@@ -1,55 +1,52 @@
-"""Guard: the openg2p-registry pin must be identical in every place it appears.
-
-A variant extends ONE registry-platform version, used two ways:
-  * the Docker base images — `ARG RP_VERSION=<v>` in every docker/*/Dockerfile
-  * the Helm chart — the `openg2p-registry` dependency `version:` in Chart.yaml
-
-If these drift, the sanity image is built FROM one base while the chart deploys
-another, and the overlay lands on a harness it does not match (the failure that
-bit us repeatedly). `scripts/bump-rp-version.sh` moves them together; this test
-fails the build if anything ever splits them again.
-
-No dependencies beyond the stdlib + pytest — runs anywhere the other tests do.
-"""
-
-import pathlib
+"""The Docker images must extend the platform bundled in the pinned central chart."""
+import json
+from pathlib import Path
 import re
+import shutil
+import subprocess
 
-import pytest
-
-REPO = pathlib.Path(__file__).resolve().parent.parent
-CHART = REPO / "helm" / "openg2p-livestock-registry" / "Chart.yaml"
-
-
-def _docker_pins():
-    pins = {}
-    for f in sorted((REPO / "docker").glob("*/Dockerfile")):
-        m = re.search(r"^ARG RP_VERSION=(\S+)", f.read_text(), re.M)
-        if m:
-            pins[f.relative_to(REPO).as_posix()] = m.group(1)
-    return pins
-
-
-def _chart_pin():
-    m = re.search(
-        r"-\s*name:\s*openg2p-registry\b.*?version:\s*(\S+)",
-        CHART.read_text(), re.S,
-    )
-    return m.group(1) if m else None
-
+ROOT=Path(__file__).resolve().parents[1]
 
 def test_rp_pin_is_in_lockstep():
-    docker = _docker_pins()
-    chart = _chart_pin()
-    assert docker, "no ARG RP_VERSION found in any docker/*/Dockerfile"
-    assert chart, "no openg2p-registry dependency version found in Chart.yaml"
+    pin=json.loads((ROOT/'ci/deploy/oan-chart.json').read_text())['registry']['platformVersion']
+    pins={path.relative_to(ROOT).as_posix():match[1] for path in (ROOT/'docker').glob('*/Dockerfile')
+          if (match:=re.search(r'^ARG RP_VERSION=(\S+)',path.read_text(encoding='utf-8'),re.M))}
+    assert pins
+    assert set(pins.values())=={pin}, pins
+    jenkins=(ROOT/'Jenkinsfile').read_text(encoding='utf-8') + (ROOT/'ci/pipelines/dev.groovy').read_text(encoding='utf-8')
+    override=re.search(r"RP_VERSION\s*=\s*'([^']+)'",jenkins)
+    assert not override or override[1]==pin, 'Jenkins overrides the central platform contract'
 
-    all_pins = set(docker.values()) | {chart}
-    if len(all_pins) != 1:
-        lines = [f"  Chart.yaml openg2p-registry dependency: {chart}"]
-        lines += [f"  {p}: {v}" for p, v in docker.items()]
-        pytest.fail(
-            "openg2p-registry pin has SPLIT — images and chart must be identical:\n"
-            + "\n".join(lines)
-            + "\n\nFix with: ./scripts/bump-rp-version.sh <version>"
-        )
+# The files that name the platform version outside the chart: what CI runs (the pipelines, the test image, the
+# refactor checks and probes) and the images. scripts/bump-rp-version.sh moves every copy in these files.
+PLATFORM_FILES=('Jenkinsfile','ci/pipelines/*.groovy','ci/refactor/*','docker/*/Dockerfile')
+VERSION=re.compile(r'\b\d+\.\d+\.\d+-rc\.\d+\b')
+
+def platform_copies(root):
+    """{file: platform versions it names} for every file in PLATFORM_FILES."""
+    return {path.relative_to(root).as_posix():set(VERSION.findall(path.read_text(encoding='utf-8')))
+            for pattern in PLATFORM_FILES for path in sorted(root.glob(pattern)) if path.is_file()}
+
+def test_every_platform_copy_follows_the_pin():
+    pin=json.loads((ROOT/'ci/deploy/oan-chart.json').read_text())['registry']['platformVersion']
+    chart=(ROOT/'helm/openg2p-livestock-registry/Chart.yaml').read_text(encoding='utf-8')
+    assert re.search(r'^appVersion: (\S+)$',chart,re.M)[1]==pin
+    assert re.search(r'- name: openg2p-registry\n(?:  .*\n)*?  version: (\S+)',chart)[1]==pin
+    copies=platform_copies(ROOT)
+    assert {'ci/pipelines/dev.groovy','ci/refactor/profile-tests.Dockerfile','ci/refactor/check_port.py'}<={
+        name for name,versions in copies.items() if versions}
+    stale={name:sorted(versions) for name,versions in copies.items() if versions-{pin}}
+    assert not stale, stale
+
+def test_bump_moves_every_copy_to_the_pin(tmp_path):
+    for name in ['scripts/bump-rp-version.sh','ci/deploy/oan_chart.py','ci/deploy/oan-chart.json',*platform_copies(ROOT)]:
+        (tmp_path/name).parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy(ROOT/name,tmp_path/name)
+    profile=tmp_path/'ci/deploy/oan-chart.json'
+    pins=json.loads(profile.read_text())
+    pins['registry']['platformVersion']='1.2.2-rc.700'
+    profile.write_text(json.dumps(pins))
+    subprocess.run(['bash','scripts/bump-rp-version.sh'],cwd=tmp_path,check=True,capture_output=True)
+    copies=platform_copies(tmp_path)
+    assert {name:sorted(versions) for name,versions in copies.items() if versions-{'1.2.2-rc.700'}}=={}
+    assert copies['ci/pipelines/dev.groovy']=={'1.2.2-rc.700'}

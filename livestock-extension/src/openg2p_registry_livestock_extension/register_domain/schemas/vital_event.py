@@ -1,24 +1,29 @@
 from datetime import date
 from typing import Optional
 
+from pydantic import field_validator
+
 from openg2p_registry_core.schemas import (
     G2PRegisterBaseSchema,
     G2PRegisterHistorySchema,
     G2PIntakeFormSchemaBase,
 )
-from ..models.enums import EventLocationEnum, VitalEventCauseEnum, VitalEventTypeEnum
+from ..services.disease_codes import coerce_disease_codes
+from ..models.enums import EventLocationEnum, GenderEnum, VitalEventCauseEnum, VitalEventTypeEnum
 
 
 class G2PSchemaVitalEvent:
 
     ear_tag_id: Optional[str] = None
     species: Optional[str] = None
+    age: Optional[str] = None
     event_type: Optional[VitalEventTypeEnum] = None
     event_date: Optional[date] = None
     cause: Optional[VitalEventCauseEnum] = None
     location: Optional[EventLocationEnum] = None
     location_details: Optional[str] = None
-    disease_type: Optional[str] = None
+    disease_type: Optional[list[str]] = None
+    _coerce_disease_type = field_validator("disease_type", mode="before")(coerce_disease_codes)
     date_onset: Optional[date] = None
     date_resolution: Optional[date] = None
     treatment: Optional[str] = None
@@ -26,6 +31,11 @@ class G2PSchemaVitalEvent:
     is_notifiable: Optional[bool] = None
     offspring_count: Optional[int] = None
     offspring_ear_tag_prefix: Optional[str] = None
+    offspring_gender: Optional[GenderEnum] = None
+    offspring_breed: Optional[str] = None
+    offspring_weight: Optional[float] = None
+    offspring_generated: Optional[bool] = None
+    offspring_ear_tags: Optional[str] = None
     reporting_officer: Optional[str] = None
     notes: Optional[str] = None
 
@@ -38,7 +48,7 @@ class G2PRegisterSchemaVitalEvent(G2PRegisterBaseSchema, G2PSchemaVitalEvent):
     """
 
 
-class G2PRegisterHistorySchemaVitalEvent(G2PRegisterHistorySchema):
+class G2PRegisterHistorySchemaVitalEvent(G2PRegisterHistorySchema, G2PSchemaVitalEvent):
     """
     Schema for Vital Event history.
     Inherits fields from G2PRegisterHistorySchema.

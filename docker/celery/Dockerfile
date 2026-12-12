@@ -1,4 +1,4 @@
-# Livestock Registry — Celery image (workers + beat).
+# Livestock Registry â€” Celery image (workers + beat).
 #
 # Thin extension of the registry-platform celery base image (see
 # docker/staff-api/Dockerfile for the full rationale). Adds only the
@@ -7,7 +7,7 @@
 # runs as worker or beat, selected at runtime via CELERY_APP.
 #
 # Build context = repo root (so livestock-extension/ is reachable).
-ARG RP_VERSION=0.0.0-develop.296
+ARG RP_VERSION=1.2.2-rc.614
 FROM openg2p/openg2p-registry-celery:${RP_VERSION}
 
 # Option C: select livestock's domain model (coexists with the base image's
@@ -16,3 +16,6 @@ ENV REGISTRY_EXTENSION_MODULE=openg2p_registry_livestock_extension
 
 COPY livestock-extension/ /app/livestock-extension/
 RUN pip install --no-cache-dir /app/livestock-extension
+
+# Native dynamic import hook; platform worker and launcher remain unchanged.
+ENV CELERY_IMPORTS=openg2p_registry_extensions.tasks

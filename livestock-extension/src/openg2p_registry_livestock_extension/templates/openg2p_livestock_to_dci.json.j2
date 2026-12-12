@@ -2,14 +2,26 @@
 {{- (value or '') | string | trim | upper -}}
 {%- endmacro -%}
 
+{#- A code-list value id as a label: BREED_LOCAL -> Local, BREED_CATTLE_BORAN -> Boran, CATTLE -> Cattle. -#}
 {%- macro title(value) -%}
-{{- (value or '') | string | trim | replace('_', ' ') | title -}}
+{%- set ns = namespace(text=(value or '') | string | trim) -%}
+{%- for part in ['CATTLE', 'SHEEP', 'GOAT', 'CAMEL', 'DONKEY', 'HORSE', 'MULE', 'POULTRY', 'PIG', 'BEEHIVE'] -%}
+{%- if ns.text.startswith('BREED_' ~ part ~ '_') -%}{%- set ns.text = 'BREED_' ~ ns.text[7 + part | length:] -%}{%- endif -%}
+{%- endfor -%}
+{{- ns.text | replace('LIVESTOCK_BREED_', '') | replace('BREED_', '') | replace('LIVESTOCK_DISEASE_', '') | replace('VACCINE_TYPE_', '') | replace('_', ' ') | title -}}
+{%- endmacro -%}
+
+{#- A list of code-list value ids (disease_type) as labels, separated by commas; a single code is read as a list of one. -#}
+{%- macro titles(value) -%}
+{%- set items = value if (value is iterable and value is not string) else [value] -%}
+{%- for item in items if item -%}{{ title(item) }}{{ ', ' if not loop.last }}{%- endfor -%}
 {%- endmacro -%}
 
 {%- macro sex(value) -%}
 {%- set v = norm(value) -%}
-{%- if v == 'MALE' -%}Male
-{%- elif v == 'FEMALE' -%}Female
+{#- Farmer gender (MALE / FEMALE) and animal sex (LIVESTOCK_SEX codes; a neutered animal keeps its sex). -#}
+{%- if v in ['MALE', 'SEX_MALE', 'SEX_MALE_NEUTER'] -%}Male
+{%- elif v in ['FEMALE', 'SEX_FEMALE', 'SEX_FEMALE_NEUTER'] -%}Female
 {%- else -%}{{ value or '' }}
 {%- endif -%}
 {%- endmacro -%}
@@ -47,9 +59,16 @@
 
 {#- The register hierarchy: farmer -> livestock holding -> the animals and the
     event lines, all children of the holding. -#}
-{%- set d = data if data is defined else {} -%}
+{#- The platform renders outgoing templates with the record as `expanded`
+    (TemplateHelper.render_with_template: jinja_template.render(expanded=...));
+    `data` is kept for callers that pass it under that name. Reading only
+    `data` left every field of every search response empty. -#}
+{%- set d = expanded if expanded is defined else (data if data is defined else {}) -%}
 {%- set livestock_list = d.get('livestock') or [] -%}
-{%- set holding = d if d.get('oan_id') is not none or d.get('animal') is not none else (livestock_list[0] if livestock_list else {}) -%}
+{#- The record itself is the holding whenever it carries holding columns. An
+    expression search returns the holding row alone (no children), so testing
+    only oan_id / animal treated it as "no holding" and returned empty fields. -#}
+{%- set holding = d if (d.get('functional_record_id') is not none or d.get('farmer_id') is not none or d.get('oan_id') is not none or d.get('animal') is not none) else (livestock_list[0] if livestock_list else {}) -%}
 {#- The farmer is a separate register the holding points at by farmer_id, so it
     arrives alongside rather than nested. -#}
 {%- set farmers = d.get('farmer') or holding.get('farmer') or [] -%}
@@ -77,7 +96,6 @@
         }
       ],
       "farmer_id": {{ (holding.get('farmer_id') or '') | tojson }},
-      "farmer_uuid": {{ (holding.get('farmer_uuid') or '') | tojson }},
       "phone_number": {{ (farmer.get('mobile_number') or '') | tojson }},
       "demographic_info": {
         "name": {
@@ -103,7 +121,7 @@
       "supervisor_mobile_number": {{ (holding.get('supervisor_mobile_number') or '') | tojson }}
     },
     "place": {
-      "name": {{ (holding.get('address_line_2') or holding.get('address_line_1') or '') | tojson }},
+      "name": {{ (holding.get('address_line_2') or holding.get('address_line_1') or ([holding.get('kebele'), holding.get('woreda'), holding.get('zone'), holding.get('region')] | select | join(', ')) or '') | tojson }},
       "geo": {
         "@type": "spdci:GeoLocation",
         "latitude": {{ holding.get('latitude') or 0 }},
@@ -140,7 +158,7 @@
       "ear_tag_id": {{ (event.get('ear_tag_id') or '') | tojson }},
       "species": {{ title(event.get('species')) | tojson }},
       "event_type": {{ title(event.get('event_type')) | tojson }},
-      "disease_type": {{ title(event.get('disease_type')) | tojson }},
+      "disease_type": {{ titles(event.get('disease_type')) | tojson }},
       "date_onset": {{ (event.get('date_onset') or '') | tojson }},
       "date_resolution": {{ (event.get('date_resolution') or '') | tojson }},
       "treatment": {{ (event.get('treatment') or '') | tojson }},

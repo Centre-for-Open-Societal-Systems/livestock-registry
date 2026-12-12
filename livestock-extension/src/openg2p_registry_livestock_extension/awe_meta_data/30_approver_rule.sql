@@ -1,21 +1,22 @@
--- Demo approvers, one per level. Replace with the real IAM user ids (or
--- switch rule_type to a role rule) when wiring a live deployment.
-INSERT INTO "public"."approver_rule" (
-    "id",
-    "stage_id",
-    "rule_type",
-    "rule_value",
-    "kind",
-    "required",
-    "created_at",
-    "updated_at"
-) VALUES
-    ('eed867be-436b-5946-868e-147b34bfd7db', '6a963145-a31a-5ee7-a59c-87acf62b1686', 'user', '{"user_id": "kebele.officer"}', 'approver', 'FALSE', NOW(), NOW()),
-    ('514cca33-bc53-5a38-9655-5ddd75d6c232', 'cba63287-26e8-5b83-b880-f54bc13e0dda', 'user', '{"user_id": "woreda.officer"}', 'approver', 'FALSE', NOW(), NOW()),
-    ('43da187d-629b-51d6-b1fd-1c799e76541a', 'dd7aa8f6-8367-5c0e-bbb9-a9860bc6534c', 'user', '{"user_id": "zone.officer"}', 'approver', 'FALSE', NOW(), NOW()),
-    ('16f1d16f-ba1a-5737-92ae-54def73ec500', 'a01b2aba-8768-5a6a-ac61-6278002547d5', 'user', '{"user_id": "region.officer"}', 'approver', 'FALSE', NOW(), NOW()),
-    ('3fea9228-4636-5424-a80d-56b8fce8ae1d', '71e2ee0d-0887-5e70-877e-1ca1998ee0e6', 'user', '{"user_id": "kebele.officer"}', 'approver', 'FALSE', NOW(), NOW()),
-    ('03f7d4b6-4628-5921-9750-318040c03cd8', '302cbc41-9adc-5ad8-8d51-13cd01961d8c', 'user', '{"user_id": "woreda.officer"}', 'approver', 'FALSE', NOW(), NOW()),
-    ('8481aea8-d9d5-5f2d-9360-bd464bb2a820', '37fc6da5-f9e5-5797-b8a1-d15027f75a24', 'user', '{"user_id": "zone.officer"}', 'approver', 'FALSE', NOW(), NOW()),
-    ('7cd2036c-4a2b-5981-9c60-894fb50f0415', 'd7636fb3-0fad-5dc3-8043-1f682888c7b3', 'user', '{"user_id": "region.officer"}', 'approver', 'FALSE', NOW(), NOW())
-ON CONFLICT ("id") DO NOTHING;
+-- OpenG2P Farmer 1.2 default approval pattern. Domain-specific keys keep
+-- old policies and in-flight tasks intact; no role/grant/task mutation.
+-- Every stage lists the named officer and admin; one decision from either completes it.
+INSERT INTO public.approver_rule (id,stage_id,rule_type,rule_value,kind,required,created_at,updated_at)
+SELECT v.id,s.id,'user',v.rule_value::json,'approver',FALSE,NOW(),NOW()
+FROM (VALUES
+('d4a7ccb6-dc2f-5194-9a06-026d4228ff59','registry.change_request.livestock.default',1,'{"user_id": "alex.carter"}'),
+('9cf24a14-ffd1-5c3c-bf25-1652612bbee2','registry.change_request.livestock.default',1,'{"user_id": "admin"}'),
+('b99e3514-73b4-5630-a2d1-903cf1367b3d','registry.change_request.livestock.default',2,'{"user_id": "nina.patel"}'),
+('730ae60a-aae1-5216-90c6-76a889fe06cd','registry.change_request.livestock.default',2,'{"user_id": "admin"}'),
+('c89b8f0d-0f39-5a5e-a6b7-79317e953bc2','registry.change_request.livestock-farmer.default',1,'{"user_id": "alex.carter"}'),
+('bcdfd5f2-a47a-5802-a96e-5e3d6e744c83','registry.change_request.livestock-farmer.default',1,'{"user_id": "admin"}'),
+('20412aa3-2fe8-5d32-a1ac-1f14044064f5','registry.change_request.livestock-farmer.default',2,'{"user_id": "nina.patel"}'),
+('3efd7410-f28d-5a25-9ff6-d32950516f68','registry.change_request.livestock-farmer.default',2,'{"user_id": "admin"}'),
+('08809ff1-429d-5f46-aebe-0c71d1841730','registry.intake_form.livestock.default',1,'{"user_id": "alex.carter"}'),
+('557c6bc0-3277-5a16-a1bc-f8437ee650fe','registry.intake_form.livestock.default',1,'{"user_id": "admin"}'),
+('89fc4f76-1ab8-5fd5-9af9-c7e1cdb1c143','registry.intake_form.livestock.default',2,'{"user_id": "nina.patel"}'),
+('b309312d-9225-5da4-8458-cd870a6fa368','registry.intake_form.livestock.default',2,'{"user_id": "admin"}')) AS v(id,policy_key,stage_order,rule_value)
+JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
+JOIN public.approval_stage s ON s.policy_id=p.id AND s.stage_order=v.stage_order
+WHERE NOT EXISTS (SELECT 1 FROM public.approver_rule r WHERE r.stage_id=s.id AND r.rule_type='user' AND r.rule_value::text=v.rule_value)
+ON CONFLICT (id) DO NOTHING;

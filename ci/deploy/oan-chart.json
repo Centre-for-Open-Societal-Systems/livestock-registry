@@ -1,0 +1,32 @@
+{
+  "registry": {
+    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/60d00d49cf17f107491c8332fc96fd19060dbd88/repository/",
+    "name": "openg2p-livestock-registry",
+    "version": "1.0.0-dev.26",
+    "sha256": "3b237e4405d8f0e9260953f61117f15985638d7d9270dad1625398a911f24610",
+    "environment": "dev",
+    "namespace": "livestock",
+    "release": "livestock-registry",
+    "promotionReady": true,
+    "values": {
+      "path": "environments/dev/values/livestock.yaml",
+      "sha256": "ff693961e9de66754a2928d8d5d24da64fb6f22c9025d3dabf011654a1252211",
+      "url": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/60d00d49cf17f107491c8332fc96fd19060dbd88/environments/dev/values/livestock.yaml"
+    },
+    "platformVersion": "1.2.2-rc.614"
+  },
+  "dashboard": {
+    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/37002377bea4f6c94d78dc256e6aa14d5c63be53/repository/",
+    "name": "livestock-registry-dashboard",
+    "version": "0.1.2",
+    "sha256": "c1a5cce9b82070b782aefa954b74a11907ace7babafe90ad913614fe0d4c9ff0",
+    "environment": "dev",
+    "namespace": "livestock",
+    "release": "livestock-registry-dashboard",
+    "promotionReady": true,
+    "values": {
+      "path": "environments/dev/values/livestock-dashboard.yaml",
+      "sha256": "b4a9eb5057944266c4888347f7660cbf4cbeb83184aa9b773a4cb1377cb67cef"
+    }
+  }
+}

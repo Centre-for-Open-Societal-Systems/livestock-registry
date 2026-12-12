@@ -1,27 +1,15 @@
--- Kebele -> Woreda -> Zone -> Region, the ladder enforced in
--- g2p_livestock_registry/models/livestock_registry.py.
-INSERT INTO "public"."approval_stage" (
-    "id",
-    "policy_id",
-    "stage_order",
-    "name",
-    "mode",
-    "mode_value",
-    "sla_hours",
-    "parallel_group",
-    "skip_if",
-    "on_empty",
-    "on_breach",
-    "escalation_rules_json",
-    "created_at",
-    "updated_at"
-) VALUES
-    ('6a963145-a31a-5ee7-a59c-87acf62b1686', 'b2477cdc-7db9-5f2a-bda9-828a713c5b4d', 1, 'Stage 1 Kebele Approver', 'all', NULL, NULL, NULL, 'null', 'block', NULL, 'null', NOW(), NOW()),
-    ('cba63287-26e8-5b83-b880-f54bc13e0dda', 'b2477cdc-7db9-5f2a-bda9-828a713c5b4d', 2, 'Stage 2 Woreda Approver', 'all', NULL, NULL, NULL, 'null', 'block', NULL, 'null', NOW(), NOW()),
-    ('dd7aa8f6-8367-5c0e-bbb9-a9860bc6534c', 'b2477cdc-7db9-5f2a-bda9-828a713c5b4d', 3, 'Stage 3 Zone Approver', 'all', NULL, NULL, NULL, 'null', 'block', NULL, 'null', NOW(), NOW()),
-    ('a01b2aba-8768-5a6a-ac61-6278002547d5', 'b2477cdc-7db9-5f2a-bda9-828a713c5b4d', 4, 'Stage 4 Region Approver', 'all', NULL, NULL, NULL, 'null', 'block', NULL, 'null', NOW(), NOW()),
-    ('71e2ee0d-0887-5e70-877e-1ca1998ee0e6', '907339cb-744e-5fe9-9805-df7416d81dbe', 1, 'Stage 1 Kebele Approver', 'all', NULL, NULL, NULL, 'null', 'block', NULL, 'null', NOW(), NOW()),
-    ('302cbc41-9adc-5ad8-8d51-13cd01961d8c', '907339cb-744e-5fe9-9805-df7416d81dbe', 2, 'Stage 2 Woreda Approver', 'all', NULL, NULL, NULL, 'null', 'block', NULL, 'null', NOW(), NOW()),
-    ('37fc6da5-f9e5-5797-b8a1-d15027f75a24', '907339cb-744e-5fe9-9805-df7416d81dbe', 3, 'Stage 3 Zone Approver', 'all', NULL, NULL, NULL, 'null', 'block', NULL, 'null', NOW(), NOW()),
-    ('d7636fb3-0fad-5dc3-8043-1f682888c7b3', '907339cb-744e-5fe9-9805-df7416d81dbe', 4, 'Stage 4 Region Approver', 'all', NULL, NULL, NULL, 'null', 'block', NULL, 'null', NOW(), NOW())
-ON CONFLICT ("id") DO NOTHING;
+-- OpenG2P Farmer 1.2 default approval pattern. Domain-specific keys keep
+-- old policies and in-flight tasks intact; no role/grant/task mutation.
+-- Each stage is satisfied by one decision (any-n, 1): the named officer or admin.
+INSERT INTO public.approval_stage (id,policy_id,stage_order,name,mode,mode_value,sla_hours,parallel_group,skip_if,on_empty,on_breach,escalation_rules_json,created_at,updated_at)
+SELECT v.id,p.id,v.stage_order,v.name,'any-n',1,CAST(NULL AS integer),CAST(NULL AS integer),'null','block',CAST(NULL AS integer),'null',NOW(),NOW()
+FROM (VALUES
+('a5ca8625-143d-57b3-b220-912bdeda193d','registry.change_request.livestock.default',1,'First approval'),
+('e072783f-27ad-582b-b30f-a942d329850a','registry.change_request.livestock.default',2,'Second approval'),
+('586da3d5-65f1-566a-80ea-3b4b30d17b82','registry.change_request.livestock-farmer.default',1,'First approval'),
+('8536ea7d-7c57-5cb6-af1c-54f992ea3059','registry.change_request.livestock-farmer.default',2,'Second approval'),
+('580c4a2b-c638-5099-aac5-72860e9ff4ff','registry.intake_form.livestock.default',1,'First approval'),
+('23cd6619-b044-55a9-aa1c-ee3b190950d5','registry.intake_form.livestock.default',2,'Second approval')) AS v(id,policy_key,stage_order,name)
+JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
+WHERE NOT EXISTS (SELECT 1 FROM public.approval_stage s WHERE s.policy_id=p.id AND s.stage_order=v.stage_order)
+ON CONFLICT (id) DO NOTHING;

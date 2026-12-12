@@ -13,6 +13,7 @@ class G2PSchemaAuditLog:
 
     res_model: Optional[str] = None
     res_record_id: Optional[int] = None
+    animal_id: Optional[str] = None
     action_type: Optional[AuditActionTypeEnum] = None
     user_name: Optional[str] = None
     user_role: Optional[str] = None
@@ -30,7 +31,7 @@ class G2PRegisterSchemaAuditLog(G2PRegisterBaseSchema, G2PSchemaAuditLog):
     """
 
 
-class G2PRegisterHistorySchemaAuditLog(G2PRegisterHistorySchema):
+class G2PRegisterHistorySchemaAuditLog(G2PRegisterHistorySchema, G2PSchemaAuditLog):
     """
     Schema for Audit Log history.
     Inherits fields from G2PRegisterHistorySchema.

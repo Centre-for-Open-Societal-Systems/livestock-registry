@@ -1,0 +1,42 @@
+# Connector definitions of the livestock-connector release in staging (namespace live), applied by the
+# post-install/post-upgrade hook Job (templates/definitions-job.yaml). Git is the source of truth:
+# every deploy creates or PATCHes these rows by name and subscribes the WebSub receivers at the hub.
+# Prerequisite: the running connector image must be the OAN registry-connector build (admin-only API,
+# WebSub envelope); staging still runs the retired connector-service image. Set adminAuth.enabled to
+# false only for that old image. Secret values are never here; secrets are named and read from Kubernetes Secrets.
+#
+# Pass after the release values:  -f livestock-connector.values.yaml -f definitions.staging.yaml
+connectorDefinitions:
+  enabled: true
+  adminAuth:
+    enabled: true
+    tokenUrl: https://keycloak.qa.oanstaging.com/realms/staff/protocol/openid-connect/token
+    clientId: registry-connector
+    # Read at run time with the Job's ServiceAccount (grant in ci/k8s/livestock-deploy-rbac.yaml).
+    clientSecret: {namespace: commons, name: registry-connector, key: client_secret}
+  # Rows to delete when present (by name). The Farmer-reference and farmer-profile receivers are
+  # retired: the livestock registry only looks the farmer up in the Farmer Registry and no longer
+  # receives Farmer change notices.
+  retired:
+    - Approved Farmer reference refresh v1
+    - Farmer registry farmer-profile changed v1 receiver
+  definitions:
+    - name: Livestock ODK Central
+      platform: odk_central
+      transport_type: odk_central
+      data_model_mnemonic: ODK_TO_LIVESTOCK_INTAKE
+      g2p_sender_id: Livestock
+      g2p_register_mnemonic: Livestock
+      auth_type: odk_session
+      # Existing credentials stay in place until this Secret exists (email, password).
+      auth_secret_from:
+        email: {secret: livestock-odk-central-credentials, key: email}
+        password: {secret: livestock-odk-central-credentials, key: password}
+      source_config:
+        base_url: https://odk-central.qa.oanstaging.com
+        project_id: 2
+        form_id: livestock_registry
+        resolve_nav_links: true
+        strict_incremental: false
+        incremental_mode: timestamp
+        page_size: 100

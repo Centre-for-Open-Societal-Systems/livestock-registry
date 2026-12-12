@@ -1,102 +1,63 @@
-# Livestock Registry
+# Livestock Registry refactor
 
-An installable **Livestock Registry** built as a thin extension of the OpenG2P
-[registry platform](https://github.com/OpenG2P/registry-platform), following the
-same inverted build model as the
-[Farmer Registry](https://github.com/OpenG2P/farmer-registry): the platform
-publishes the runnable base images and the `openg2p-registry` Helm chart; this
-repo adds **only** the livestock domain on top.
+> **Approval update, 27 October 2026:** The user deferred geographic/custom approval
+> configuration. Current defaults follow OpenG2P Farmer: two sequential all/block
+> stages, alex.carter then nina.patel.
+> Earlier geographic descriptions below are deferred design history.
+> See [default approval configuration](docs/refactor/DEFAULT_APPROVALS.md).
 
-The domain is ported from the Odoo module `g2p_livestock_registry`
-(`g2p.livestock.registry` and its animal, health, vaccination, vital-event and
-breeding lines) onto the platform's register model.
+`develop-refactor` starts at OpenG2P Farmer 1.2 `ed1e70ccf18df5476fa404ed8018e12d55e418fa` and ports curated
+domain source from `35d21bbe07853324d9493279630fe35600d98c0f`. Legacy develop ancestry is not merged.
 
-## What this repo owns
+This is an incomplete source port and **cannot be promoted or installed**.
+See [the current delivery candidate](docs/refactor-candidate.md) for the latest
+source, Helm, popup-only FIN and verification boundaries.
+The seed preflight stops before any database mutation. See
+[the blockers](docs/refactor/STATUS.json) and [source decisions](docs/refactor/SOURCE_MAP.json).
+Existing Jenkins deployment branches, credential references, ECR repositories,
+deployment scripts and preservation guards are retained. This branch builds and
+validates only; no existing environment was replaced.
 
-| Path | Purpose |
-|---|---|
-| `livestock-extension/` | The livestock domain package — models, schemas, services, seed metadata (registers, AWE policy, DCI templates) |
-| `docker/` | Thin Dockerfiles (`FROM openg2p/openg2p-registry-*` + `pip install livestock-extension`) selected at runtime by `REGISTRY_EXTENSION_MODULE` (Option C) |
-| `helm/openg2p-livestock-registry/` | A thin wrapper chart: pins `openg2p-registry` as a dependency and supplies the livestock values overlay (no templates) |
-| `docker-compose.yml`, `local/` | Docker Compose stack for running the registry on a laptop (`local/` holds its env file and the mock master-data catalog API) |
-| `test/sanity/` | The livestock **field-specific** sanity tests (Set 2); the harness + generic tests are inherited from the platform sanity image |
+How the registry reaches each environment: [deployment](docs/deployment.md). How a version is numbered and promoted:
+[release](docs/release.md). What changed: [CHANGELOG.md](CHANGELOG.md).
 
-## Registers
+Domain models/schemas/UUIDs and portable rules are preserved. Platform workers,
+core code and compiled UI assets are not patched. Legacy bulk import,
+Keycloak-location approval and optional Farmer lookup paths are retired.
+Native IMPORT_FILE must cover all supported channels with the same Farmer
+dependency rules before acceptance. Farmer remains authoritative and unchanged.
 
-Ported from `g2p_livestock_registry`. The livestock holding is the hub: every
-line links directly to it, mirroring the module's `line_ids` / `*_event_ids`
-one2many fields.
+Local projects: Commons, Farmer, Crop and Livestock. Run serially with Commons +
+Farmer + Crop, then Commons + Farmer + Livestock; at most two registries at once.
+Do not rerender or replace the running Farmer stack from this worktree.
 
-```
-Livestock                    farmer identifiers, OAN ID, approval state, source system, sync status
-├── Animal                   ear tag, species, breed, sex, age, weight, health & vaccination status
-├── HealthEvent              disease/injury/treatment/recovery, onset, resolution, treatment, vet
-├── Vaccination              vaccine, vaccination date, next due date, batch, administered by
-├── VitalEvent               birth/mortality/disease, cause, offspring count, reporting officer
-├── Breeding                 natural or AI, sire/semen, technician, expected calving, outcome
-├── VaccineSchedule          vaccine, species, interval in days — drives the next due date
-├── ImportBatch              bulk load from DOVAR/LITS/Case Book/ALIVE, row counts, error log
-└── AuditLog                 actor, role, action, changes, timestamp, IP, session
+See [New Dev parity and source ownership](docs/refactor/NEW_DEV_PARITY_AND_CLEANUP.md)
+for the verified 316 fields, registered schema/location widgets and preserved
+source cleanup. Helm lives in OAN oan-helm; this repository consumes exact
+archives through [the central profile](ci/deploy/oan-chart.json). Deployment
+remains blocked until the explicit acceptance requirements pass.
 
-Farmer                       farmer_id (FR- + 10 digits) + Fayda FAN, name, sex, contact, geo
-                             referenced by the livestock holding
-```
+What checks a change, where it runs and how to run it locally: [ci/README.md](ci/README.md).
 
-The Farmer Registry remains the system of record for people. The `Farmer`
-register here holds the identity needed to attach livestock to a person, and the
-livestock holding carries the same identifiers (`farmer_uuid`, `farmer_id`,
-`fayda_fan_id`, `farmer_name`), mirroring the Fayda FAN into
-`link_foundational_id`.
+## Branches, environments and promotion
 
-Approval follows the module's four-level ladder — **Kebele → Woreda → Zone →
-Region** — seeded as the AWE policy stages in `awe_meta_data/`.
+| Branch | Purpose | Deploys to |
+| --- | --- | --- |
+| `develop` | Integration branch. Every change is a pull request into `develop`. | New Dev |
+| `staging` | What runs on staging. Changes only through a promotion pull request. | staging |
+| `main` | Released code; release tags are cut here. | (release) |
 
-Each register has a `G2PRegister*`, a `G2PRegisterHistory*` and a
-`G2PIntakeForm*` model, a matching pydantic schema trio, and a domain service
-that validates the domain attributes and builds `search_text` / `record_name`.
-Every field, section and tab carries a human-readable label. Species, breed,
-vaccine and disease are seeded as attribute lookups — see
-[livestock-extension/README.md](livestock-extension/README.md) for the full mapping.
+1. Branch from `develop` (`feat/...`, `fix/...`, `ci/...`, `docs/...`) and open the pull request against `develop`. Merge once the checks are green and the change is reviewed.
+2. The merge builds and delivers to New Dev automatically.
+3. **Promotion:** a maintainer opens one pull request `develop` → `staging` and merges it with a merge commit (no squash or rebase, so `staging` keeps the commits New Dev ran). The push to `staging` builds and delivers to staging. Staging builds are started only by that push, never by a branch scan.
+4. Never commit to `staging` directly. A fix goes into `develop` first and is promoted.
+5. Release: pull request `staging` → `main` after staging sign-off, then tag.
 
-## Run it locally
+Requested protection for `develop` and `staging` (set by an organisation admin): pull request required, checks green, no force push, no deletion. The default branch should be `develop`.
 
-```bash
-docker compose up -d --build
-```
+**This repository**
 
-Then open the **Staff Portal at http://localhost:3000** and log in with
-`admin` / `admin`.
-
-The stack runs the whole login chain — Keycloak (realm `staff`), the IAM staff
-API and master data — alongside the registry, so this is a real OIDC login and
-the registry resolves the user's roles into permissions exactly as a deployment
-does. Staff API on http://localhost:8000/docs, Partner API on
-http://localhost:8002/docs, mock livestock catalogue on http://localhost:8010/docs.
-See [local/README.md](local/README.md) for the full service list and how the
-pieces fit together.
-
-## Deploy
-
-```bash
-helm repo add openg2p https://openg2p.github.io/openg2p-helm
-helm dependency build ./helm/openg2p-livestock-registry
-helm install livestock-registry ./helm/openg2p-livestock-registry \
-  --set global.registryHostname=livestock-registry.example.org
-```
-
-Set `registry.sanity.runE2e=true` to run the end-to-end sanity suite after install.
-
-## Version pinning
-
-The `openg2p-registry` base image tag (`RP_VERSION` in each Dockerfile) and the
-chart dependency version in `helm/openg2p-livestock-registry/Chart.yaml` are
-**hardcoded and pinned together**. The livestock images and the wrapper chart are
-versioned in lockstep by CI (one version per commit).
-
-To see which version it would pick, run `./scripts/bump-rp-version.sh -n` (dry-run,
-writes nothing); `-h` prints help. To apply, run `./scripts/bump-rp-version.sh`
-(latest published version) or `./scripts/bump-rp-version.sh <version>` — it updates
-the Dockerfiles and the chart dependency together, so they can never drift. A CI
-check (`test/test_rp_pin_lockstep.py`) fails the build if they ever do.
-
-See the deployment & extension docs at [docs.openg2p.org](https://docs.openg2p.org).
+- Jenkins job: Gen2 application » livestock-registry
+- `develop`: builds, publishes and deploys to New Dev (namespace `livestock`)
+- `staging`: promotes the chart and images New Dev ran for this tree to staging (namespace `live`), then the connector and the dashboard UI
+- Versions: `eoan/<repo>/<component>-<platform version>:<init.yaml version>-develop.<build>` on `develop`; staging promotes those same digests under a `<version>-staging.<n>` chart; a release is `<version>` from `main` (OpenG2P versioning: `-develop.N`, `-rc.N` pre-releases)
