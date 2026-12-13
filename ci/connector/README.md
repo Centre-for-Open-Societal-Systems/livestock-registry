@@ -6,7 +6,7 @@ running release equals git:
 | File | What it is |
 | --- | --- |
 | `chart/` | The `openg2p-connector` 0.1.0 chart, vendored from this repo at `ed9d6db^` (`openg2p-connector-service/deploy/charts/openg2p-connector`, retired by `ed9d6db`), with three OAN additions listed below. `Archive.zip` and the two unused environment values files were left out. |
-| `livestock-connector.values.yaml` | The release's user values (revision 3, `helm get values`) plus the Farmer-reference receiver settings. No secret values. |
+| `livestock-connector.values.yaml` | The release's user values (revision 3, `helm get values`) plus the registry-payload signing settings. No secret values. |
 | `upgrade-livestock-connector.sh` | Plan or upgrade. Jenkins `NEW_DEV_DELIVERY_ACTION=connector-plan` prints the manifest diff and a server-side dry run and changes nothing; `connector-upgrade` archives the connector database to the New Dev box, then runs `helm upgrade --reset-values` and verifies image, env and API. |
 | `check-chart.sh` | Offline render check used by CI. |
 

@@ -18,3 +18,12 @@ def test_reporting_views_are_reapplicable():
     assert "CREATE TABLE IF NOT EXISTS lr_rpt_geo" in sql
     for view in ("lr_rpt_animal", "lr_rpt_holding"):
         assert f"DROP MATERIALIZED VIEW IF EXISTS {view}" in sql
+
+
+def test_reporting_reads_no_farmer_copy_columns():
+    """A holding is linked to its farmer by farmer_id only; no farmer_uuid or mirrored farmer_* column is read."""
+    import re
+    sql = (ROOT / "docker/db-seed/reporting_views.sql").read_text(encoding="utf-8")
+    code = "\n".join(line for line in sql.splitlines() if not line.lstrip().startswith("--"))
+    assert not re.search(r"farmer_uuid|farmer_reference_status|farmer_(gender|marital|education|language|disab|mobile|date)", code)
+    assert "g2p_register_farmers" not in code

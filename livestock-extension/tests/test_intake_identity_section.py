@@ -19,7 +19,7 @@ ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
 class IntakeIdentitySectionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.fixture = importlib.import_module("test_farmer_reference_native").NativeReferenceTests()
+        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
 
     async def asyncTearDown(self):
@@ -39,7 +39,7 @@ class IntakeIdentitySectionTests(unittest.IsolatedAsyncioTestCase):
             G2PRegisterSection,
             G2PRegisterUITabSection,
         )
-        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.native")
+        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
         models = native.domain_models()
         paths = sorted((ROOT/"meta_data"/"register-metadata").glob("*.sql"))
         split = next(path for path in paths if path.name == "zzzzzzz_identity_section_split.sql")
@@ -76,6 +76,5 @@ class IntakeIdentitySectionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(row.farmer_id, "FR-000000000001")
             self.assertEqual(row.fayda_fin, "001234567890")
             self.assertIsNone(row.fayda_fan_id)
-            self.assertIsNone(row.farmer_uuid)
             self.assertEqual(submission.draft_status, "DRAFT")
             self.assertEqual(await session.scalar(select(func.count()).select_from(G2PRegisterChangeRequest)), 0)

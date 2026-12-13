@@ -14,7 +14,7 @@ The rules follow the staff UI (ui-widgets `evaluateWidgetConditions`):
   itself is `widget-required`; each row must carry its required columns.
 
 The Farmer lookup section (Farmer ID and one Fayda ID) keeps its own
-validation (field_rules.py and the finalize check in farmer_reference/native.py),
+validation (field_rules.py and the finalize check in farmer_reference/validate.py),
 so the identity fields are left to it, and the Farmer reference status is
 never asked of anyone.
 

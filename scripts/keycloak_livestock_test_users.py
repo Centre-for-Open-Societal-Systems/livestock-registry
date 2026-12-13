@@ -15,8 +15,9 @@ Usage (Keycloak master-realm admin, standard library only):
   python3 scripts/keycloak_livestock_test_users.py            # create/refresh
   python3 scripts/keycloak_livestock_test_users.py --delete   # remove them again
 
+USERS_PASSWORD (the password given to the test users) is required.
 Optional: KC_REALM (staff), KC_CLIENT_ID (livestock-staff-portal),
-USERS_PASSWORD (test1234), USER_SUFFIX (.test), KC_ADMIN_REALM (master),
+USER_SUFFIX (.test), KC_ADMIN_REALM (master),
 KC_INSECURE=1 to skip TLS verification.
 
 KC_CLIENT_ID must be the staff-portal client of THAT deployment: the chart
@@ -37,7 +38,7 @@ BASE = os.environ.get("KC_BASE_URL", "").rstrip("/")
 REALM = os.environ.get("KC_REALM", "staff")
 ADMIN_REALM = os.environ.get("KC_ADMIN_REALM", "master")
 CLIENT_ID = os.environ.get("KC_CLIENT_ID", "livestock-staff-portal")
-PASSWORD = os.environ.get("USERS_PASSWORD", "test1234")
+PASSWORD = os.environ.get("USERS_PASSWORD", "")
 SUFFIX = os.environ.get("USER_SUFFIX", ".test")
 LOCATION_ATTR = "approver_location_value"
 
@@ -149,9 +150,11 @@ def ensure_user(username, attr_value):
 
 
 def main():
+    delete = "--delete" in sys.argv
+    if not delete and not PASSWORD:
+        sys.exit("USERS_PASSWORD is required: the password to give the test users")
     login()
     cid = client_uuid()
-    delete = "--delete" in sys.argv
     for stem, role, loc in USERS:
         username = stem + SUFFIX
         if delete:
@@ -168,7 +171,7 @@ def main():
         print(f"{'created' if created else 'updated'}  {username:<26} role={role!r}{' (role created)' if role_new else ''}"
               f"{'  ' + LOCATION_ATTR + '=' + repr(loc) if loc else ''}")
     if not delete:
-        print(f"done: realm={REALM} client={CLIENT_ID} password={'*' * len(PASSWORD)} (users can log in to the staff portal)")
+        print(f"done: realm={REALM} client={CLIENT_ID} password=set from USERS_PASSWORD (users can log in to the staff portal)")
 
 
 if __name__ == "__main__":

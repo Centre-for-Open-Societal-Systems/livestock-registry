@@ -98,9 +98,12 @@ SELECT
     -- Older rows carry it in `status` only.
     NULLIF(TRIM(COALESCE(NULLIF(ls.state, ''), ls.status)), '') AS state,
     COALESCE(ls.registration_date, ls.created_at::date)     AS registration_date,
-    md5(COALESCE(NULLIF(ls.farmer_uuid, ''), NULLIF(ls.farmer_id, ''),
+    md5(COALESCE(NULLIF(ls.farmer_id, ''),
                  NULLIF(ls.fayda_fan_id, ''), ls.internal_record_id)) AS keeper_key,
-    UPPER(NULLIF(TRIM(k.gender), ''))                       AS keeper_gender,
+    -- The keeper's gender is a Farmer Registry attribute. A holding is linked to its farmer by farmer_id
+    -- only and carries no copy of the farmer's details, so the column stays (the dashboard API selects
+    -- it) and is empty until the dashboard API reads it from the Farmer Registry's reporting view.
+    CAST(NULL AS text)                                      AS keeper_gender,
 
     NULLIF(TRIM(ls.region), '')                             AS region_name,
     NULLIF(TRIM(ls.zone), '')                               AS zone_name,
@@ -116,18 +119,6 @@ SELECT
     COALESCE(a.species_count, 0)::bigint                    AS species_count
 FROM g2p_register_livestocks ls
 LEFT JOIN animal a ON a.holding_id = ls.internal_record_id
--- Keeper gender lives on the farmer record. The holding points at it by the
--- farmer's registry id, or by the farmer id the Farmer Registry issued.
-LEFT JOIN LATERAL (
-    SELECT f.gender
-    FROM g2p_register_farmers f
-    WHERE f.record_status = 'ACTIVE'
-      AND (f.internal_record_id = ls.farmer_uuid
-           OR (NULLIF(ls.farmer_id, '') IS NOT NULL
-               AND ls.farmer_id IN (f.farmer_id, f.functional_record_id)))
-    ORDER BY (f.internal_record_id = ls.farmer_uuid) DESC, f.created_at DESC
-    LIMIT 1
-) k ON true
 LEFT JOIN LATERAL (
     SELECT g.level_value_id, g.code, g.name FROM lr_rpt_geo g
     WHERE g.level = 'region'

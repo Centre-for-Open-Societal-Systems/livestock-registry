@@ -18,6 +18,11 @@ type Config = Record<string, any>;
  * the user typed is left alone. An approved Vaccine Schedule row, which the
  * server prefers over the Master Data interval, is not read here.
  *
+ * The Breeding dialog's Expected Calving Date uses the same widget: breeding
+ * date plus the species' gestation period (LIVESTOCK_SPECIES attribute
+ * gestation_days), as G2PRegisterDomainServiceBreeding._populate_expected_calving_date
+ * writes on save.
+ *
  * Metadata (on the next due date column):
  *   "widget": "oan-next-due-date",
  *   "widget-date-offset": { "baseField": "vaccination_date", "optionsField": "vaccine_type",

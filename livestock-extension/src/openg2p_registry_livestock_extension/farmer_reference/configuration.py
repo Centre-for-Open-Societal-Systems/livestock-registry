@@ -1,54 +1,30 @@
-"""Deployment configuration; private material is read only from mounted files."""
-from dataclasses import fields
-import json
-import logging
+"""Farmer Registry lookup configuration; private material is read only from mounted files."""
 import os
 from pathlib import Path
 
 from .lookup import FarmerLookup, LookupConfig, RecordContract
-from .profile import FarmerReferenceError, SOURCE_TO_LOCAL_FIELDS
+from .profile import FarmerReferenceError
 
-_logger = logging.getLogger("oan-farmer-reference-configuration")
 _SETTING_PREFIX = "REGISTRY_FARMER_REFERENCE_"
-_LEGACY_SETTING_PREFIX = "COSS_FARMER_"
-_legacy_names_warned = set()
 
 
 def setting(name, default=None):
-    """The one place the Farmer-reference environment variables are read.
-
-    REGISTRY_FARMER_REFERENCE_<NAME> wins. COSS_FARMER_<NAME> is still read for
-    one release so a running deployment keeps working until its values switch;
-    the first use of an old name in a process logs one warning.
-    """
-    value = os.environ.get(_SETTING_PREFIX + name)
-    if value:
-        return value
-    legacy = os.environ.get(_LEGACY_SETTING_PREFIX + name)
-    if legacy:
-        if name not in _legacy_names_warned:
-            _legacy_names_warned.add(name)
-            _logger.warning("%s%s is deprecated; set %s%s instead", _LEGACY_SETTING_PREFIX, name, _SETTING_PREFIX, name)
-        return legacy
-    return default
+    """The one place the Farmer lookup environment variables are read."""
+    return os.environ.get(_SETTING_PREFIX + name) or default
 
 
 def configured_lookup():
     def required(name):
         value = setting(name, "").strip()
         if not value:
-            raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED")
+            raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED",
+                                       _SETTING_PREFIX + name + " is not set")
         return value
+    # The mapping of the Farmer Registry's answer onto Livestock's fields is part of the code
+    # (RecordContract); a stale contract file or value from an earlier release cannot change it.
+    contract = RecordContract()
+    step = "the lookup settings and key files"
     try:
-        contract_data = json.loads(Path(required("RECORD_CONTRACT_FILE")).read_text(encoding="utf-8"))
-        if (not isinstance(contract_data, dict) or set(contract_data) - {field.name for field in fields(RecordContract)} or
-                set(contract_data.get("profile_paths", {})) - set(SOURCE_TO_LOCAL_FIELDS)):
-            raise ValueError
-        contract = RecordContract(**contract_data)
-        paths = [contract.source_id, contract.farmer_id, contract.uid, contract.fin, contract.uid_query_field, contract.fin_query_field, contract.farmer_id_query_field, contract.approved_at, contract.status, contract.source_query_field,
-                 *contract.profile_paths.values(), *([contract.photo] if contract.photo is not None else [])]
-        if not all(isinstance(path, str) and path and all(path.split(".")) for path in paths):
-            raise ValueError
         config = LookupConfig(url=required("DCI_URL"), sender_id=required("SENDER_ID"),
             source_id=required("SOURCE_ID"), signing_key=Path(required("SIGNING_KEY_FILE")).read_text(),
             signing_kid=required("SIGNING_KID"), source_public_key=Path(required("SOURCE_PUBLIC_KEY_FILE")).read_text(),
@@ -58,5 +34,8 @@ def configured_lookup():
             algorithm=setting("SIGNING_ALGORITHM", "RS256"),
             source_algorithm=setting("SOURCE_ALGORITHM", "RS256"))
         return FarmerLookup(config, contract)
-    except (OSError, ValueError, TypeError, AttributeError):
-        raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED") from None
+    except FarmerReferenceError:
+        raise
+    except (OSError, ValueError, TypeError, AttributeError) as error:
+        raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED",
+                                   f"{step}: {type(error).__name__}") from None

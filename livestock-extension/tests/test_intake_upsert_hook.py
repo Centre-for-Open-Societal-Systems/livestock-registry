@@ -129,9 +129,9 @@ def test_a_deleted_row_is_not_counted_as_saved():
 
 
 def test_the_intake_service_runs_the_hook_after_the_required_field_check():
-    native = importlib.import_module(PACKAGE + ".farmer_reference.native")
+    native = importlib.import_module(PACKAGE + ".farmer_reference.validate")
     required = importlib.import_module(PACKAGE + ".required_intake")
-    order = native.ReferenceIntakeService.__mro__
+    order = native.FarmerLinkIntakeService.__mro__
     assert order.index(required.RequiredFieldsMixin) < order.index(hook_module.IntakeUpsertHook)
     assert order.index(hook_module.IntakeUpsertHook) < order.index(native.G2PIntakeFormDataService)
 

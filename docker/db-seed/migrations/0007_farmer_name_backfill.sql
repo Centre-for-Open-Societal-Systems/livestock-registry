@@ -26,14 +26,6 @@ WHERE (farmer_name IS NULL OR btrim(farmer_name) = '')
        OR NULLIF(btrim(middle_name), '') IS NOT NULL
        OR NULLIF(btrim(last_name), '') IS NOT NULL);
 
--- Livestock register rows mirror the farmer they are linked to.
-UPDATE "public"."g2p_register_livestocks" l
-SET farmer_name = f.farmer_name
-FROM "public"."g2p_register_farmers" f
-WHERE l.farmer_uuid = f.internal_record_id
-  AND (l.farmer_name IS NULL OR btrim(l.farmer_name) = '')
-  AND f.farmer_name IS NOT NULL;
-
 -- Pending submissions: the Livestock intake row carries the sibling Farmer
 -- row's identity (deduplication input), keyed by application_reference.
 UPDATE "public"."g2p_intake_form_livestocks" l

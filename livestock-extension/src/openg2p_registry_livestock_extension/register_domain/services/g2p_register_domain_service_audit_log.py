@@ -15,6 +15,7 @@ class G2PRegisterDomainServiceAuditLog(G2PRegisterDomainService):
         keys = [
             "functional_record_id",
             "res_model",
+            "animal_id",
             "action_type",
             "user_name",
             "user_role",

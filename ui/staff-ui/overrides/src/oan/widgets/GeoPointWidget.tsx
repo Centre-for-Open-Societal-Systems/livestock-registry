@@ -10,25 +10,20 @@ import {
     useWidgetContext,
     type WidgetRootState,
 } from '@openg2p/registry-widgets';
-import { loadBoundaries, unitAt } from './boundaries';
+import { areaOf, levelOf, unitUnderPin } from './boundaries';
+import { levelsAbove, masterDataChain, type GeoLevel, type HierarchyEntry } from './geoChain';
+import { fitBox, project, TILE, unproject } from './mercator';
 
 type Config = Record<string, any>;
 
 type Boundaries = {
     url: string;
     pcodeProperty?: string;
+    parentProperty?: string;
     geoSource: { service: string; method?: string; levelsEndpoint: string; valuesEndpoint: string };
-};
-type HierarchyEntry = {
-    level_id: string;
-    level: string;
-    level_mnemonic: string;
-    level_value_id: string;
-    level_value_mnemonic: string;
 };
 type Handler = (service: string, endpoint: string, method: string, params: Record<string, unknown>) => Promise<unknown>;
 
-const TILE = 256;
 const DEFAULTS = {
     tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     attribution: '© OpenStreetMap contributors',
@@ -51,20 +46,6 @@ const LABELS: Record<string, string> = {
     oan_map_altitude: 'Altitude (m)',
     oan_map_outside: 'The pin is outside the country. Place it at the record location.',
     oan_map_no_boundaries: 'The location could not be filled from the map. Choose it in the location fields.',
-};
-
-// Web Mercator, in pixels of a world 256 * 2^zoom wide.
-const project = (lat: number, lon: number, zoom: number) => {
-    const world = TILE * 2 ** zoom;
-    const sin = Math.min(Math.max(Math.sin((lat * Math.PI) / 180), -0.9999), 0.9999);
-    return { x: ((lon + 180) / 360) * world, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * world };
-};
-
-const unproject = (x: number, y: number, zoom: number) => {
-    const world = TILE * 2 ** zoom;
-    const lon = (x / world) * 360 - 180;
-    const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / world))) * 180) / Math.PI;
-    return { lat, lon: ((((lon + 180) % 360) + 360) % 360) - 180 };
 };
 
 const num = (value: unknown): number | null => {
@@ -104,45 +85,17 @@ const parseHierarchy = (raw: unknown): HierarchyEntry[] => {
     }
 };
 
-/**
- * The unit's chain from the country down, as the geo hierarchy widget saves it,
- * with Master Data's names. A country pack's P-codes nest (a child's code
- * starts with its parent's), so at each level the unit is the child of the
- * previous one whose code starts the boundary's P-code; the chain ends at the
- * unit itself. Ancestors come from Master Data, never from the boundary file,
- * so a unit moved to a new parent gets the new one.
- */
-async function masterDataChain(request: Handler, source: Boundaries['geoSource'], pcode: string) {
-    const method = source.method ?? 'POST';
-    const levels = payload(await request(source.service, source.levelsEndpoint, method, { current_page: 1, page_size: 100 }));
-    const chain: HierarchyEntry[] = [];
-    let parentLevel: string | null = null;
-    let parent = '';
-    while (parent !== pcode) {
-        const level = levels.find((item) => (item.parent_level_id ?? null) === parentLevel);
-        if (!level) break;
-        const values = payload(
-            await request(source.service, source.valuesEndpoint, method, {
-                current_page: 1,
-                page_size: 500,
-                level_id: level.level_id,
-                parent_level_value_id: parent,
-            }),
-        );
-        const value = values.find((item) => pcode.startsWith(String(item.level_value_id)));
-        if (!value) break;
-        chain.push({
-            level_id: level.level_id,
-            level: level.level_mnemonic,
-            level_mnemonic: level.level_mnemonic,
-            level_value_id: value.level_value_id,
-            level_value_mnemonic: value.level_value_mnemonic ?? value.level_value_id,
-        });
-        parentLevel = level.level_id;
-        parent = value.level_value_id;
+// Master Data's levels and the values under each parent, read once per page.
+const geoReads = new Map<string, Promise<GeoRow[]>>();
+function geoRead(request: Handler, source: Boundaries['geoSource'], endpoint: string, params: Record<string, unknown>) {
+    const key = JSON.stringify([source.service, endpoint, params]);
+    let rows = geoReads.get(key);
+    if (!rows) {
+        rows = request(source.service, endpoint, source.method ?? 'POST', params).then(payload);
+        rows.catch(() => geoReads.delete(key));
+        geoReads.set(key, rows);
     }
-    // Only a chain that reached the unit: a partial one would be a guess.
-    return parent === pcode ? chain : [];
+    return rows;
 }
 
 async function elevationAt(urlTemplate: string, lat: number, lon: number): Promise<number | null> {
@@ -168,10 +121,16 @@ async function elevationAt(urlTemplate: string, lat: number, lon: number): Promi
  * With "bounds" the map stays inside the country. With "boundaries" the pin
  * also fills the location hierarchy: "url" serves one level's polygons (Master
  * Data's, seeded from the country pack), the polygon under the pin gives a
- * P-code, its chain from the country down is read from Master Data, and the
- * chain is saved where the geo hierarchy widget keeps it. That widget then
+ * unit id (a woreda, or where no woreda is drawn its zone or region, from the
+ * same URL with another "level"), its chain from the country down is read from
+ * Master Data by id (geoChain.ts: Gen1 codes do not nest, so the polygon's
+ * parent, "parentProperty", helps find it), and the chain is saved where the
+ * geo hierarchy widget keeps it. That widget then
  * shows it and asks only for the levels below (the kebele, which has no
- * polygons). Where there is no polygon, nothing is filled.
+ * polygons). Where there is no polygon, nothing is filled. The other way round,
+ * choosing a location in the geo hierarchy widget moves the map to that area
+ * (its own level's polygons; a zone without one: its woredas; a kebele: its
+ * woreda), unless the pin is already inside it.
  *
  * Section metadata:
  *   widget: "oan-geo-point"
@@ -181,6 +140,7 @@ async function elevationAt(urlTemplate: string, lat: number, lon: number): Promi
  *                        minZoom, maxZoom, height, elevationUrl ("...{lat}...{lon}..."),
  *                        bounds: [[south, west], [north, east]],
  *                        boundaries: {url, pcodeProperty (default "pcode"),
+ *                                     parentProperty (default "parent_pcode"),
  *                                     geoSource: {service, method, levelsEndpoint, valuesEndpoint}}}
  */
 export function GeoPointWidget({ config }: { config: Config }) {
@@ -276,26 +236,39 @@ export function GeoPointWidget({ config }: { config: Config }) {
 
     // The location hierarchy under the pin, saved for the geo hierarchy widget.
     const boundaries = format.boundaries as Boundaries | undefined;
+    const pinChose = useRef<string | null>(null);
     const fillLocation = useCallback(
         async (point: { lat: number; lon: number }) => {
             if (!boundaries?.url || !paths.hierarchy || !dataSourceRequestHandler) return;
             try {
-                const unit = unitAt(await loadBoundaries(boundaries.url), point.lat, point.lon);
-                // A unit without a polygon (a woreda created since the boundaries were cut).
+                const request = dataSourceRequestHandler as Handler;
+                const source = boundaries.geoSource;
+                const levels = (await geoRead(request, source, source.levelsEndpoint, { current_page: 1, page_size: 100 })) as GeoLevel[];
+                // The woreda under the pin, else (an undrawn woreda) its zone or region.
+                const unit = await unitUnderPin(boundaries.url, levelsAbove(levels, levelOf(boundaries.url)), point.lat, point.lon);
                 if (!unit) {
                     setStatus(label('oan_map_no_boundaries'));
                     return;
                 }
                 const pcode = String(unit.properties[boundaries.pcodeProperty ?? 'pcode'] ?? '');
-                const chain = pcode
-                    ? await masterDataChain(dataSourceRequestHandler as Handler, boundaries.geoSource, pcode)
-                    : [];
+                // Its parent in the boundary file helps find it in Master Data (Gen1 codes do not nest).
+                const hint = String(unit.properties[boundaries.parentProperty ?? 'parent_pcode'] ?? '');
+                const valuesOf = (levelId: string, parent: string) =>
+                    geoRead(request, source, source.valuesEndpoint, {
+                        current_page: 1,
+                        page_size: 500,
+                        level_id: levelId,
+                        parent_level_value_id: parent,
+                    });
+                const chain = pcode ? await masterDataChain(levels, valuesOf, pcode, hint ? [hint] : []) : [];
                 const last = chain[chain.length - 1];
                 if (!last) {
                     setStatus(label('oan_map_no_boundaries'));
                     return;
                 }
                 setStatus(chain.slice(1).map((entry) => entry.level_value_mnemonic).join(' / '));
+                // The map need not follow a location the pin itself chose.
+                pinChose.current = last.level_value_id;
                 const raw = getValueByPath(values, paths.hierarchy) ?? getValueByPath(schemaData ?? {}, paths.hierarchy);
                 // The same unit as before: keep what was chosen below it.
                 if (parseHierarchy(raw).some((entry) => entry.level_value_id === last.level_value_id)) return;
@@ -314,6 +287,33 @@ export function GeoPointWidget({ config }: { config: Config }) {
         },
         [boundaries, dataSourceRequestHandler, dispatch, label, paths.hierarchy, paths.location, schemaData, values],
     );
+
+    // The location chosen in the geo hierarchy widget (its deepest level so far):
+    // show that area. Not when the pin chose it, and not when the pin is already
+    // inside it, so a stored pin stays in view.
+    const chosenChain = paths.hierarchy
+        ? parseHierarchy(getValueByPath(values, paths.hierarchy) ?? getValueByPath(schemaData ?? {}, paths.hierarchy))
+        : [];
+    const chosen = chosenChain[chosenChain.length - 1]?.level_value_id ?? '';
+    const chosenKey = chosenChain.map((entry) => entry.level_value_id).join('/');
+    const latest = useRef({ lat, lon, width });
+    latest.current = { lat, lon, width };
+    useEffect(() => {
+        if (!chosen || !boundaries?.url || chosen === pinChose.current) return;
+        let live = true;
+        areaOf(chosenChain, boundaries.url, boundaries.pcodeProperty ?? 'pcode', boundaries.parentProperty ?? 'parent_pcode')
+            .then((box) => {
+                if (!live || !box) return;
+                const { lat: pinLat, lon: pinLon, width: mapWidth } = latest.current;
+                if (pinLat !== null && pinLon !== null && pinLon >= box[0] && pinLon <= box[2] && pinLat >= box[1] && pinLat <= box[3]) return;
+                setView(fitBox(box, mapWidth, Number(format.height), Number(format.minZoom), Number(format.pinZoom)));
+            })
+            .catch(() => undefined);
+        return () => {
+            live = false;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [chosenKey, boundaries?.url, boundaries?.pcodeProperty, boundaries?.parentProperty]);
 
     const pin = useCallback(
         async (point: { lat: number; lon: number }, altitude: number | null = null) => {

@@ -94,54 +94,6 @@ def test_fayda_identities_keep_their_lengths():
         profile.normalize_uid("1234567890")
 
 
-def notice(farmer_id):
-    return {"event_id": "4d2c:2026-10-29T10:19:00", "event_type": "farmer_reference.changed.v1",
-            "farmer_id": farmer_id, "fayda_fin": "123456789012"}
-
-
-def assert_schema_takes_ten_and_twelve_digits_only(schema):
-    jsonschema = pytest.importorskip("jsonschema")
-    validator = jsonschema.Draft7Validator(schema)
-    for value in ACCEPTED:
-        assert validator.is_valid(notice(value)), value
-    trailing = ["FR-000000000001\n", "FR-0000000001\r\n", "FR-0000000001 ", "FR-0000000001\n\n"]
-    for value in REFUSED + trailing:
-        assert not validator.is_valid(notice(value)), repr(value)
-    assert not validator.is_valid({**notice("FR-0000000001"), "fayda_fin": "1234567890"})
-
-
-def test_farmer_notice_schema_takes_ten_and_twelve_digits_only():
-    schema = json.loads((REPO / "integrations/farmer-reference/notification.schema.json").read_text(encoding="utf-8"))
-    assert_schema_takes_ten_and_twelve_digits_only(schema)
-    assert schema["properties"]["fayda_fin"]["pattern"] == "^[0-9]{12}$"
-    assert schema["properties"]["fayda_fan_id"]["pattern"] == "^[0-9]{16}$"
-
-
-@pytest.mark.parametrize("name", ["definitions.newdev.yaml", "definitions.staging.yaml"])
-def test_connector_definitions_take_ten_and_twelve_digits_only(name):
-    yaml = pytest.importorskip("yaml")
-    document = yaml.safe_load((REPO / "ci" / "connector" / name).read_text(encoding="utf-8"))
-    schemas = []
-
-    def walk(node):
-        if isinstance(node, dict):
-            if "validation_schema" in node:
-                schemas.append(node["validation_schema"])
-            for value in node.values():
-                walk(value)
-        elif isinstance(node, list):
-            for value in node:
-                walk(value)
-
-    walk(document)
-    with_farmer = [schema for schema in schemas if "farmer_id" in schema.get("properties", {})]
-    assert len(with_farmer) == 2
-    for schema in with_farmer:
-        assert schema["properties"]["farmer_id"]["pattern"] == r"^FR-(?:[0-9]{10}|[0-9]{12})(?![\s\S])"
-        assert_schema_takes_ten_and_twelve_digits_only(schema)
-        assert schema["properties"]["fayda_fin"]["pattern"] == "^[0-9]{12}$"
-
-
 def test_seed_validation_patterns_take_ten_and_twelve_digits_only():
     rules = text("meta_data", "register-metadata", "zzzzzz_field_rules.sql")
     patterns = [re.search(r"field='farmer_id' THEN pattern:='([^']+)'", rules).group(1)]

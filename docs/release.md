@@ -10,11 +10,11 @@ How a Livestock Registry version is numbered, built and promoted. Where each ver
 | Repository version | `version` in [`init.yaml`](../init.yaml) | `1.0.0` |
 | Build version: image tag and chart version | `<version>-<branch>.<BUILD_NUMBER>` ([`ci/image_names.py`](../ci/image_names.py)) | `1.0.0-develop.230` |
 | Staging version | the rc of a develop build, added by the staging promotion | |
-| OpenG2P platform (`rpVersion`) | `platformVersion` in [`ci/deploy/oan-chart.json`](../ci/deploy/oan-chart.json); copied to `appVersion` and the `openg2p-registry` dependency in `helm/openg2p-livestock-registry/Chart.yaml`, `ARG RP_VERSION` in the platform Dockerfiles, the pipelines and `ci/refactor` | `1.2.2-rc.614` |
+| OpenG2P platform (`rpVersion`) | `platformVersion` in [`ci/deploy/oan-chart.json`](../ci/deploy/oan-chart.json); copied to `appVersion` and the `openg2p-registry` dependency in `helm/openg2p-livestock-registry/Chart.yaml`, `ARG RP_VERSION` in the platform Dockerfiles, the pipelines and `ci/refactor` | `1.2.2-rc.625` |
 | Livestock extension package | `__version__` in `livestock-extension/src/openg2p_registry_livestock_extension/__init__.py` | `1.0.0` |
 
 The six platform images carry `-<rpVersion>` in their repository name, so a platform bump starts new ECR repositories:
-`eoan/livestock-registry/staff-api-1.2.2-rc.614:1.0.0-develop.230`. The connector and dashboard images do not. ECR
+`eoan/livestock-registry/staff-api-1.2.2-rc.625:1.0.0-develop.230`. The connector and dashboard images do not. ECR
 tags are immutable. The naming follows oan-helm `docs/release/naming-standard.md`, section 6.
 
 `helm/openg2p-livestock-registry/Chart.yaml` keeps `version: 0.0.0`. The build writes the real version into the

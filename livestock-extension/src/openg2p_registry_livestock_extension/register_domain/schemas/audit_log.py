@@ -13,6 +13,7 @@ class G2PSchemaAuditLog:
 
     res_model: Optional[str] = None
     res_record_id: Optional[int] = None
+    animal_id: Optional[str] = None
     action_type: Optional[AuditActionTypeEnum] = None
     user_name: Optional[str] = None
     user_role: Optional[str] = None

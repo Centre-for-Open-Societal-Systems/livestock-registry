@@ -66,11 +66,10 @@ def test_split_keeps_dollar_quoted_bodies_whole():
 
 def test_every_compat_block_is_executed_on_its_own():
     statements = compat.compat_statements()
-    assert len(statements) >= 2
+    assert len(statements) >= 1
     assert all(_single_command(statement) for statement in statements)
     joined = "\n".join(statements)
     assert "outgoing_topics" in joined
-    assert "ALTER COLUMN uid DROP NOT NULL" in joined
 
     engine = _Engine()
     asyncio.run(compat.migrate_existing_schema(engine))
@@ -79,7 +78,7 @@ def test_every_compat_block_is_executed_on_its_own():
 
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires owned disposable PostgreSQL")
 class CompatOnPostgresTests(unittest.IsolatedAsyncioTestCase):
-    async def test_runs_twice_and_makes_uid_optional(self):
+    async def test_runs_twice_without_error(self):
         from sqlalchemy import text
         from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -90,16 +89,8 @@ class CompatOnPostgresTests(unittest.IsolatedAsyncioTestCase):
             await conn.execute(text(f'CREATE SCHEMA "{schema}"'))
         engine = create_async_engine(url, connect_args={"server_settings": {"search_path": schema}})
         try:
-            async with engine.begin() as conn:
-                await conn.execute(text(
-                    "CREATE TABLE g2p_farmer_references (reference_id varchar PRIMARY KEY, uid varchar NOT NULL UNIQUE)"))
             await compat.migrate_existing_schema(engine)
             await compat.migrate_existing_schema(engine)
-            async with engine.connect() as conn:
-                nullable = (await conn.execute(text(
-                    "SELECT is_nullable FROM information_schema.columns WHERE table_schema = :s "
-                    "AND table_name = 'g2p_farmer_references' AND column_name = 'uid'"), {"s": schema})).scalar_one()
-            assert nullable == "YES"
         finally:
             await engine.dispose()
             async with admin.begin() as conn:

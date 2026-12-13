@@ -33,14 +33,6 @@ jobs:
         run: |
           OAN_REFACTOR_TEST_IMAGE=registry-reference-tests python ci/refactor/rehearse_metadata.py livestock --pipeline
           python ci/refactor/compare_new_dev.py livestock
-      - name: Signed HTTP and native workflow dependency gate (19 executions, zero skips)
-        run: |
-          # npm has no overall time limit: a stalled download of the CLI
-          # (dl-cli.pstmn.io) otherwise holds the job until GitHub's 6 h limit.
-          install() { timeout 300 npm install --global --prefix "$RUNNER_TEMP/postman-cli" postman-cli@1.73.0; }
-          install || { echo "postman-cli install failed or timed out; retrying once" >&2; install; }
-          export PATH="$RUNNER_TEMP/postman-cli/bin:$PATH"
-          OAN_REFACTOR_TEST_IMAGE=registry-reference-tests python ci/refactor/verify_onboarding.py livestock --http-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -63,3 +55,7 @@ jobs:
         run: helm lint helm/openg2p-livestock-registry
       - name: Render with default values
         run: helm template oan-check helm/openg2p-livestock-registry --namespace oan-check > /dev/null
+      - name: Chart contracts
+        run: |
+          pip install PyYAML==6.0.2
+          python -m unittest discover -s ci/chart -v

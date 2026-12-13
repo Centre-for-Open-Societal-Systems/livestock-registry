@@ -25,6 +25,8 @@ def test_a_language_keeps_its_own_text():
 
 
 def test_runs_after_every_file_that_sets_register_subject():
+    # A file that assigns register_subject; one that only reads it (96_...) may run later.
+    sets_subject = re.compile(r'"register_subject"\s*=')
     for path in ZZ.glob("*.sql"):
-        if path != FILE and '"register_subject"' in path.read_text(encoding="utf-8"):
+        if path != FILE and sets_subject.search(path.read_text(encoding="utf-8")):
             assert path.name < FILE.name, path.name

@@ -1,0 +1,21 @@
+{#- The Farmer registry's answer to Livestock's asynchronous search, as a Farmer intake. `expanded` is the answer's
+    first record and farmer_reference carries the profile. Each section takes the fields listed for it
+    (Livestock field = Farmer field name unless renamed below); a value the answer lacks is left out, never blanked. -#}
+{%- set r = expanded.farmer_reference or {} -%}
+{%- set renamed = {"functional_record_id": "farmer_id", "fayda_fan_id": "fan", "fayda_fin": "fin", "date_of_birth": "birth_date"} -%}
+{%- set sections = {
+  "ls_farmer_identity": ["functional_record_id", "farmer_id", "fayda_fan_id", "fayda_fin", "first_name", "middle_name", "last_name", "gender", "date_of_birth", "mobile_number"],
+  "ls_farmer_location": ["geo_lowest_level_value_id", "geo_code_hierarchy_json"]
+} -%}
+{%- set out = {} -%}
+{%- for section, names in sections.items() -%}
+  {%- set row = {} -%}
+  {%- for name in names -%}
+    {%- set value = r[renamed.get(name, name)] -%}
+    {#- The Farmer registry keeps a mobile number without its leading 0 (912345678); Livestock wants 0912345678 or +251912345678. -#}
+    {%- if name == "mobile_number" and value is string and value|length == 9 and value[0] in "79" and value.isdigit() -%}{%- set value = "0" ~ value -%}{%- endif -%}
+    {%- if value is defined and value is not none and value != "" and value != [] -%}{%- set _ = row.update({name: value}) -%}{%- endif -%}
+  {%- endfor -%}
+  {%- set _ = out.update({section: [row]}) -%}
+{%- endfor -%}
+{{ out | tojson }}

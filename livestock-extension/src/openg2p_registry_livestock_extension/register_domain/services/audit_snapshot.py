@@ -9,12 +9,12 @@ the register row — so "before" values come straight off the still-untouched ro
 in this same session, no history-table digging required. Self-contained inside
 the livestock extension; no platform (openg2p-registry-core) changes needed.
 
-Known limitation: user_role / ip_address / session_id are left blank. Neither
-pre_approve() nor anything above it in the approval call chain carries the
-acting user's HTTP request context down to this layer today — only
-created_by / approved_by on the change request itself reach here. Populating
-those three would mean threading request context from the controller down
-through G2PRegisterChangeRequestService, which is a platform-level change
+user_role is the approver's role, recorded when they submitted the approve
+decision through the staff API (audit_roles.py), since the decision webhook
+that runs this carries no user request. ip_address / session_id are left
+blank: neither pre_approve() nor anything above it in the approval call chain
+carries the acting user's HTTP request context down to this layer, and
+threading it through G2PRegisterChangeRequestService is a platform-level change
 outside this extension's reach.
 """
 
@@ -106,6 +106,21 @@ def _diff_fields(before: dict | None, after: dict, valid_columns: set[str]) -> d
     return diff
 
 
+def affected_animal_id(row: dict, before: dict | None) -> str | None:
+    """The animal an audited row is about (E2E TC100): an Animal row's ear tag
+    or, for a flock, its secondary identifier; an event row (vaccination,
+    health, vital, breeding, retagging) names its animal in `ear_tag_id`.
+    The submitted row first, then the stored one (a DELETE carries no
+    values). None for a row that is not about one animal, such as the
+    Livestock holding itself."""
+    for source in (row or {}, before or {}):
+        for key in ("ear_tag_id", "secondary_identifier"):
+            value = source.get(key)
+            if value is not None and str(value).strip():
+                return str(value).strip()
+    return None
+
+
 async def write_audit_snapshot(change_request: G2PRegisterChangeRequest, session) -> None:
     register_definition = await _get_register_definition(change_request.section_register_id, session)
     if register_definition is None or register_definition.register_mnemonic == "AuditLog":
@@ -127,6 +142,9 @@ async def write_audit_snapshot(change_request: G2PRegisterChangeRequest, session
 
     valid_columns = set(register_class.__table__.columns.keys())
     actor = change_request.approved_by or change_request.created_by or "system"
+    from ... import audit_roles  # here, not at import: some tests load this folder on its own
+
+    role = await audit_roles.decision_role(change_request.change_request_id, change_request.approved_by)
     now = datetime.now()
 
     for row in rows:
@@ -161,8 +179,10 @@ async def write_audit_snapshot(change_request: G2PRegisterChangeRequest, session
             audit_log_class(
                 link_internal_record_id=change_request.internal_record_id,
                 res_model=register_definition.register_mnemonic,
+                animal_id=affected_animal_id(row, before_dict),
                 action_type=action_type,
                 user_name=actor,
+                user_role=role,
                 changes=json.dumps(
                     {
                         "internal_record_id": record_id,

@@ -12,6 +12,19 @@ def field_type(value):
     if value.startswith(("FLOAT","NUMERIC","DECIMAL")): return "number"
     return {"INTEGER":"integer","BOOLEAN":"boolean","DATETIME":"datetime","DATE":"date","JSONB":"json","JSON":"json"}.get(value,value.lower())
 
+def disease_list_transition(register, field, models):
+    # G2R-801 upgrades the legacy scalar to a list in every persisted model.
+    return (
+        register in ["HealthEvent","VitalEvent"]
+        and field["field_name"] == "disease_type"
+        and field["data_type"] == "string"
+        and all(
+            model["columns"].get("disease_type", {}).get("type") == "JSONB"
+            for model in models.values()
+        )
+    )
+
+
 def paths(value):
     found = set()
     if isinstance(value,dict):
@@ -81,6 +94,17 @@ def reconcile_sections(rows, metadata, transitions):
                                  and widget['widget-data-path'].get('hierarchy')==hierarchy_path
                                  for widget in widgets(target['section_ui_schema'])))
                 outcomes.append({**rule,'verified':bool(valid)})
+            elif len(rules)==1 and rules[0]['mechanism']=='retired_display_column':
+                # A read-only display column removed on purpose (the stored column and its
+                # data stay). Valid only when the same section, of the same register, no
+                # longer shows it, and the transition says why.
+                rule = rules[0]
+                target = sections.get(rule['to_section'])
+                valid = (rule['to_section']==row['section_id'] and target is not None
+                         and target['section_register_id']==row['section_register_id']
+                         and path not in paths(target['section_ui_schema'])
+                         and bool(str(rule.get('reason') or '').strip()))
+                outcomes.append({**rule,'verified':bool(valid)})
             if not valid: unresolved.append(path)
         row['unexplained_removed_field_paths'] = unresolved
     return outcomes
@@ -121,7 +145,11 @@ def main(domain):
             "type_mismatches":[{"field":field["field_name"],"live":field["data_type"],
                 "target":models["G2PRegister"]["columns"][field["field_name"]]["type"]}
                 for field in entry["fields"]["fields"] if field["field_name"] in models["G2PRegister"]["columns"] and
-                field_type(models["G2PRegister"]["columns"][field["field_name"]]["type"]) != field["data_type"]],
+                field_type(models["G2PRegister"]["columns"][field["field_name"]]["type"]) != field["data_type"] and
+                not disease_list_transition(name, field, models)],
+            "verified_disease_list_transition": any(
+                disease_list_transition(name, field, models) for field in entry["fields"]["fields"]
+            ),
             "added_register_fields":sorted(set(models["G2PRegister"]["columns"])-fields)})
     sections = {row["section_id"]:row for row in target["metadata"]["g2p_register_sections"]}
     for entry in live["registers"]:
@@ -170,7 +198,7 @@ def main(domain):
         "Register/history/intake mappings and every section path/binding are enumerated in comparison.json. Named section moves and source-owned display replacements are checked against effective target bindings, not silently ignored.","",
         "Domain fields are present in all three native register/history/intake models. Native history owns its version/audit metadata; the live-register control fields last_approved_at, last_approved_by and search_text are not copied into the history model.","",
         "Both native psql seed passes completed without SQL errors; final metadata is identical on repeat." if not report["sql_errors"] and report["repeat_metadata_identical"] else "Seed errors or changes remain; inspect seed-rehearsal.json.","",
-        "This verifies effective application metadata against native rc.614 ORM/DDL and seed results. Physical New Dev database columns, portal rendering, business-rule parity, restored-data upgrade and full live integration are not certified.","",
+        "This verifies effective application metadata against native rc.625 ORM/DDL and seed results. Physical New Dev database columns, portal rendering, business-rule parity, restored-data upgrade and full live integration are not certified.","",
         "The Farmer identity pair is captured on the domain root. The retired sibling Farmer intake mapping is intentionally replaced by the separately approved reference dependency. All Farmer register sections and field names remain.","",
         "Crop's legacy registry-database lookup SQL is preserved as a Master Data administration prerequisite in the central Helm repository; it is not executed against a registry. Existing shared values are not changed.","",
         "The live Crop FARMER_REFERENCE_CHANGED_V1 pipeline configuration requires an explicit port and remains a promotion blocker. Livestock MY_DATA_MODEL and LIVESTOCK_ODK_MODEL are retired and replaced by ODK_TO_LIVESTOCK_INTAKE.","",

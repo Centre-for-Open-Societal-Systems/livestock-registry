@@ -294,21 +294,22 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
 class IntakeServiceOrderTests(unittest.TestCase):
     def test_the_mixin_follows_the_fayda_view_and_direct_approval_stays_before_the_platform_class(self):
         from importlib import import_module
-        native = import_module(PACKAGE + ".farmer_reference.native")
+        native = import_module(PACKAGE + ".farmer_reference.validate")
         direct = import_module(PACKAGE + ".direct_approval")
         view = import_module(PACKAGE + ".fayda_id_view")
-        mro = native.ReferenceIntakeService.__mro__
+        mro = native.FarmerLinkIntakeService.__mro__
         self.assertIs(mro[1], view.FaydaIdMixin)
         self.assertIs(mro[2], intake.RequiredFieldsMixin)
         self.assertLess(mro.index(direct.DirectApprovalClosed), mro.index(native.G2PIntakeFormDataService))
 
     def test_no_class_redefines_a_direct_approval_method(self):
         from importlib import import_module
-        native = import_module(PACKAGE + ".farmer_reference.native")
+        native = import_module(PACKAGE + ".farmer_reference.validate")
         direct = import_module(PACKAGE + ".direct_approval")
-        for cls in (intake.RequiredFieldsMixin, native.ReferenceIntakeService, native.ReferenceChangeRequestService):
+        runtime = import_module(PACKAGE + ".farmer_reference.runtime")
+        for cls in (intake.RequiredFieldsMixin, native.FarmerLinkIntakeService, runtime.GuardedChangeRequestService):
             for name in ("approve_submission", "approve_change_request"):
-                if cls is native.ReferenceChangeRequestService and name == "approve_submission":
+                if cls is runtime.GuardedChangeRequestService and name == "approve_submission":
                     continue
                 self.assertNotIn(name, vars(cls), f"{cls.__name__} must not redefine {name}")
         self.assertIn("approve_submission", vars(direct.DirectApprovalClosed))

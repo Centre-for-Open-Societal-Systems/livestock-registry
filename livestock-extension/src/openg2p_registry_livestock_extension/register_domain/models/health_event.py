@@ -8,6 +8,7 @@ key, matching how the other lines reference their subject.
 from openg2p_registry_core.models.g2p_intake_form import G2PIntakeForm
 from openg2p_registry_core.models import G2PRegister, G2PRegisterHistory
 from sqlalchemy import Boolean, Date, String, Text, select
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..services import G2PRegisterDomainServiceHealthEvent
@@ -20,7 +21,7 @@ class G2PHealthEvent:
     species: Mapped[str] = mapped_column(String, nullable=True)  # Attribute lookup (LIVESTOCK_SPECIES)
     age: Mapped[str] = mapped_column(String, nullable=True)  # Copied from the animal at Ear Tag autofill time (G2R-57)
     event_type: Mapped[HealthEventTypeEnum] = mapped_column(String, nullable=True)  # HealthEventTypeEnum
-    disease_type: Mapped[str] = mapped_column(String, nullable=True)  # Attribute lookup (LIVESTOCK_DISEASE)
+    disease_type: Mapped[list[str]] = mapped_column(JSONB, nullable=True)  # Attribute lookup (LIVESTOCK_DISEASE), several allowed
     date_onset: Mapped[str] = mapped_column(Date, nullable=True)
     date_resolution: Mapped[str] = mapped_column(Date, nullable=True)
     treatment: Mapped[str] = mapped_column(Text, nullable=True)

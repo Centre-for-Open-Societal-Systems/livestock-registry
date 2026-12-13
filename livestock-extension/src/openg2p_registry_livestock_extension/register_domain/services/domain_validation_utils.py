@@ -12,6 +12,7 @@ from .identifier_rules import (
     is_mobile_number,
     mobile_number_message,
 )
+from .disease_codes import same_diseases_text
 from .local_date import local_today
 from .plain_text import plain_code_text
 
@@ -756,7 +757,7 @@ async def event_already_recorded(
     """
     from datetime import timedelta
 
-    from sqlalchemy import and_
+    from sqlalchemy import String, and_, cast, func
 
     register_model, intake_model = _event_models(register_mnemonic)
 
@@ -764,7 +765,12 @@ async def event_already_recorded(
         conditions = []
         for column, value in match.items():
             attribute = getattr(model, column)
-            conditions.append(attribute.is_(None) if value is None else attribute == value)
+            if isinstance(value, (list, tuple)):
+                # A list column (jsonb) holds its codes sorted (normalize_disease_type): match the same
+                # codes as text, whatever the case.
+                conditions.append(func.lower(cast(attribute, String)) == same_diseases_text(value))
+            else:
+                conditions.append(attribute.is_(None) if value is None else attribute == value)
         if within_days:
             column, on, days = within_days
             attribute = getattr(model, column)
@@ -834,9 +840,11 @@ async def validate_known_code(record: dict, field: str, attribute_id: str, label
     value = record.get(field)
     if is_blank(value):
         return
-    if not await attribute_value_known(value, attribute_id):
-        shown = await humanize_attribute_value(value)
-        validation_error(f"{label} '{shown}' is not in the {label.lower()} list. Choose one from the list.")
+    # A multi-select field holds a list of codes: each must be on the list.
+    for code in (value if isinstance(value, (list, tuple)) else [value]):
+        if not await attribute_value_known(code, attribute_id):
+            shown = await humanize_attribute_value(code)
+            validation_error(f"{label} '{shown}' is not in the {label.lower()} list. Choose one from the list.")
 
 
 async def attribute_value_parent(value_id, list_code: str | None = None) -> str | None:

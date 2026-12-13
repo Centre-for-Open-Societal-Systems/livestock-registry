@@ -9,6 +9,7 @@ single table still covers all three event types.
 from openg2p_registry_core.models.g2p_intake_form import G2PIntakeForm
 from openg2p_registry_core.models import G2PRegister, G2PRegisterHistory
 from sqlalchemy import Boolean, Date, Float, Integer, String, Text, select
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..services import G2PRegisterDomainServiceVitalEvent
@@ -27,7 +28,7 @@ class G2PVitalEvent:
     location_details: Mapped[str] = mapped_column(String, nullable=True)
 
     # Disease-type detail.
-    disease_type: Mapped[str] = mapped_column(String, nullable=True)  # Attribute lookup (LIVESTOCK_DISEASE)
+    disease_type: Mapped[list[str]] = mapped_column(JSONB, nullable=True)  # Attribute lookup (LIVESTOCK_DISEASE), several allowed
     date_onset: Mapped[str] = mapped_column(Date, nullable=True)
     date_resolution: Mapped[str] = mapped_column(Date, nullable=True)
     treatment: Mapped[str] = mapped_column(Text, nullable=True)

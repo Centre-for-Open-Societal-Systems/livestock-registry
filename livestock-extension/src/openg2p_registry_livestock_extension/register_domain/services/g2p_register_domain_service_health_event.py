@@ -4,6 +4,7 @@ from openg2p_registry_core.models import G2PRegisterChangeRequest
 from openg2p_registry_core.services import G2PRegisterDomainService
 from sqlalchemy import select
 
+from .disease_codes import disease_codes, normalize_disease_type, search_word
 from .local_date import local_today
 from .plain_text import name_part
 from .audit_snapshot import AuditSnapshotMixin
@@ -83,6 +84,7 @@ class G2PRegisterDomainServiceHealthEvent(AuditSnapshotMixin, G2PRegisterDomainS
             await self._validate_ear_tag_exists(record, batch_reference)
             await validate_animal_not_deceased(record, "health event")
             await fill_species_and_age_from_animal(record)
+            normalize_disease_type(record)
             self._validate_required_fields(record)
             self._validate_disease_type(record)
             await validate_known_code(record, "disease_type", "LIVESTOCK_DISEASE", "Disease")
@@ -254,9 +256,9 @@ class G2PRegisterDomainServiceHealthEvent(AuditSnapshotMixin, G2PRegisterDomainS
         if extra:
             search_text.extend(str(item).strip() for item in extra if str(item).strip())
         search_text.extend(
-            str(payload.get(key) or "").strip()
+            search_word(payload.get(key))
             for key in keys
-            if str(payload.get(key) or "").strip()
+            if search_word(payload.get(key))
         )
 
         return " ".join(search_text).strip()
@@ -315,11 +317,11 @@ class G2PRegisterDomainServiceHealthEvent(AuditSnapshotMixin, G2PRegisterDomainS
             on = parse_date(record.get(date_column))
             if on is None:
                 return None
-            disease = record.get("disease_type")
+            disease = {code.lower() for code in disease_codes(record.get("disease_type"))}
             return (
                 str(record["ear_tag_id"]).strip(),
                 event_type,
-                None if is_blank(disease) else str(disease).strip(),
+                tuple(sorted(disease)) or None,
                 date_column,
                 on,
             )
@@ -347,7 +349,7 @@ class G2PRegisterDomainServiceHealthEvent(AuditSnapshotMixin, G2PRegisterDomainS
                 {
                     "ear_tag_id": ear_tag_id,
                     "event_type": event_type,
-                    "disease_type": disease,
+                    "disease_type": list(disease) if disease else None,
                     date_column: onset,
                 },
                 exclude_internal_record_ids=self_ids,

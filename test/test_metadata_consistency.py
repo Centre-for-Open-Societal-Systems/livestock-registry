@@ -25,7 +25,7 @@ REGISTER_METADATA = EXT / "meta_data/register-metadata"
 # The platform base classes' columns (openg2p_registry_core.models, g2p_register.py) at the pinned platform version.
 # When scripts/bump-rp-version.sh moves the pin, compare these with the new version's core models and update
 # CORE_VERSION.
-CORE_VERSION = "1.2.2-rc.614"
+CORE_VERSION = "1.2.2-rc.625"
 CORE_COLUMNS = {
     "G2PRegister": {
         "internal_record_id", "functional_record_id", "link_internal_record_id", "link_foundational_id",
@@ -172,7 +172,7 @@ def test_reporting_views_read_model_columns():
     tables = models()[1]
     sql = re.sub(r"--[^\n]*", " ", (ROOT / "docker/db-seed/reporting_views.sql").read_text())
     aliases = {alias: tables[table] for table, alias in re.findall(r"\b(?:FROM|JOIN)\s+(g2p_\w+)\s+(\w+)", sql, re.I)}
-    assert set(aliases.values()) == {"Animal", "Livestock", "Farmer"}, aliases
+    assert set(aliases.values()) == {"Animal", "Livestock"}, aliases
     reads = {(aliases[alias], column) for alias, column in re.findall(r"\b(\w+)\.(\w+)\b", sql) if alias in aliases}
     assert len(reads) > 20
     missing = sorted((mnemonic, column) for mnemonic, column in reads if column not in columns(mnemonic))

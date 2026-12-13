@@ -21,7 +21,6 @@ PLATFORM_ROLES = {"Intake Officer", "Intake Validator", "Data Editor", "Data Val
 EXPECTED = {
     "registry.change_request.livestock.default": ("Data Validator", "Data Supervisor"),
     "registry.change_request.livestock-farmer.default": ("Data Validator", "Data Supervisor"),
-    "registry.change_request.livestock-farmer.verified-update-skips-review": ("Data Validator", "Data Supervisor"),
     "registry.intake_form.livestock.default": ("Intake Validator", "Data Supervisor"),
 }
 
@@ -45,7 +44,7 @@ def test_every_policy_stage_gets_its_staff_role():
         found.setdefault(key, {})[order] = value["role"]
     assert found == {key: {1: first, 2: second} for key, (first, second) in EXPECTED.items()}
     ids = [rule_id for rule_id, *_ in rules]
-    assert len(ids) == len(set(ids)) == 8
+    assert len(ids) == len(set(ids)) == 6
 
 
 def test_seeded_policies_exist_and_the_seed_is_insert_only():
@@ -62,8 +61,6 @@ def test_seeded_policies_exist_and_the_seed_is_insert_only():
 
 def test_documented_policies_list_the_role_rules():
     shipped = {p["policy_key"]: p for p in json.loads((CONFIGURATION / "default-awe-policies.json").read_text())}
-    skip = json.loads((CONFIGURATION / "farmer-reference-verified-update-skips-review.json").read_text())
-    shipped[skip["policy_key"]] = skip
     for key, roles in EXPECTED.items():
         for stage, role in zip(shipped[key]["stages"], roles):
             assert {"rule_type": "role", "rule_value": {"role": role, "client": CLIENT},

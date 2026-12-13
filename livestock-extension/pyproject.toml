@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "openg2p-registry-livestock-extension"
 description = "OpenG2P Registry Livestock Extension"
 readme = "README.md"
-requires-python = ">=3.7"
+requires-python = ">=3.11"
 license = { text = "MPL-2.0" }
 
 authors = [
@@ -20,8 +20,8 @@ classifiers = [
 ]
 
 dependencies = [
-  "openg2p-fastapi-common >=1.1.2",
-  "openg2p-g2pconnect-common-lib >=1.1.0",
+  "openg2p-fastapi-common >=1.1.2,<2",
+  "openg2p-g2pconnect-common-lib >=1.1.0,<2",
 ]
 
 dynamic = ["version"]
@@ -29,7 +29,7 @@ dynamic = ["version"]
 [project.urls]
 Homepage = "https://openg2p.org"
 Documentation = "https://docs.openg2p.org/"
-Repository = "https://github.com/OpenG2P/livestock-registry"
+Repository = "https://github.com/Centre-for-Open-Societal-Systems/livestock-registry"
 
 [tool.hatch.version]
 path = "src/openg2p_registry_livestock_extension/__init__.py"

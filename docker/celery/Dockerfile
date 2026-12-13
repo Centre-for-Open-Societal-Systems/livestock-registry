@@ -7,7 +7,7 @@
 # runs as worker or beat, selected at runtime via CELERY_APP.
 #
 # Build context = repo root (so livestock-extension/ is reachable).
-ARG RP_VERSION=1.2.2-rc.614
+ARG RP_VERSION=1.2.2-rc.625
 FROM openg2p/openg2p-registry-celery:${RP_VERSION}
 
 # Option C: select livestock's domain model (coexists with the base image's
@@ -18,4 +18,4 @@ COPY livestock-extension/ /app/livestock-extension/
 RUN pip install --no-cache-dir /app/livestock-extension
 
 # Native dynamic import hook; platform worker and launcher remain unchanged.
-ENV CELERY_IMPORTS=openg2p_registry_extensions.farmer_reference.worker,openg2p_registry_extensions.tasks
+ENV CELERY_IMPORTS=openg2p_registry_extensions.tasks

@@ -2,8 +2,8 @@
 
 > **Approval update, 27 October 2026:** The user deferred geographic/custom approval
 > configuration. Current defaults follow OpenG2P Farmer: two sequential all/block
-> stages, alex.carter then nina.patel. Separate Farmer-reference dependencies
-> remain. Earlier geographic descriptions below are deferred design history.
+> stages, alex.carter then nina.patel.
+> Earlier geographic descriptions below are deferred design history.
 > See [default approval configuration](refactor/DEFAULT_APPROVALS.md).
 
 This review branch composes native extension source `08c4e53b61a1f492e918bca5a0b89e023bfc3a73` with the existing

@@ -20,9 +20,7 @@ FROM (VALUES
 ('e7e7237d-5ca5-5963-abdb-be70767058ff','registry.change_request.livestock-farmer.default',1,'{"role": "Data Validator", "client": "livestock-registry-staff-portal"}'),
 ('28cf4c61-6286-523a-9f2d-929ab40bf864','registry.change_request.livestock-farmer.default',2,'{"role": "Data Supervisor", "client": "livestock-registry-staff-portal"}'),
 ('77ccccf6-e8a1-54a7-9551-b63d7d2aed07','registry.intake_form.livestock.default',1,'{"role": "Intake Validator", "client": "livestock-registry-staff-portal"}'),
-('656c59f0-9e9b-54ef-bf5e-b662ce94b281','registry.intake_form.livestock.default',2,'{"role": "Data Supervisor", "client": "livestock-registry-staff-portal"}'),
-('cd43e591-8ce4-516e-bd88-73495d8765b7','registry.change_request.livestock-farmer.verified-update-skips-review',1,'{"role": "Data Validator", "client": "livestock-registry-staff-portal"}'),
-('00095a70-d22b-5477-8101-119735a81ac6','registry.change_request.livestock-farmer.verified-update-skips-review',2,'{"role": "Data Supervisor", "client": "livestock-registry-staff-portal"}')) AS v(id,policy_key,stage_order,rule_value)
+('656c59f0-9e9b-54ef-bf5e-b662ce94b281','registry.intake_form.livestock.default',2,'{"role": "Data Supervisor", "client": "livestock-registry-staff-portal"}')) AS v(id,policy_key,stage_order,rule_value)
 JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
 JOIN public.approval_stage s ON s.policy_id=p.id AND s.stage_order=v.stage_order
 WHERE NOT EXISTS (SELECT 1 FROM public.approver_rule r WHERE r.stage_id=s.id AND r.rule_type='role' AND r.rule_value::text=v.rule_value)
