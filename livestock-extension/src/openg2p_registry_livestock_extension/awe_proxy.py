@@ -17,7 +17,19 @@ CHANGE_REQUEST_ARTIFACT = "registry.change_request"
 class ScopedAweProxyControllerService(ScopedAweTasksMixin, G2PAweProxyControllerService):
     scope_package_dir = Path(__file__).resolve().parent
 
+    async def _refuse_intake_without_farmer(self, submission_id):
+        """An intake waits for its Farmer: refused before the engine records an approval the registry cannot apply."""
+        from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
+        from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
+
+        async with get_async_session_maker()() as session:
+            held = await G2PIntakeFormDataService.get_component().approval_hold(submission_id, session)
+        if held:
+            raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=held)
+
     async def submit_task_decision(self, payload, *, bearer_token):
+        if payload.action == "approve" and payload.artifact_type == "registry.intake_form":
+            await self._refuse_intake_without_farmer(payload.artifact_id)
         # The approver's role for the audit log (audit_roles.py). Recorded before the
         # decision is sent: AWE may call the decision webhook, which writes the audit
         # lines, before it answers this request.

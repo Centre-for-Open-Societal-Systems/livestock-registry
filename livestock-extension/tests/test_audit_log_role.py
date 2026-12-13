@@ -112,6 +112,8 @@ def test_an_approve_decision_on_a_change_request_records_the_role_before_it_is_s
         return {"ok": True}
 
     monkeypatch.setattr(audit_roles, "record_decision_roles", record)
+    monkeypatch.setattr(awe_proxy.ScopedAweProxyControllerService, "_refuse_intake_without_farmer",
+                        lambda self, submission_id: asyncio.sleep(0))
     monkeypatch.setattr(awe_proxy.G2PAweProxyControllerService, "submit_task_decision", submit)
     service = object.__new__(awe_proxy.ScopedAweProxyControllerService)
 

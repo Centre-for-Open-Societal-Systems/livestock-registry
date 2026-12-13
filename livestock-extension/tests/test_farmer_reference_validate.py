@@ -33,6 +33,10 @@ class _Base:
         _Base.calls.append(("finalize", submission_id, kwargs))
         return "finalized"
 
+    async def approve_submission_with_session(self, submission_id, session, approved_by=None):
+        _Base.calls.append(("approve", submission_id, {}))
+        return "approved"
+
 
 async def _service_bearer():
     _Base.service_asked += 1
@@ -79,7 +83,7 @@ def run(coro):
     return asyncio.run(coro)
 
 
-def service(validate, rows, monkeypatch, held=None):
+def service(validate, rows, monkeypatch, held=None, here=True):
     instance = validate.FarmerLinkIntakeService()
 
     async def linked_rows(*args):
@@ -91,7 +95,10 @@ def service(validate, rows, monkeypatch, held=None):
     async def gate(session, farmer_id, fan=None, fin=None):
         return held
     instance._linked_rows, instance.ensure_complete_on_finalize = linked_rows, complete
+    async def local(session, farmer_id):
+        return ("", "") if here else None
     monkeypatch.setattr(validate, "farmer_gate", gate)
+    monkeypatch.setattr(validate, "local_farmer", local)
     return instance
 
 
@@ -103,8 +110,8 @@ def validated(validate, monkeypatch, rows):
     return run(service(validate, rows, monkeypatch).validate_submission_for_approval_with_session("s", None))
 
 
-def submitted(validate, monkeypatch, rows, held=None, session=None):
-    return run(service(validate, rows, monkeypatch, held).finalize_submission_with_session("s", session))
+def submitted(validate, monkeypatch, rows, held=None, session=None, here=True):
+    return run(service(validate, rows, monkeypatch, held, here).finalize_submission_with_session("s", session))
 
 
 def test_validate_is_valid_for_one_row(validate, monkeypatch):
@@ -131,12 +138,35 @@ def test_submit_links_the_intake_by_the_normalized_ids(validate, monkeypatch):
     assert _Base.calls[0][2]["required_checked"] is True
 
 
-def test_submit_stops_while_the_farmer_is_being_added_and_does_not_continue(validate, monkeypatch):
-    session = SimpleNamespace(flush=lambda: asyncio.sleep(0))
+def session():
+    return SimpleNamespace(flush=lambda: asyncio.sleep(0))
+
+
+def test_submit_goes_through_while_the_farmer_is_still_to_be_added(validate, monkeypatch):
+    assert submitted(validate, monkeypatch, [good()], "asked for", session(), here=False) == "finalized"
+
+
+def test_submit_stops_on_a_fayda_id_that_is_not_the_farmers(validate, monkeypatch):
     with pytest.raises(_Registry) as refused:
-        submitted(validate, monkeypatch, [good()], "The farmer is being added. Submit again in a minute", session)
-    assert refused.value.message.startswith("The farmer is being added") and refused.value.code == "INVALID_REQUEST"
+        submitted(validate, monkeypatch, [good()], "The Fayda ID entered does not belong", session())
+    assert "does not belong" in refused.value.message and refused.value.code == "INVALID_REQUEST"
     assert _Base.calls == []
+
+
+def approved(validate, monkeypatch, rows, held=None):
+    return run(service(validate, rows, monkeypatch, held).approve_submission_with_session("s", None))
+
+
+def test_approval_is_refused_until_the_farmer_is_added(validate, monkeypatch):
+    with pytest.raises(_Registry) as refused:
+        approved(validate, monkeypatch, [good()], "The farmer is not here yet")
+    assert refused.value.message == "The farmer is not here yet"
+    assert not [call for call in _Base.calls if call[0] == "approve"]
+
+
+@pytest.mark.parametrize("rows", [None, [good()]])
+def test_approval_goes_through_for_a_farmer_that_is_here_and_for_other_registers(validate, monkeypatch, rows):
+    assert approved(validate, monkeypatch, rows) == "approved"
 
 
 @pytest.mark.parametrize("rows", [[], [good(), good()]])
