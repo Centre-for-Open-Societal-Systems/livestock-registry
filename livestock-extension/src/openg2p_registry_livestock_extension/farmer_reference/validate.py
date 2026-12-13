@@ -18,7 +18,7 @@ from ..intake_upsert_hook import IntakeUpsertHook
 from ..required_intake import RequiredFieldsMixin
 from .messages import explain
 from .profile import FarmerReferenceError, IDENTITY_FIELDS, intake_identity
-from .request import farmer_gate
+from .request import farmer_gate, local_farmer
 
 LINKED_REGISTERS = {"Livestock"}
 _ROW_SENTENCE = ("This intake must have exactly one Livestock record with a Farmer ID. "
@@ -57,6 +57,23 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
             result.is_valid = False
         return result
 
+    async def approval_hold(self, submission_id, session):
+        """Why this intake cannot be approved yet, or None. A Farmer that is still not here is asked for again."""
+        rows = await self._linked_rows(submission_id, session)
+        if rows is None:
+            return None
+        if len(rows) != 1:
+            return _ROW_SENTENCE
+        row = rows[0]
+        return await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
+
+    async def approve_submission_with_session(self, submission_id, session, approved_by=None):
+        # The workflow engine's decision; the decision call is refused earlier (awe_proxy.py).
+        held = await self.approval_hold(submission_id, session)
+        if held:
+            raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=held)
+        return await super().approve_submission_with_session(submission_id, session, approved_by)
+
     async def finalize_submission_with_session(self, submission_id, session, finalized_by=None,
                                                 bearer_token=None, requester_sub=None):
         # An incomplete intake is refused before the Farmer Registry is asked.
@@ -78,9 +95,10 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
             for field, value in normalized.items():
                 setattr(row, field, value)
             await session.flush()
+            # A Farmer not here yet is asked for now and the intake is submitted; approval waits (approval_hold).
             held = await farmer_gate(session, normalized["farmer_id"], normalized.get("fayda_fan_id"),
                                      normalized.get("fayda_fin"))
-            if held:
+            if held and await local_farmer(session, normalized["farmer_id"]) is not None:
                 raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=held)
         if not bearer_token:
             # Ingestion workers have no human bearer; the registry's own service client submits the normal
