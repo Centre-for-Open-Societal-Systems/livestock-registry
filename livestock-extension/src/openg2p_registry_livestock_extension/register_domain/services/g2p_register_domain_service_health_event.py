@@ -102,7 +102,7 @@ class G2PRegisterDomainServiceHealthEvent(AuditSnapshotMixin, G2PRegisterDomainS
 
     def _validate_event_dates_required(self, record: dict) -> None:
         """Date of Onset / Date of Resolution as the Health Event Details
-        dialog asks for them (see patch_ls_health_event_details_sync_ui_schema.sql):
+        dialog asks for them (see the health event section):
             DISEASE    onset required; resolution optional (an animal still sick has none)
             INJURY     onset required; resolution optional
             TREATMENT  onset required (the form hides resolution)
