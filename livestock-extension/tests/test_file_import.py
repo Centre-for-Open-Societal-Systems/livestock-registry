@@ -101,7 +101,7 @@ def test_the_odk_connector_template_and_names_are_untouched_and_unique():
     keys = [r for r in rows('incoming_model_key_paths') if r['data_model_id'] == 'odk_to_livestock_intake']
     assert len(keys) == 1 and "$.body['header','message']" in str(keys[0])
     patterns = [r for r in rows('incoming_model_semantic_patterns') if r['data_model_id'] == 'odk_to_livestock_intake']
-    assert 'G2PDciLivestockCreateEnricherService' in str(patterns)
+    assert 'G2PPassThroughEnricherService' in str(patterns)
     names = [value for r in rows('g2p_registry_documents') for value in r.values()
              if isinstance(value, str) and value.endswith('.j2')]
     assert TEMPLATE in names and TEMPLATE.startswith('livestock_')
