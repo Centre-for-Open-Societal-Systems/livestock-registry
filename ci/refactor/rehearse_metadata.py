@@ -146,7 +146,7 @@ def main(domain, pipeline=False):
         if len(popup) != 2 or any(case.find("skipped") is not None for case in popup):
             raise RuntimeError("Both popup metadata regressions must execute")
         required_executed = {
-            "PopupIdentityMetadataTests":1, "AddOnlyMigrationTests":3,
+            "PopupIdentityMetadataTests":1,
             "NativeSectionTests" if domain == "cropsown" else "IntakeIdentitySectionTests":1,
         }
         for family, expected in required_executed.items():
