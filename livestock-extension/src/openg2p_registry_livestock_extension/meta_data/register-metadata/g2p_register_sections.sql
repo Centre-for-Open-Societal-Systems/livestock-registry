@@ -330,7 +330,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-id": "ls_audit_log_details_table",
        "widget-type": "dialog-table",
        "widget-label": "Audit log details",
-       "widget-readonly": false,
+       "widget-readonly": true,
        "widget-data-path": "6a3699f0-4b17-5d0d-b8b3-4822bfdab7aa.records",
        "widget-data-columns": [
         {
@@ -417,7 +417,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "session_id"
         }
        ],
-       "widget-data-operations": {"add": true, "edit": true, "remove": true},
+       "widget-data-operations": {"add": false, "edit": false, "remove": false},
        "widget-data-dialog-title-add": "Add audit log details",
        "widget-data-dialog-title-edit": "Edit audit log details"
       }
@@ -432,7 +432,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
  ],
  "section-id": "livestock_audit_log_details_section_01",
  "section-title": "Audit log details",
- "section-editable": true
+ "section-editable": false,
+ "section-hide-edit-button": true
 }',FALSE,FALSE,FALSE,FALSE),
 ('997676d3-7008-59f9-b23e-613ad79bbb08','livestock_breeding_details_section_01','192c08b0-5403-5167-968a-2676d4af2879',FALSE,'ls_breeding_details','Breeding details',FALSE,0,TRUE,10,'{
  "panels": [
