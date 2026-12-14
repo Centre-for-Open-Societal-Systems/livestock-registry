@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 from openg2p_registry_core.errors import G2PRegistryException
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
+from seed_rows import sections
 
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_livestock_extension")
 intake = importlib.import_module(PACKAGE + ".required_intake")
@@ -315,22 +316,21 @@ class IntakeServiceOrderTests(unittest.TestCase):
         self.assertIn("approve_submission", vars(direct.DirectApprovalClosed))
 
 
-class OverlayFileTests(unittest.TestCase):
-    META = __import__("pathlib").Path(intake.__file__).parent / "meta_data"
+class SeededRequiredFieldTests(unittest.TestCase):
+    def test_the_survey_and_location_fields_are_required(self):
+        def walk(node):
+            if isinstance(node, dict):
+                yield node
+                for value in node.values():
+                    yield from walk(value)
+            elif isinstance(node, list):
+                for value in node:
+                    yield from walk(value)
 
-    def test_required_fields_overlay_sorts_after_the_layout_files_and_stays_targeted(self):
-        files = sorted(str(p.relative_to(self.META)).replace("\\", "/") for p in self.META.rglob("*.sql"))
-        overlay = files.index("zz-oan/45_required_fields.sql")
-        self.assertTrue(all(files.index(n) < overlay for n in files if n.startswith("register-metadata/")))
-        self.assertTrue(all(files.index(n) < overlay for n in files if n.startswith("zz-oan/") and n < "zz-oan/45"))
-        sql = (self.META / "zz-oan" / "45_required_fields.sql").read_text(encoding="utf-8")
-        self.assertNotIn("NOT IN", sql.upper())
         for section_id, widget_id in (("livestock_survey_personnel_section_02", "surveyor_name"),
                                       ("livestock_livestock_location_section_03", "livestock_geo_hierarchy")):
-            self.assertIn(f"'{section_id}'", sql)
-            self.assertIn(f"'{widget_id}'", sql)
-        self.assertIn("RAISE EXCEPTION", sql)
-        self.assertNotIn("section_ui_schema = '", sql)  # never replaces a whole section
+            (found,) = [w for w in walk(sections()[section_id]) if w.get("widget-id") == widget_id]
+            self.assertTrue(found.get("widget-required"), (section_id, widget_id))
 
 
 class IdentityProblemTests(unittest.TestCase):

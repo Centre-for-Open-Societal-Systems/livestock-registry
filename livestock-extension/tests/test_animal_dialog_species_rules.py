@@ -13,8 +13,6 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-META = ROOT / "livestock-extension" / "src" / "openg2p_registry_livestock_extension" / "meta_data" / "register-metadata"
-PATCH = META / "zzzzzzzzz_animal_dialog_species_rules.sql"
 WIDGETS = ROOT / "ui" / "staff-ui" / "overrides" / "src" / "oan" / "widgets"
 
 RULES = "species_rules"
@@ -25,24 +23,13 @@ def has(setting):
 
 
 def patches():
-    """{table widget-id: {column-key: patch}} of the SQL file."""
-    sql = PATCH.read_text(encoding="utf-8")
-    found = {}
-    for table, literal, extra in re.findall(r"'(ls_[a-z_]+_table)', '(\{.*?\})'::jsonb, '(\[.*?\])'::jsonb", sql, re.S):
-        found[table] = json.loads(literal)
-        found[table + ":extra"] = json.loads(extra)
-    return found
+    """{table widget-id: {column-key: column}} of the seeded dialog tables."""
+    return {widget["widget-id"]: {column["column-key"]: column for column in widget["widget-data-columns"]}
+            for schema in sections().values() for widget in widgets(schema) if widget.get("widget-data-columns")}
 
 
 def actions(column):
     return {a["action"]: a["condition"] for a in column["widget-data-options"]["actions"]}
-
-
-def test_it_runs_after_the_field_order_patch_and_before_the_required_row_overlay():
-    files = sorted(p.name for p in META.glob("*.sql"))
-    assert files.index("zzzzzzzzz_animal_dialog_field_order.sql") < files.index(PATCH.name)
-    assert files.index(PATCH.name) < files.index("zzzzzzzzzz_required_animal_row.sql")
-    assert "WHERE section_id = 'livestock_animal_details_section_01'" in PATCH.read_text(encoding="utf-8")
 
 
 def test_species_hides_the_values_kept_only_for_older_records():
@@ -54,12 +41,12 @@ def test_species_hides_the_values_kept_only_for_older_records():
 def test_species_copies_its_settings_into_a_hidden_column_the_rules_read():
     species = patches()["ls_animal_details_table"]["species"]
     assert species["widget-copy-attributes"] == {"column": RULES, "attributes": ["requires_ear_tag", "is_flock_species"]}
-    (helper,) = patches()["ls_animal_details_table:extra"]
-    assert helper["column-key"] == RULES and helper["column-visible-in-table"] is False
+    helper = patches()["ls_animal_details_table"][RULES]
+    assert helper["column-visible-in-table"] is False
     assert "widget-data-path" not in helper and helper["widget-required"] is False
     # Always hidden: never shown in the dialog, never sent with the row.
     assert actions(helper) == {"hide": {"field": RULES, "operator": "notEquals", "value": "__shown_never__"}}
-    assert patches()["ls_vital_event_details_table:extra"] == []
+    assert RULES not in patches()["ls_vital_event_details_table"]
 
 
 def test_breed_offers_the_chosen_species_breeds_and_the_types_only_without_any():
@@ -92,9 +79,8 @@ def test_identifier_head_count_and_date_of_birth_follow_the_species():
 
 
 def test_the_rules_use_only_operators_the_platform_evaluates():
-    sql = PATCH.read_text(encoding="utf-8")
-    used = set(re.findall(r'"operator": "([a-zA-Z]+)"', sql))
-    assert used <= {"equals", "notEquals", "empty", "notEmpty", "contains", "notContains"}
+    used = set(re.findall(r"'operator': '([a-zA-Z]+)'", str(patches())))
+    assert used and used <= {"equals", "notEquals", "empty", "notEmpty", "contains", "notContains"}
 
 
 def test_a_stored_row_without_the_hidden_column_is_asked_for_nothing_more():
@@ -147,6 +133,7 @@ SERVICES = PACKAGE + ".register_domain.services."
 utils = importlib.import_module(SERVICES + "domain_validation_utils")
 animal = importlib.import_module(SERVICES + "g2p_register_domain_service_animal")
 from openg2p_registry_core.errors import G2PRegistryException  # noqa: E402
+from seed_rows import sections, widgets
 
 gender_rule = animal.G2PRegisterDomainServiceAnimal._validate_gender_for_species
 
@@ -216,20 +203,9 @@ def test_a_recovery_needs_its_resolution_date_and_the_others_their_onset():
 
 
 def test_the_dialog_asks_for_the_resolution_date_only_for_a_recovery():
-    sync = META / "patch_ls_health_event_details_sync_ui_schema.sql"
-    literal = re.search(r"'(\{\"panels\".*\})'", sync.read_text(encoding="utf-8"), re.S).group(1).replace("''", "'")
-    found = {}
-
-    def walk(node):
-        if isinstance(node, dict):
-            if node.get("column-key") == "date_resolution":
-                found.update(node)
-            for value in node.values():
-                walk(value)
-        elif isinstance(node, list):
-            for value in node:
-                walk(value)
-
-    walk(json.loads(literal))
-    assert actions(found) == {"show": {"field": "event_type", "value": "TREATMENT", "operator": "notEquals"},
-                              "require": {"field": "event_type", "value": "RECOVERY", "operator": "equals"}}
+    found = [column for schema in sections().values() for widget in widgets(schema)
+             for column in widget.get("widget-data-columns", []) if column["column-key"] == "date_resolution"]
+    assert found
+    for column in found:
+        assert actions(column) == {"show": {"field": "event_type", "value": "TREATMENT", "operator": "notEquals"},
+                                   "require": {"field": "event_type", "value": "RECOVERY", "operator": "equals"}}
