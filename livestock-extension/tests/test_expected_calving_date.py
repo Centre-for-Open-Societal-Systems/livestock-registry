@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from seed_rows import sections, widgets
 
 pytest.importorskip("openg2p_registry_core")
 
@@ -15,7 +16,6 @@ PACKAGE = "openg2p_registry_livestock_extension"
 breeding = importlib.import_module(PACKAGE + ".register_domain.services.g2p_register_domain_service_breeding")
 master_data_lists = importlib.import_module(PACKAGE + ".master_data_lists")
 
-META = Path(__file__).resolve().parents[2] / "livestock-extension" / "src" / PACKAGE / "meta_data" / "register-metadata"
 
 # Placeholder gestation periods for the test only; the real values live in the
 # Master Data LIVESTOCK_SPECIES list.
@@ -52,11 +52,12 @@ def test_nothing_is_derived_without_a_breeding_date_or_species():
     assert populate({"breeding_date": "2026-03-01"}) is None
 
 
-@pytest.mark.parametrize("name", ["g2p_register_sections.sql", "patch_ls_breeding_details_sync_ui_schema.sql"])
-def test_the_dialog_previews_the_date(name):
-    sql = (META / name).read_text(encoding="utf-8")
-    match = re.search(r'\{"widget": "[a-z-]+", "column-key": "expected_calving_date".*?"widget-date-offset": (\{[^}]*\})', sql)
-    assert match, name
-    assert match.group(0).startswith('{"widget": "oan-next-due-date"')
-    assert json.loads(match.group(1)) == {"daysKey": "gestation_days", "baseField": "breeding_date",
-                                          "optionsField": "species", "listCode": "LIVESTOCK_SPECIES"}
+def test_the_dialog_previews_the_date():
+    found = [column for schema in sections().values() for widget in widgets(schema)
+             for column in widget.get("widget-data-columns", [])
+             if column["column-key"] == "expected_calving_date"]
+    assert found
+    for column in found:
+        assert column["widget"] == "oan-next-due-date"
+        assert column["widget-date-offset"] == {"daysKey": "gestation_days", "baseField": "breeding_date",
+                                                "optionsField": "species", "listCode": "LIVESTOCK_SPECIES"}

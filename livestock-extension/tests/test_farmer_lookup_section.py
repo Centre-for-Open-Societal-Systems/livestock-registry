@@ -1,8 +1,8 @@
 """The Livestock intake form starts with Farmer lookup: Farmer ID and an optional Fayda ID.
 
-The metadata replays (register metadata, then the overlays that run after it) must
+The seeded register metadata must
 leave exactly two widgets on the first section of the intake form,
-retire the old Farmer Identity binding, and stay identical on a second replay.
+not bind the old Farmer Identity section, and stay identical on a second replay.
 Saving the section through the native intake service stores the typed Fayda ID in
 the FAN or FIN field by its length.
 """
@@ -37,13 +37,6 @@ def widgets(node):
             yield from widgets(value)
 
 
-def test_overlay_runs_after_every_register_metadata_file():
-    # The seed applies every file under meta_data in sorted path order.
-    files = sorted(str(path.relative_to(META)).replace("\\", "/") for path in META.rglob("*.sql"))
-    lookup = files.index("zz-oan/10_farmer_lookup.sql")
-    assert all(index < lookup for index, name in enumerate(files) if name.startswith("register-metadata/"))
-
-
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
 class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -54,7 +47,7 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
         await self.fixture.asyncTearDown()
 
     async def replay(self):
-        paths = sorted((META / "register-metadata").glob("*.sql")) + sorted((META / "zz-oan").glob("*.sql"))
+        paths = sorted((META / "register-metadata").glob("*.sql"))
         async with self.fixture.engine.begin() as connection:
             raw = await connection.get_raw_connection()
             for path in paths:

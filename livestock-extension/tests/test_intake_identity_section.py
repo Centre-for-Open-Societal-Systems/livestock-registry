@@ -1,4 +1,4 @@
-"""Native metadata replays and ODK save into the intake-only Livestock section."""
+"""Native metadata replays and ODK save into the Livestock intake lookup section."""
 import importlib
 import json
 import os
@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 
 PACKAGE = "openg2p_registry_livestock_extension"
 DOMAIN = "997676d3-7008-59f9-b23e-613ad79bbb08"
-SECTION = "livestock_intake_identity_section_01"
+LOOKUP = "livestock_farmer_lookup"
 OLD = "livestock_livestock_record_section_01"
 ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
 
@@ -42,18 +42,15 @@ class IntakeIdentitySectionTests(unittest.IsolatedAsyncioTestCase):
         native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
         models = native.domain_models()
         paths = sorted((ROOT/"meta_data"/"register-metadata").glob("*.sql"))
-        split = next(path for path in paths if path.name == "zzzzzzz_identity_section_split.sql")
-        await self.replay([path for path in paths if path != split])
+        await self.replay(paths)
         async with self.fixture.sessions() as session:
+            first = deepcopy((await session.get(G2PRegisterSection, LOOKUP)).section_ui_schema)
             original = deepcopy((await session.get(G2PRegisterSection, OLD)).section_ui_schema)
-        await self.replay([split])
-        async with self.fixture.sessions() as session:
-            first = deepcopy((await session.get(G2PRegisterSection, SECTION)).section_ui_schema)
             bindings = list((await session.execute(select(G2PIntakeFormUITabSection.section_id,
                 G2PIntakeFormUITabSection.section_order).order_by(G2PIntakeFormUITabSection.tab_section_id))).all())
         await self.replay(paths)
         async with self.fixture.sessions.begin() as session:
-            current = await session.get(G2PRegisterSection, SECTION)
+            current = await session.get(G2PRegisterSection, LOOKUP)
             self.assertEqual(current.section_ui_schema, first)
             self.assertEqual((await session.get(G2PRegisterSection, OLD)).section_ui_schema, original)
             self.assertIn('farmer_name', json.dumps(original))
@@ -61,7 +58,7 @@ class IntakeIdentitySectionTests(unittest.IsolatedAsyncioTestCase):
                 G2PIntakeFormUITabSection.section_order).order_by(G2PIntakeFormUITabSection.tab_section_id))).all())
             self.assertEqual(again, bindings)
             self.assertNotIn(OLD, [row[0] for row in again])
-            self.assertIn(SECTION, [row[0] for row in again])
+            self.assertIn(LOOKUP, [row[0] for row in again])
             self.assertGreater(await session.scalar(select(func.count()).select_from(G2PRegisterUITabSection)
                 .where(G2PRegisterUITabSection.section_id == OLD)), 0)
             template = Environment().from_string((ROOT/"templates"/"odk_to_livestock_intake.j2").read_text(encoding="utf-8"))

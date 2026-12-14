@@ -33,18 +33,11 @@ class Initializer(BaseInitializer):
 
     def migrate_database(self, args):
         async def migrate():
-            # Native table creation followed by add-only mapped columns.
-            # Existing types/constraints/data are never altered or dropped.
             for name in MODEL_NAMES:
                 await getattr(models, name).create_migrate()
             # The approver's role kept for the audit log (audit_roles.py).
             from .audit_roles import G2PAuditDecisionRole
             await G2PAuditDecisionRole.create_migrate()
-            from .schema_migration import add_missing_mapped_columns
-            await add_missing_mapped_columns(dbengine.get(),
-                [getattr(models,name) for name in MODEL_NAMES])
-            from .schema_compat import migrate_existing_schema
-            await migrate_existing_schema(dbengine.get())
         # OAN Farmer's migration-loop boundary: don't reuse connections from
         # the core migration's already-closed event loop.
         dbengine.get().sync_engine.dispose(close=False)

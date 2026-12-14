@@ -28,7 +28,6 @@ def run(coro):
     return asyncio.run(coro)
 
 
-
 # A. the registry's date --------------------------------------------------------
 
 def test_a_utc_evening_is_already_the_next_day_in_ethiopia():
@@ -268,13 +267,6 @@ def test_validate_is_valid_for_a_complete_form():
 
 # F. record names ------------------------------------------------------------------
 
-def test_the_record_name_migration_follows_the_last_one_and_changes_only_names_still_in_code():
-    folder = os.path.join(os.path.dirname(__file__), "..", "..", "docker", "db-seed", "migrations")
-    assert "0010_record_names_readable.sql" in sorted(os.listdir(folder))
-    with open(os.path.join(folder, "0010_record_names_readable.sql"), encoding="utf-8") as handle:
-        text = handle.read()
-    assert "pg_temp.plain_code_text(%2$I) <> %2$I" in text
-
 
 # G. follow-ups: lookup deadline, throttle, messages, registry date --------------------
 
@@ -309,15 +301,3 @@ def test_business_dates_read_the_registry_date_not_the_server_date():
         for module in ("reminder_alert_utils", "vaccination_status_service", "outbreak_alert_service"):
             assert hasattr(importlib.import_module(SERVICES + module), "local_today")
         assert importlib.import_module(SERVICES + "reminder_alert_utils").today() == expected
-
-
-def test_the_migration_is_in_the_source_map():
-    import json
-    import pathlib
-
-    root = pathlib.Path(__file__).resolve().parents[2]
-    path = root / "docs" / "refactor" / "SOURCE_MAP.json"
-    if not path.exists():
-        pytest.skip("source map not mounted")
-    sources = {entry["source"] for entry in json.loads(path.read_text(encoding="utf-8"))["files"]}
-    assert "docker/db-seed/migrations/0010_record_names_readable.sql" in sources

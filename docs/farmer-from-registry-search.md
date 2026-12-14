@@ -15,7 +15,7 @@ Submit (Livestock)       Farmer Registry                 Livestock connector / p
 ```
 
 * **New farmer: an intake (form submission).** The ADD fills the two Farmer sections (identity, location) from
-  `templates/livestock_farmer_search_response_intake.j2` (seed `meta_data/zz-oan/96a_farmer_from_registry_search.sql`).
+  `templates/livestock_farmer_search_response_intake.j2` (seed `meta_data/register-metadata`).
 * **Farmer already here: a change request** for the identity section, one request per message (seed `96b`). An
   UPDATE of a known record is always a change request in the pipeline.
 * **Approval is configuration** (`awe_meta_data/70_farmer_from_registry_auto_approve.sql`).

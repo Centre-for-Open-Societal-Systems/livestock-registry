@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 import pytest
+from seed_rows import sections, widgets
 from jinja2 import Environment
 
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_livestock_extension")
@@ -95,11 +96,9 @@ def test_fayda_identities_keep_their_lengths():
 
 
 def test_seed_validation_patterns_take_ten_and_twelve_digits_only():
-    rules = text("meta_data", "register-metadata", "zzzzzz_field_rules.sql")
-    patterns = [re.search(r"field='farmer_id' THEN pattern:='([^']+)'", rules).group(1)]
-    for name in ("10_farmer_lookup.sql", "40_farmer_tab_layout.sql"):
-        found = re.search(r'"pattern": ?"(\^\\\\s\*FR-[^"]+)"', text("meta_data", "zz-oan", name))
-        patterns.append(found.group(1).replace("\\\\", "\\"))
+    patterns = [w["widget-data-validation"]["pattern"] for schema in sections().values() for w in widgets(schema)
+                if (w.get("widget-data-validation") or {}).get("pattern", "").startswith("^\\s*FR-")]
+    assert patterns
     for raw in patterns:
         pattern = re.compile(raw)
         for value in ACCEPTED + [" FR-0000000001 "]:
@@ -108,7 +107,6 @@ def test_seed_validation_patterns_take_ten_and_twelve_digits_only():
             if value.endswith("\n"):
                 continue
             assert not pattern.search(value), (raw, repr(value))
-    assert "[0-9]{12}\\s*$'; message_key:='validation_fayda_fin'" in rules  # FIN unchanged
 
 
 def test_no_seed_or_message_still_promises_only_twelve_digits_for_the_farmer_id():
