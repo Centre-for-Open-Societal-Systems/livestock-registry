@@ -13,11 +13,6 @@ COPY docker/db-seed/reporting-geo-sync.sh /seed/reporting-geo-sync.sh
 RUN chmod +x /seed/reporting-geo-sync.sh
 # The labels of the code lists the views name, from the Master Data catalogue API.
 COPY --chmod=755 docker/db-seed/reporting-label-sync.py /seed/reporting-label-sync.py
-# Schema and data migrations for databases created before the models gained
-# a column (never seed configuration). The chart's lr-schema-migrations hook
-# runs apply-migrations.sh, which applies each file once.
-COPY docker/db-seed/migrations/ /seed/migrations/
-COPY --chmod=755 docker/db-seed/apply-migrations.sh /seed/apply-migrations.sh
 # openg2p-data: the OAN repository at a pinned commit, checked out at
 # /openg2p-data in place of the platform's copy. It is the only source of seed
 # data in this image: the ETH-OAN pack's sample people and their livestock

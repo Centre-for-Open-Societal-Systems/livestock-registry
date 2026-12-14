@@ -52,13 +52,10 @@ def test_birth_dialog_offers_breed_and_weight_of_the_offspring(name):
         assert not column.get("widget-required")
 
 
-def test_model_and_migration_carry_the_columns():
+def test_the_model_carries_the_columns():
     model = (EXT / "register_domain" / "models" / "vital_event.py").read_text(encoding="utf-8")
     assert "offspring_breed: Mapped[str] = mapped_column(String, nullable=True)" in model
     assert "offspring_weight: Mapped[float] = mapped_column(Float, nullable=True)" in model
-    migration = (ROOT / "docker" / "db-seed" / "migrations" / "0012_vital_events_offspring_breed_weight.sql").read_text(encoding="utf-8")
-    for table in ("g2p_register_vital_events", "g2p_register_history_vital_events", "g2p_intake_form_vital_events"):
-        assert f"ALTER TABLE {table}\n    ADD COLUMN IF NOT EXISTS offspring_breed VARCHAR," in migration
 
 
 @pytest.fixture

@@ -2,8 +2,7 @@
 
 An approval is routed by policy_key across two databases seeded by different files:
   * registry: g2p_registry_awe_policy_configurations binds a register, intake form or section to a policy_key
-    (meta_data/awe-integration/; data_migrations/20_awe_policy_binding.sql
-    re-keys older rows to the same defaults)
+    (meta_data/awe-integration/)
   * AWE: approval_policy, approval_stage and approver_rule (awe_meta_data/)
 Nothing checks the join at runtime: a binding to a key the AWE does not have leaves the change request or intake
 without an approval, and the stage and rule seeds insert through a JOIN on policy_key and stage_order, so a
@@ -51,10 +50,8 @@ def test_registry_bindings_join_the_awe_policies():
               for key, order in re.findall(r"\('[0-9a-f-]+','([^']+)',(\d+),'[^'{][^']*'\)", values)}
     rules = {(key, order) for values in rows(awe, "approver_rule")
              for key, order in re.findall(r"\('[0-9a-f-]+','([^']+)',(\d+),'\{", values)}
-    reset = re.findall(r"\('([0-9a-f-]+)','(change_request|intake_form)','([^']+)'\)",
-                       (EXT / "data_migrations/20_awe_policy_binding.sql").read_text())
     bound = bindings()
-    assert len(registers) == 10 and len(forms) >= 1 and len(bound) >= 3 and len(reset) == 3
+    assert len(registers) == 10 and len(forms) >= 1 and len(bound) >= 3
     assert len(policies) == 5 and stages and rules
 
     problems = []
@@ -71,9 +68,6 @@ def test_registry_bindings_join_the_awe_policies():
             problems.append((config_id, "policy not active or of another artifact type", key, policies[key]))
         elif not any(k == key for k, _ in stages):
             problems.append((config_id, "policy has no stage", key))
-    for register, artifact, key in reset:
-        if register not in registers or policies.get(key) != ("active", "registry." + artifact):
-            problems.append(("reset", "no active AWE policy of this artifact type", register, key))
     problems += [("stage", "no AWE policy", key) for key, _ in stages if key not in policies]
     problems += [("rule", "no such stage", key, order) for key, order in rules if (key, order) not in stages]
     problems += [("stage", "no approver rule", key, order) for key, order in stages if (key, order) not in rules]

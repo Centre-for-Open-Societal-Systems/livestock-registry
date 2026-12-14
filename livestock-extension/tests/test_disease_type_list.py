@@ -6,7 +6,6 @@ from pathlib import Path
 from seed_rows import sections, widgets
 
 ROOT = Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_livestock_extension"
-REPO = Path(__file__).resolve().parents[2]
 
 
 def load(name, path):
@@ -47,12 +46,7 @@ def test_the_form_asks_for_several_diseases_in_every_copy_of_the_dialogs():
     assert found and set(found) == {"multi-select"}
 
 
-def test_the_models_hold_a_jsonb_list_and_the_migration_converts_old_text_columns():
+def test_the_models_hold_a_jsonb_list():
     for model in ("health_event", "vital_event"):
         source = (ROOT / "register_domain" / "models" / f"{model}.py").read_text(encoding="utf-8")
         assert "disease_type: Mapped[list[str]] = mapped_column(JSONB" in source
-    sql = (REPO / "docker" / "db-seed" / "migrations" / "0018_disease_type_list.sql").read_text(encoding="utf-8")
-    assert "ALTER COLUMN disease_type TYPE jsonb" in sql
-    for register in ("health_events", "vital_events"):
-        for prefix in ("g2p_register_", "g2p_register_history_", "g2p_intake_form_"):
-            assert prefix + register in sql

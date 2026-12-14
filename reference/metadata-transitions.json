@@ -74,7 +74,6 @@
       "section_ids": [
         "livestock_import_batch_details_section_01"
       ],
-      "patch": "livestock-extension/src/openg2p_registry_livestock_extension/data_migrations/10_retired_rows.sql",
       "reason": "Custom import-batch register that nothing wrote to; bulk import runs on the platform import queue (docs/file-import.md)"
     }
   ]

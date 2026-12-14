@@ -275,17 +275,6 @@ def test_gender_is_a_master_data_code_and_the_earlier_template_codes_still_read(
     assert render({**BASE, 'gender': value})['ls_animal_details'][0]['gender'] == code
 
 
-def test_import_batch_register_is_not_seeded_and_older_databases_drop_it_by_id():
-    seeded = ''.join(p.read_text(encoding='utf-8') for p in META.rglob('*.sql'))
-    for retired in (RETIRED_REGISTER, 'livestock_import_batch_details_section_01', 'ls_import_batch_details'):
-        assert retired not in seeded, retired
-    sql_text = (ROOT / 'data_migrations' / '10_retired_rows.sql').read_text(encoding='utf-8')
-    migration = re.sub(r'^--.*$', '', sql_text, flags=re.MULTILINE)
-    assert 'NOT IN' not in migration.upper() and 'DROP TABLE' not in migration.upper()
-    assert RETIRED_REGISTER in migration
-    assert 'livestock_import_batch_tab' in {r['tab_label'] for r in rows('g2p_register_ui_tabs')}
-
-
 def test_import_batch_code_is_gone_from_the_extension():
     models = importlib.import_module(PACKAGE + '.register_domain.models')
     services = importlib.import_module(PACKAGE + '.register_domain.services')
@@ -300,3 +289,10 @@ def test_import_batch_code_is_gone_from_the_extension():
                      'register_domain/services/g2p_register_domain_service_import_batch.py'):
         assert not (ROOT / relative).exists(), relative
     assert 'importbatch' not in (ROOT / 'register_domain/id_generator/g2p_id_generator_service.py').read_text(encoding='utf-8')
+
+
+def test_import_batch_register_is_not_seeded():
+    seeded = ''.join(p.read_text(encoding='utf-8') for p in META.rglob('*.sql'))
+    for retired in (RETIRED_REGISTER, 'livestock_import_batch_details_section_01', 'ls_import_batch_details'):
+        assert retired not in seeded, retired
+    assert 'livestock_import_batch_tab' in {r['tab_label'] for r in rows('g2p_register_ui_tabs')}

@@ -10,7 +10,6 @@ import pytest
 from seed_rows import sections
 
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_livestock_extension"
-REPO = pathlib.Path(__file__).resolve().parents[2]
 
 SPEC = importlib.util.spec_from_file_location("lr_animal_sex", ROOT / "register_domain" / "services" / "animal_sex.py")
 sex = importlib.util.module_from_spec(SPEC)
@@ -69,12 +68,3 @@ def test_sex_dropdowns_read_the_master_data_list(key):
 def test_female_only_ear_tag_filters_use_the_list_code():
     text = str(sections())
     assert "SEX_FEMALE" in text and "'value': 'FEMALE'" not in text
-
-
-def test_the_migration_converts_animals_and_events_but_not_farmers():
-    text = (REPO / "docker" / "db-seed" / "migrations" / "0013_animal_sex_codes.sql").read_text(encoding="utf-8")
-    for table in ("g2p_register_animals", "g2p_register_history_animals", "g2p_intake_form_animals",
-                  "g2p_register_vital_events", "g2p_register_history_vital_events", "g2p_intake_form_vital_events"):
-        assert f"UPDATE {table} SET" in text
-    assert "farmers" not in re.sub(r"^--.*$", "", text, flags=re.M)
-    assert "'041a9f79-2142-548a-a15b-a4c76fc9f6f7', '76811bf6-07df-5ed4-9466-13b782f627fe'" in text
