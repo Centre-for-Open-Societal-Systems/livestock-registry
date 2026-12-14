@@ -37,6 +37,8 @@ from .domain_validation_utils import (
 )
 from .domain_validation_utils import get_animal_species_and_birth_date
 from .vaccination_status_service import sync_animal_vaccination_status
+from .ear_tag_check import EarTagExistsMixin
+from .event_intake_check import EventIntakeCheckMixin
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -56,7 +58,7 @@ _REQUIRED_FIELDS = {
 }
 
 
-class G2PRegisterDomainServiceVaccination(AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceVaccination(EventIntakeCheckMixin, EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields
@@ -90,16 +92,6 @@ class G2PRegisterDomainServiceVaccination(AuditSnapshotMixin, G2PRegisterDomainS
         for field, label in _REQUIRED_FIELDS.items():
             if is_blank(record.get(field)):
                 validation_error(f"Please provide the {label} before saving the record.")
-
-    async def _validate_ear_tag_exists(self, record: dict, application_reference: str | None = None) -> None:
-        value = normalize_event_ear_tag(record)
-        if value is None:
-            return
-        if not await ear_tag_exists(value, application_reference=application_reference):
-            validation_error(
-                f"No animal with ear tag {str(value).strip()} in this form or the register. "
-                "Add it under Livestock details first, or check for a typo."
-            )
 
     def _validate_not_in_future(self, record: dict, field: str) -> None:
         value = parse_date(record.get(field))
@@ -380,12 +372,3 @@ class G2PRegisterDomainServiceVaccination(AuditSnapshotMixin, G2PRegisterDomainS
                     f"Vaccine '{vaccine_label}' for animal '{ear_tag_id}' on {on} "
                     "is already recorded."
                 )
-
-    async def post_intake_upsert(self, rows: list, session) -> None:
-        """Scoped ear-tag check (see ensure_ear_tags_belong_to_submission)
-        and the intake-side duplicate check: only here do the rows carry the
-        submission they belong to, which the search must leave out."""
-        await ensure_ear_tags_belong_to_submission(rows)
-        await self._validate_no_duplicate_events(
-            intake_rows_as_records(rows), search=("intake",), exclude_submission_ids=submission_ids_of(rows)
-        )

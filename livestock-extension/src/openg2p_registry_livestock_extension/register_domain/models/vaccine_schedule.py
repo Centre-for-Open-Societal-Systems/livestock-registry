@@ -12,6 +12,7 @@ from sqlalchemy import Boolean, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..services import G2PRegisterDomainServiceVaccineSchedule
+from .intake_parent_link import IntakeParentLinkMixin
 
 
 class G2PVaccineSchedule:
@@ -42,19 +43,8 @@ class G2PRegisterHistoryVaccineSchedule(G2PRegisterHistory, G2PVaccineSchedule):
 
 
 # All Intake Form classes should have the prefix G2PIntakeForm
-class G2PIntakeFormVaccineSchedule(G2PIntakeForm, G2PRegister, G2PVaccineSchedule):
+class G2PIntakeFormVaccineSchedule(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister, G2PVaccineSchedule):
     __tablename__ = "g2p_intake_form_vaccine_schedules"
-
-    async def get_link_internal_record_id(self, session):
-        from .livestock import G2PIntakeFormLivestock
-        result = await session.execute(
-            select(G2PIntakeFormLivestock).where(
-                G2PIntakeFormLivestock.submission_id == self.submission_id
-            )
-        )
-        livestock = result.scalars().first()
-        if livestock:
-            self.link_internal_record_id = livestock.internal_record_id
 
     def get_search_text_fields(self) -> str:
         """Return vaccine schedule fields used to build search_text."""
