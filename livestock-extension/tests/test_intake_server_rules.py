@@ -225,7 +225,8 @@ def test_a_tag_nobody_uses_passes():
 def test_an_event_for_an_unknown_tag_says_where_it_looked():
     module = importlib.import_module(SERVICES + "g2p_register_domain_service_vaccination")
     service = object.__new__(module.G2PRegisterDomainServiceVaccination)
-    with patch.object(module, "ear_tag_exists", AsyncMock(return_value=False)):
+    check = importlib.import_module(SERVICES + "ear_tag_check")
+    with patch.object(check, "ear_tag_exists", AsyncMock(return_value=False)):
         with pytest.raises(G2PRegistryException) as caught:
             run(service._validate_ear_tag_exists({"ear_tag_id": "ET9999999999"}, None))
     assert caught.value.message == (
