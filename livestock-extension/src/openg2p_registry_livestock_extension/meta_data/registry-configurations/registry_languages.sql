@@ -1806,7 +1806,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "farmer_ingestion_intake": "Farmer ingestion intake",
  "household_household_tab": "Household",
  "livestock_farmer_lookup": "Farmer lookup",
- "livestock_livestock_tab": "Livestock",
+ "livestock_livestock_tab": "Farmer and holding",
  "registry.change_request": "Change request",
  "validation_fayda_fan_id": "Fayda FAN: enter exactly 16 digits, spaces allowed. For a 12-digit FIN use the Fayda FIN field.",
  "farmer_household_members": "Household members",
