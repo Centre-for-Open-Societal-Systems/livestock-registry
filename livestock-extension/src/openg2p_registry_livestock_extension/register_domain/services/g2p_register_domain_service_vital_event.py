@@ -42,6 +42,7 @@ from .domain_validation_utils import (
     submission_ids_of,
     live_rows,
 )
+from .ear_tag_check import EarTagExistsMixin
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -63,7 +64,7 @@ _REQUIRED_FIELDS = {
 }
 
 
-class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields
@@ -137,16 +138,6 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
             return
         if is_blank(record.get("disease_type")):
             validation_error("Please provide the disease before saving the record.")
-
-    async def _validate_ear_tag_exists(self, record: dict, application_reference: str | None = None) -> None:
-        value = normalize_event_ear_tag(record)
-        if value is None:
-            return
-        if not await ear_tag_exists(value, application_reference=application_reference):
-            validation_error(
-                f"No animal with ear tag {str(value).strip()} in this form or the register. "
-                "Add it under Livestock details first, or check for a typo."
-            )
 
     def _validate_not_in_future(self, record: dict, field: str) -> None:
         value = parse_date(record.get(field))
