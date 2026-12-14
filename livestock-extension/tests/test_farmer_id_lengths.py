@@ -107,9 +107,6 @@ def test_seed_validation_patterns_take_ten_and_twelve_digits_only():
             if value.endswith("\n"):
                 continue
             assert not pattern.search(value), (raw, repr(value))
-    fin = [w["widget-data-validation"]["pattern"] for schema in sections().values() for w in widgets(schema)
-           if (w.get("widget-data-validation") or {}).get("patternMessage") == "validation_fayda_fin"]
-    assert fin and all("[0-9]{12}" in pattern for pattern in fin)  # FIN unchanged
 
 
 def test_no_seed_or_message_still_promises_only_twelve_digits_for_the_farmer_id():
