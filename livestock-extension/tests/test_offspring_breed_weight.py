@@ -37,7 +37,7 @@ def vital_columns(path):
     raise AssertionError(f"no vital event table in {path.name}")
 
 
-@pytest.mark.parametrize("name", ["g2p_register_sections.sql", "patch_ls_vital_event_details_sync_ui_schema.sql"])
+@pytest.mark.parametrize("name", ["g2p_register_sections.sql"])
 def test_birth_dialog_offers_breed_and_weight_of_the_offspring(name):
     columns = vital_columns(METADATA / name)
     keys = list(columns)

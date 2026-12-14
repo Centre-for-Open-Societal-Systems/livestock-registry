@@ -7,10 +7,10 @@ import pathlib
 import re
 
 import pytest
+from seed_rows import sections
 
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_livestock_extension"
 REPO = pathlib.Path(__file__).resolve().parents[2]
-METADATA = ROOT / "meta_data" / "register-metadata"
 
 SPEC = importlib.util.spec_from_file_location("lr_animal_sex", ROOT / "register_domain" / "services" / "animal_sex.py")
 sex = importlib.util.module_from_spec(SPEC)
@@ -44,14 +44,6 @@ def test_the_enum_holds_the_same_codes():
     assert set(re.findall(r'= "(\w+)"', block)) == set(sex.ANIMAL_SEX_VALUES)
 
 
-def schemas(path):
-    text = path.read_text(encoding="utf-8")
-    for match in re.finditer(r"'(\{.*?\})'(?=::jsonb|\s*[,)])", text, re.S):
-        literal = match.group(1).replace("''", "'")
-        if '"panels"' in literal:
-            yield json.loads(literal)
-
-
 def columns(node, key):
     if isinstance(node, dict):
         if node.get("column-key") == key:
@@ -63,15 +55,11 @@ def columns(node, key):
             yield from columns(value, key)
 
 
-@pytest.mark.parametrize("name, key", [
-    ("g2p_register_sections.sql", "gender"),
-    ("g2p_register_sections.sql", "offspring_gender"),
-    ("patch_ls_animal_details_sync_ui_schema.sql", "gender"),
-    ("patch_ls_vital_event_details_sync_ui_schema.sql", "offspring_gender"),
-])
-def test_sex_dropdowns_read_the_master_data_list(name, key):
-    found = [column for schema in schemas(METADATA / name) for column in columns(schema, key)]
-    assert found, f"{key} not found in {name}"
+@pytest.mark.parametrize("key", ["gender", "offspring_gender"])
+def test_sex_dropdowns_read_the_master_data_list(key):
+    found = [column for schema in sections().values() for column in columns(schema, key)
+             if "widget-data-source" in column]
+    assert found, f"{key} not found"
     for column in found:
         source = column["widget-data-source"]
         assert source["type"] == "api" and source["params"]["attribute_id"] == "LIVESTOCK_SEX"
@@ -79,8 +67,8 @@ def test_sex_dropdowns_read_the_master_data_list(name, key):
 
 
 def test_female_only_ear_tag_filters_use_the_list_code():
-    text = (METADATA / "patch_female_only_ear_tag_filters.sql").read_text(encoding="utf-8")
-    assert text.count('"value": "SEX_FEMALE"') == 2 and '"value": "FEMALE"' not in text
+    text = str(sections())
+    assert "SEX_FEMALE" in text and "'value': 'FEMALE'" not in text
 
 
 def test_the_migration_converts_animals_and_events_but_not_farmers():

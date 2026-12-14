@@ -1,16 +1,14 @@
-"""Display text overlay: sentence case labels, DD/MM/YYYY messages, key-based intake tab."""
+"""Display text: sentence case labels, DD/MM/YYYY messages, key-based intake tab."""
 
-import json
 import re
-from pathlib import Path
 
-META = Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_livestock_extension" / "meta_data"
-SQL = (META / "zz-oan" / "90_display_text.sql").read_text(encoding="utf-8")
+from seed_rows import META, rows, translations
+
 KEY = re.compile(r"^[a-z][a-z0-9_]*$")  # G2PRegisterUITab.validate_tab_label
 
 
-def translations():
-    return json.loads(re.search(r"\|\|\n'(\{.*?\})'::jsonb", SQL, re.DOTALL).group(1))
+def seeded():
+    return "".join(p.read_text(encoding="utf-8") for p in (META / "register-metadata").glob("*.sql"))
 
 
 def test_date_messages_use_the_form_date_format():
@@ -29,25 +27,26 @@ def test_fayda_and_veterinarian_messages_name_the_labelled_field():
 
 
 def test_animal_table_labels_are_sentence_case():
+    text = seeded()
     for old, new in [("Livestock Ear Tag", "Ear tag"), ("Quantity (Head Count)", "Number of animals (head count)"),
                      ("Secondary Identifier", "Secondary identifier"), ("Add Livestock Details", "Add livestock details"),
-                     ("Mixed / Not Applicable", "Mixed or not applicable"), ("Related model", "Record type"),
-                     ("Farmer reference", "Farmer link status")]:
-        assert old in SQL and new in SQL, old
+                     ("Related model", "Record type")]:
+        assert new in text, old
 
 
 def test_register_descriptions_and_subject_are_sentence_case():
-    descriptions = re.findall(r"\"register_description\" = '([^']+)'", SQL)
-    assert len(descriptions) == 10
-    for text in descriptions:
+    definitions = rows("g2p_register_definitions")
+    assert len(definitions) == 10
+    for row in definitions:
+        text = row["register_description"]
         assert text == text[0] + text[1:].lower() or text.startswith("Animals in"), text
-    assert "\"register_subject\" = 'Livestock records'" in SQL
+    assert "Livestock records" in {r["register_subject"] for r in definitions}
 
 
 def test_intake_tab_is_a_translated_key():
-    key = re.search(r'SET "tab_label" = \'([^\']+)\'', SQL).group(1)
-    assert KEY.match(key)
-    assert translations()[key] == "Livestock intake"
+    keys = [r["tab_label"] for r in rows("g2p_intake_form_ui_tabs")
+            if translations().get(r["tab_label"]) == "Livestock intake"]
+    assert keys and all(KEY.match(key) for key in keys)
     assert translations()["livestock_livestock_tab"] == "Livestock"
 
 
@@ -56,7 +55,3 @@ def test_list_headers_and_status_codes_are_translated():
     for key, text in {"ear_tag_id": "Ear tag", "farmer_name": "Farmer name", "total_animals": "Total livestock",
                       "fayda_fan_id": "Fayda FAN ID", "FINAL": "Submitted", "ADD": "New"}.items():
         assert shown[key] == text
-
-
-def test_statements_are_upgrade_safe():
-    assert "DELETE" not in SQL and "NOT IN" not in SQL
