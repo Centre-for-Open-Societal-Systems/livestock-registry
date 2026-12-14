@@ -47,7 +47,13 @@ def test_intake_tab_is_a_translated_key():
     keys = [r["tab_label"] for r in rows("g2p_intake_form_ui_tabs")
             if translations().get(r["tab_label"]) == "Livestock intake"]
     assert keys and all(KEY.match(key) for key in keys)
-    assert translations()["livestock_livestock_tab"] == "Livestock"
+    assert translations()["livestock_livestock_tab"] == "Farmer and holding"
+
+
+def test_record_tabs_have_different_names():
+    """G2R-841: the farmer/holding tab and the animals tab were both "Livestock"."""
+    shown = translations()
+    assert shown["livestock_livestock_tab"] != shown["livestock_animal_tab"]
 
 
 def test_list_headers_and_status_codes_are_translated():
