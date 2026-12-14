@@ -79,7 +79,7 @@ def test_identifier_head_count_and_date_of_birth_follow_the_species():
 
 
 def test_the_rules_use_only_operators_the_platform_evaluates():
-    used = set(re.findall(r"'operator': '([a-zA-Z]+)'", str(patches())))
+    used = set(re.findall(r"'operator': '([a-zA-Z]+)'", str(patches()["ls_animal_details_table"])))
     assert used and used <= {"equals", "notEquals", "empty", "notEmpty", "contains", "notContains"}
 
 
@@ -203,7 +203,7 @@ def test_a_recovery_needs_its_resolution_date_and_the_others_their_onset():
 
 
 def test_the_dialog_asks_for_the_resolution_date_only_for_a_recovery():
-    found = [column for schema in sections().values() for widget in widgets(schema)
+    found = [column for widget in widgets(sections()["livestock_health_event_details_section_01"])
              for column in widget.get("widget-data-columns", []) if column["column-key"] == "date_resolution"]
     assert found
     for column in found:

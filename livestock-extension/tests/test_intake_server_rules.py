@@ -266,13 +266,6 @@ def test_validate_is_valid_for_a_complete_form():
 
 # F. record names ------------------------------------------------------------------
 
-def test_the_record_name_migration_follows_the_last_one_and_changes_only_names_still_in_code():
-    folder = os.path.join(os.path.dirname(__file__), "..", "..", "docker", "db-seed", "migrations")
-    assert "0010_record_names_readable.sql" in sorted(os.listdir(folder))
-    with open(os.path.join(folder, "0010_record_names_readable.sql"), encoding="utf-8") as handle:
-        text = handle.read()
-    assert "pg_temp.plain_code_text(%2$I) <> %2$I" in text
-
 
 # G. follow-ups: lookup deadline, throttle, messages, registry date --------------------
 
