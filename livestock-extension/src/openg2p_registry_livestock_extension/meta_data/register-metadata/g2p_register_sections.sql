@@ -176,7 +176,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Weight (kg)",
          "widget-readonly": false,
          "widget-data-path": "weight",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 3, "thousandSeparator": ","}
         },
         {
          "widget": "date",
@@ -1946,7 +1946,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Birth Weight (kg)",
          "widget-readonly": false,
          "widget-data-path": "offspring_weight",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 3, "thousandSeparator": ","},
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "value": "BIRTH", "operator": "equals"}}]
          }
