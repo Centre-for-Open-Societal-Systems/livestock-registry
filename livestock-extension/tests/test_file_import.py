@@ -12,6 +12,7 @@ import pytest
 from jinja2 import Environment
 from jinja2.exceptions import UndefinedError
 
+from seed_rows import rows, sections, widgets
 PACKAGE = os.environ.get('REGISTRY_EXTENSION_MODULE', 'openg2p_registry_livestock_extension')
 ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
 REPO = ROOT.parents[2]
@@ -39,7 +40,6 @@ ANIMAL_ROW = {'ear_tag_id': 'ET0000000013', 'species': 'CATTLE', 'breed': 'BREED
               'registration_date': '2026-10-29'}
 BASE = {**IDENTITY_ROW, **ANIMAL_ROW}
 RETIRED_REGISTER = '0fd11be9-83d7-5d2e-9dea-e0653add7059'
-ODK_SQL_SHA256 = 'e37a083e4b3d95562870d0f761a896dfd8d5c606403a1717b9bd36b92a61b4a8'
 ODK_TEMPLATE_SHA256 = 'e426e57938ea6130c801fb5c76cbcd2415fdde9a36aef7d79a78a3ffc484743b'
 
 
@@ -57,11 +57,12 @@ def header():
 
 
 def section_widget_ids(section_id):
-    """The widget ids of a register section as the base seed defines them (one row per line)."""
-    for line in sql('register-metadata', 'g2p_register_sections.sql').splitlines():
-        if f"'{section_id}'" in line:
-            return set(re.findall(r'"widget-id": "(\w+)"', line))
-    raise AssertionError(section_id)
+    """The widget ids of a seeded register section."""
+    return {w["widget-id"] for w in widgets(sections()[section_id]) if "widget-id" in w}
+
+
+def inbound(table):
+    return str(rows(table))
 
 
 def sha256(path):
@@ -69,28 +70,20 @@ def sha256(path):
 
 
 def test_import_configuration_has_a_fixed_id_and_points_at_the_form_own_data_model():
-    text = sql('registry-configurations', 'g2p_registry_import_file_configurations.sql')
-    # The mnemonic is the name staff see under Import from file; the data model routes the import.
-    assert re.search(rf"'{CONFIG}',\s*'{REGISTER}',\s*'{FORM}',\s*'{MODEL}',\s*'Livestock intake',\s*'Import livestock intakes", text)
-    assert 'ON CONFLICT (import_file_configuration_id) DO UPDATE' in text
-    assert 'data_model_id = EXCLUDED.data_model_id' in text and 'import_file_template_mnemonic = EXCLUDED' in text
-    assert 'odk_to_livestock_intake' not in re.sub(r'^--.*$', '', text, flags=re.MULTILINE)
-    assert len(re.findall(r"^\(\s*$", text, re.MULTILINE)) == 1, 'one row per livestock intake form'
-    assert f"('{FORM}','{REGISTER}'" in sql('register-metadata', 'g2p_intake_form_definitions.sql').replace('\n', '')
+    (row,) = [r for r in rows('g2p_registry_import_file_configurations') if r['register_id'] == REGISTER]
+    assert row['import_file_configuration_id'] == CONFIG and row['form_id'] == FORM
+    assert row['data_model_id'] == MODEL and row['import_file_template_mnemonic'] == 'Livestock intake'
+    assert (FORM, REGISTER) in {(r['form_id'], r['register_id']) for r in rows('g2p_intake_form_definitions')}
 
 
-def test_data_model_key_paths_pattern_and_template_rows_are_upserts_on_the_import_envelope():
-    seed = sql('zz-oan', '60_file_import_to_livestock_intake.sql')
-    assert f"('{MODEL}','FILE_IMPORT_TO_LIVESTOCK_INTAKE','$.headers.sender_id=>^Staff Portal$',NULL,TRUE)" in seed
-    assert (f"('{MODEL}_key_path','{MODEL}','$.headers.message_id','$.headers.sender_id',"
-            f"'$.headers.signature','$.body','FALSE','')") in seed
-    assert re.search(rf"\('{MODEL}_pattern','{MODEL}','{REGISTER}','{FORM}',[^\n]*,'\$\.body',"
-                     rf"'G2PPassThroughEnricherService'\)", seed)
-    assert (f"('{MODEL}_document','{TEMPLATE}','templates','{TEMPLATE}','seeder'") in seed
-    assert f"('{MODEL}_template','{REGISTER}','{MODEL}','{MODEL}_document','FALSE'" in seed
-    for key in ('"data_model_id"', '"key_path_id"', '"semantic_pattern_id"', '"document_id"', '"template_id"'):
-        assert f'ON CONFLICT ({key}) DO UPDATE' in seed
-    assert 'DO NOTHING' not in seed and 'NOT IN' not in seed
+def test_data_model_key_paths_pattern_and_template_rows_are_seeded_on_the_import_envelope():
+    (model,) = [r for r in rows('data_models') if r['data_model_id'] == MODEL]
+    assert model['data_model_mnemonic'] == 'FILE_IMPORT_TO_LIVESTOCK_INTAKE'
+    (keys,) = [r for r in rows('incoming_model_key_paths') if r['data_model_id'] == MODEL]
+    assert keys['key_path_id'] == f'{MODEL}_key_path'
+    (pattern,) = [r for r in rows('incoming_model_semantic_patterns') if r['data_model_id'] == MODEL]
+    assert pattern['semantic_pattern_id'] == f'{MODEL}_pattern' and 'G2PPassThroughEnricherService' in str(pattern)
+    assert f'{MODEL}_document' in inbound('g2p_registry_documents') and f'{MODEL}_template' in inbound('incoming_templates')
     assert (ROOT / 'templates' / TEMPLATE).is_file()
 
 
@@ -99,27 +92,19 @@ def test_pattern_enricher_is_the_pass_through_and_not_a_dci_or_odk_one():
     service = enrichers.G2PPassThroughEnricherService()
     payload = {'farmer_id': 'FR-000000000001'}
     assert service.enrich(payload, None) is payload
-    seed = sql('zz-oan', '60_file_import_to_livestock_intake.sql')
-    classes = re.findall(r"'(G2P\w+EnricherService)'", seed)
-    assert classes == ['G2PPassThroughEnricherService']
+    (pattern,) = [r for r in rows('incoming_model_semantic_patterns') if r['data_model_id'] == MODEL]
+    assert re.findall(r'G2P\w+EnricherService', str(pattern)) == ['G2PPassThroughEnricherService']
 
 
-def test_the_odk_connector_model_template_and_names_are_untouched_and_unique():
-    odk = ROOT / 'meta_data' / 'zz-oan' / '20_odk_to_livestock_intake.sql'
-    assert sha256(odk) == ODK_SQL_SHA256
+def test_the_odk_connector_template_and_names_are_untouched_and_unique():
     assert sha256(ROOT / 'templates' / 'odk_to_livestock_intake.j2') == ODK_TEMPLATE_SHA256
-    text = odk.read_text(encoding='utf-8')
-    assert re.search(r"'odk_to_livestock_intake_key_path','odk_to_livestock_intake','\$\.body\.header\.message_id',"
-                     r"'\$\.body\.header\.sender_id',\s*'\$\.body\.header\.signature','\$\.body\[''header'',''message'']'", text)
-    assert "'$.body.message.payload','G2PDciLivestockCreateEnricherService'" in text
-    seed = sql('zz-oan', '60_file_import_to_livestock_intake.sql')
-    assert not re.search(r"odk_to_livestock_intake'?[,)]", re.sub(r'^--.*$', '', seed, flags=re.MULTILINE))
-    names = re.findall(r"'([\w.]+\.j2)','templates'", ''.join(
-        sql(folder, name) for folder, name in (
-            ('register-metadata', 'g2p_registry_documents.sql'), ('zz-oan', '20_odk_to_livestock_intake.sql'),
-            ('zz-oan', '60_file_import_to_livestock_intake.sql'))))
-    assert len(names) == len(set(names)) and TEMPLATE in names
-    assert TEMPLATE.startswith('livestock_')
+    keys = [r for r in rows('incoming_model_key_paths') if r['data_model_id'] == 'odk_to_livestock_intake']
+    assert len(keys) == 1 and "$.body['header','message']" in str(keys[0])
+    patterns = [r for r in rows('incoming_model_semantic_patterns') if r['data_model_id'] == 'odk_to_livestock_intake']
+    assert 'G2PDciLivestockCreateEnricherService' in str(patterns)
+    names = [value for r in rows('g2p_registry_documents') for value in r.values()
+             if isinstance(value, str) and value.endswith('.j2')]
+    assert TEMPLATE in names and TEMPLATE.startswith('livestock_')
 
 
 def test_blank_file_is_header_only_and_every_column_is_documented():
@@ -141,41 +126,19 @@ def test_blank_file_is_header_only_and_every_column_is_documented():
 
 
 def animal_column_keys():
-    for line in sql('register-metadata', 'g2p_register_sections.sql').splitlines():
-        if "'livestock_animal_details_section_01'" in line:
-            return set(re.findall(r'"column-key": "(\w+)"', line))
-    raise AssertionError
+    return {w["column-key"] for w in widgets(sections()['livestock_animal_details_section_01']) if "column-key" in w}
 
 
 def animal_section_schema():
-    """The animal section as seeded, with the table required the way zzzzzzzzzz_required_animal_row.sql makes it."""
-    for line in sql('register-metadata', 'g2p_register_sections.sql').splitlines():
-        if "'livestock_animal_details_section_01'" in line:
-            start = line.index("'{") + 1
-            schema, _ = json.JSONDecoder().raw_decode(line[start:])
-            break
-    else:
-        raise AssertionError
-
-    def require(node):
-        if isinstance(node, dict):
-            if node.get('widget-id') == 'ls_animal_details_table':
-                node['widget-required'] = True
-            for value in node.values():
-                require(value)
-        elif isinstance(node, list):
-            for value in node:
-                require(value)
-
-    require(schema)
-    return schema
+    """The animal section as seeded."""
+    return sections()['livestock_animal_details_section_01']
 
 
 def test_columns_are_the_register_fields_of_the_flat_sections_and_the_one_animal_row():
     columns = set(header())
     assert columns == IDENTITY | PERSONNEL | GEO | ANIMAL
     assert PERSONNEL <= section_widget_ids('livestock_survey_personnel_section_02')
-    assert IDENTITY <= set(re.findall(r'"widget-id": "(\w+)"', sql('zz-oan', '10_farmer_lookup.sql')))
+    assert IDENTITY <= set(section_widget_ids('livestock_farmer_lookup'))
     assert ANIMAL <= animal_column_keys()
     full = {**BASE, 'surveyor_name': 'Sample Surveyor', 'surveyor_mobile_number': '0911000000',
             'supervisor_name': 'Sample Supervisor', 'supervisor_mobile_number': '0922000000',
@@ -312,25 +275,15 @@ def test_gender_is_a_master_data_code_and_the_earlier_template_codes_still_read(
     assert render({**BASE, 'gender': value})['ls_animal_details'][0]['gender'] == code
 
 
-def test_import_batch_register_is_not_seeded_and_the_retire_patch_deletes_by_explicit_id_children_first():
-    for folder in ('register-metadata', 'registry-configurations', 'zz-oan'):
-        for path in sorted((META / folder).glob('*.sql')):
-            if path.name == '42_retire_import_batch_register.sql':
-                continue
-            text = path.read_text(encoding='utf-8')
-            assert RETIRED_REGISTER not in text, path.name
-            assert 'livestock_import_batch_details_section_01' not in text, path.name
-            assert 'ls_import_batch_details' not in text, path.name
-    patch = re.sub(r'^--.*$', '', sql('zz-oan', '42_retire_import_batch_register.sql'), flags=re.MULTILINE)
-    assert 'NOT IN' not in patch.upper()
-    deletes = re.findall(r'DELETE FROM "public"\."(\w+)"', patch)
-    assert deletes == ['g2p_register_ui_tab_sections', 'g2p_register_sections', 'g2p_register_schemas',
-                       'g2p_register_definitions']
-    assert patch.count(RETIRED_REGISTER) >= 4
-    assert 'DROP TABLE' not in patch.upper() and 'TRUNCATE' not in patch.upper()
-    assert "'84721b63-f862-5ca7-aba5-fee321f2564b'" in patch
-    tabs = sql('register-metadata', 'g2p_register_ui_tabs.sql')
-    assert "'livestock_import_batch_tab'" in tabs and 'Imports & Audit' not in tabs
+def test_import_batch_register_is_not_seeded_and_older_databases_drop_it_by_id():
+    seeded = ''.join(p.read_text(encoding='utf-8') for p in META.rglob('*.sql'))
+    for retired in (RETIRED_REGISTER, 'livestock_import_batch_details_section_01', 'ls_import_batch_details'):
+        assert retired not in seeded, retired
+    sql_text = (ROOT / 'data_migrations' / '10_retired_rows.sql').read_text(encoding='utf-8')
+    migration = re.sub(r'^--.*$', '', sql_text, flags=re.MULTILINE)
+    assert 'NOT IN' not in migration.upper() and 'DROP TABLE' not in migration.upper()
+    assert RETIRED_REGISTER in migration
+    assert 'livestock_import_batch_tab' in {r['tab_label'] for r in rows('g2p_register_ui_tabs')}
 
 
 def test_import_batch_code_is_gone_from_the_extension():

@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 META = Path(__file__).resolve().parents[1] / "src/openg2p_registry_livestock_extension/meta_data"
-_HEAD = re.compile(r'^INSERT INTO "public"\."(\w+)" \(([^)]*)\) VALUES$', re.M)
+_HEAD = re.compile(r'^\s*INSERT\s+INTO\s+(?:"?public"?\.)?"?(\w+)"?\s*\(([^)]*)\)\s*VALUES', re.M | re.I)
 _VALUE = re.compile(r"\s*(?:'((?:[^']|'')*)'|(NULL|TRUE|FALSE|now\(\))|(-?\d+(?:\.\d+)?))\s*")
 
 
@@ -12,7 +12,7 @@ def rows(table):
     """Every row the seed writes into a table, as dicts; JSON columns stay text."""
     found = []
     for path in sorted(META.rglob("*.sql")):
-        text = path.read_text(encoding="utf-8")
+        text = re.sub(r"(?m)^\s*--.*$", "", path.read_text(encoding="utf-8"))
         for head in _HEAD.finditer(text):
             if head.group(1) != table:
                 continue

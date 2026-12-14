@@ -2,6 +2,7 @@
 
 import importlib
 import os
+from seed_rows import sections, widgets
 
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_livestock_extension")
 rf = importlib.import_module(PACKAGE + ".required_fields")
@@ -179,19 +180,10 @@ def test_messages_never_show_underscores_or_hyphens_from_keys():
     assert "_" not in text and "-" not in text
 
 
-def test_the_animal_row_overlay_sorts_after_every_file_that_rewrites_the_section():
-    from pathlib import Path
-
-    meta = Path(rf.__file__).parent / "meta_data"
-    overlay = meta / "register-metadata/zzzzzzzzzz_required_animal_row.sql"
-    assert sorted((meta / "register-metadata").glob("*.sql"))[-1] == overlay
-    # Files outside register-metadata that sort after it never touch the animal section.
-    for path in (p for p in sorted(meta.rglob("*.sql")) if p > overlay):
-        if path.parent.name == "registry-configurations":
-            continue
-        assert "livestock_animal_details_section_01" not in path.read_text(encoding="utf8"), path.name
-    text = overlay.read_text(encoding="utf8")
-    assert "'ls_animal_details_table'" in text and "RAISE EXCEPTION" in text
+def test_the_animal_table_is_seeded_as_required():
+    (table_widget,) = [w for w in widgets(sections()["livestock_animal_details_section_01"])
+                       if w.get("widget-id") == "ls_animal_details_table"]
+    assert table_widget["widget-required"] is True
 
 
 def test_an_intake_without_an_animal_row_is_refused_once_the_table_is_required():

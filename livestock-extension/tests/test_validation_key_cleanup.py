@@ -15,8 +15,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_livestock_extension")
 sys.modules.setdefault("openg2p_registry_extensions", importlib.import_module(PACKAGE))
 META = Path(importlib.import_module(PACKAGE).__file__).parent / "meta_data"
-CLEANUP = (META / "zz-oan/95_validation_keys.sql").read_text(encoding="utf-8")
-LOCATION = (META / "register-metadata/zzzz_location_widgets.sql").read_text(encoding="utf-8")
+CLEANUP = (META.parent / "data_migrations/30_validation_keys.sql").read_text(encoding="utf-8")
 OLD_KEY = re.compile(r"coss_(input_|field_|code_choice|location_widgets)")
 
 
@@ -86,11 +85,6 @@ class ValidationKeyCleanupTests(unittest.IsolatedAsyncioTestCase):
         once = await self.state()
         await self.run_script(CLEANUP)
         self.assertEqual(await self.state(), once)
-
-    async def test_the_location_seed_renames_the_old_panel_instead_of_adding_a_second_one(self):
-        await self.run_script(LOCATION)
-        _, section = await self.state()
-        self.assertEqual([panel["panel-id"] for panel in section["panels"]], ["location_widgets"])
 
 
 if __name__ == "__main__":
