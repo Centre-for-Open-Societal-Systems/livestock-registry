@@ -6,6 +6,10 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Removed
+
+- Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
+
 ### Added
 
 - Staff portal roles approve through the workflow engine: Data Validator (change requests) or Intake Validator
