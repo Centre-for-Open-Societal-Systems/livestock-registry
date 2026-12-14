@@ -110,6 +110,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Ear tag",
          "widget-readonly": false,
          "widget-required": false,
+         "widget-data-placeholder": "e.g. ET0000000123",
          "widget-data-path": "ear_tag_id",
          "widget-data-options": {
           "actions": [
@@ -464,6 +465,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-required": false,
+         "widget-data-placeholder": "e.g. ET0000000123",
          "widget-data-path": "ear_tag_id",
          "widget-placeholder": "ET followed by 10 digits, for example ET0000000123",
          "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "ear_tag_id", "operator": "empty"}}]},
@@ -773,6 +775,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-required": false,
+         "widget-data-placeholder": "e.g. ET0000000123",
          "widget-data-path": "ear_tag_id",
          "widget-placeholder": "ET followed by 10 digits, for example ET0000000123",
          "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "ear_tag_id", "operator": "empty"}}]},
@@ -1202,6 +1205,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Old ear tag",
          "widget-readonly": false,
          "widget-required": true,
+         "widget-data-placeholder": "e.g. ET0000000123",
          "widget-data-path": "ear_tag_id",
          "widget-placeholder": "ET followed by 10 digits, for example ET0000000123"
         },
@@ -1229,6 +1233,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "New ear tag",
          "widget-readonly": false,
          "widget-required": true,
+         "widget-data-placeholder": "e.g. ET0000000123",
          "widget-data-path": "new_ear_tag_id",
          "widget-placeholder": "ET followed by 10 digits, for example ET0000000123"
         },
@@ -1335,6 +1340,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-label": "DA mobile number",
        "widget-readonly": false,
        "widget-required": false,
+       "widget-data-placeholder": "e.g. 0911223344 or +251911223344",
        "widget-data-path": "997676d3-7008-59f9-b23e-613ad79bbb08.surveyor_mobile_number"
       }
      ],
@@ -1363,6 +1369,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-label": "Supervisor mobile number",
        "widget-readonly": false,
        "widget-required": false,
+       "widget-data-placeholder": "e.g. 0911223344 or +251911223344",
        "widget-data-path": "997676d3-7008-59f9-b23e-613ad79bbb08.supervisor_mobile_number"
       }
      ],
@@ -1408,6 +1415,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-required": false,
+         "widget-data-placeholder": "e.g. ET0000000123",
          "widget-data-path": "ear_tag_id",
          "widget-placeholder": "ET followed by 10 digits, for example ET0000000123",
          "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "ear_tag_id", "operator": "empty"}}]},
@@ -1658,6 +1666,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-required": false,
+         "widget-data-placeholder": "e.g. ET0000000123",
          "widget-data-path": "ear_tag_id",
          "widget-placeholder": "ET followed by 10 digits, for example ET0000000123",
          "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "ear_tag_id", "operator": "empty"}}]},
@@ -2048,6 +2057,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-label": "Farmer ID",
        "widget-readonly": false,
        "widget-required": false,
+       "widget-data-placeholder": "FR- followed by 10 digits (or 12 for older IDs)",
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.farmer_id",
        "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"}
       },
@@ -2058,6 +2068,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-label": "Fayda FAN ID",
        "widget-readonly": false,
        "widget-required": false,
+       "widget-data-placeholder": "e.g. 1234 5678 9012 3456",
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.fayda_fan_id",
        "widget-data-validation": {"pattern": "^\\s*[0-9](?:\\s*[0-9]){15}\\s*$", "patternMessage": "validation_fayda_fan_id"}
       },
@@ -2158,6 +2169,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-label": "Mobile number",
        "widget-readonly": false,
        "widget-required": false,
+       "widget-data-placeholder": "e.g. 0911223344 or +251911223344",
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.mobile_number"
       },
       {
