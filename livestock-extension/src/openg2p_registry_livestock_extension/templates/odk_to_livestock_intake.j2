@@ -165,6 +165,11 @@
 
 {% set fayda_val = f.get('fayda_id') or d.get('fayda_id') or f.get('fayda_fin') or f.get('fayda_fan_id') or d.get('fayda_fin') or d.get('fayda_fan_id') or '' %}
 {% set farmer_id_val = f.get('farmer_id') or d.get('farmer_id') or '' %}
+{# The Farmer group requires both first and last name. Older payloads may lack them. #}
+{% set first_name = (f.get('first_name') or '') | trim %}
+{% set middle_name = (f.get('middle_name') or '') | trim %}
+{% set last_name = (f.get('last_name') or '') | trim %}
+{% set farmer_name = [first_name, middle_name, last_name] | reject('equalto', '') | join(' ') if f.get('farmer_id') and first_name and last_name else '' %}
 {% set submission_date = f.get('registration_date') or sys.get('submissionDate') or (d.get('start', '').split('T')[0]) or '' %}
 
 {% set surveyor_name_val = sp.get('surveyor_name') or sys.get('submitterName') or '' %}
@@ -185,7 +190,11 @@
   ],
   "livestock_farmer_lookup": [
     {
+      {% if farmer_name %}
+      "farmer_name": {{ farmer_name | tojson }},
+      {% else %}
       "record_name": {{ farmer_id_val | tojson }},
+      {% endif %}
       "farmer_id": {{ farmer_id_val | tojson }},
       "fayda_fin": {{ (fayda_val if fayda_val | length == 12 else none) | tojson }},
       "fayda_fan_id": {{ (fayda_val if fayda_val and fayda_val | length != 12 else none) | tojson }},
@@ -197,7 +206,9 @@
   ],
   "ls_livestock_location": [
     {
+      {% if not farmer_name %}
       "record_name": {{ farmer_id_val | tojson }},
+      {% endif %}
       "farmer_id": {{ farmer_id_val | tojson }},
       "fayda_fin": {{ (fayda_val if fayda_val | length == 12 else none) | tojson }},
       "fayda_fan_id": {{ (fayda_val if fayda_val and fayda_val | length != 12 else none) | tojson }},

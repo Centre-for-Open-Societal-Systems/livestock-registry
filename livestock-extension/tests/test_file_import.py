@@ -42,7 +42,7 @@ ANIMAL_ROW = {'ear_tag_id': 'ET0000000013', 'species': 'CATTLE', 'breed': 'BREED
               'registration_date': '2026-10-29'}
 BASE = {**IDENTITY_ROW, **ANIMAL_ROW}
 RETIRED_REGISTER = '0fd11be9-83d7-5d2e-9dea-e0653add7059'
-ODK_TEMPLATE_SHA256 = 'e426e57938ea6130c801fb5c76cbcd2415fdde9a36aef7d79a78a3ffc484743b'
+ODK_TEMPLATE_SHA256 = '1d08824297175f8a8c461360f326fade223a6acefb19050738ebd4a37542e127'
 
 
 def sql(folder, name):
