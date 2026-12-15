@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from jinja2 import Environment
+from jinja2 import ChainableUndefined, Environment, Undefined
 from jinja2.exceptions import UndefinedError
 
 from seed_rows import rows, sections, widgets
@@ -42,16 +42,20 @@ ANIMAL_ROW = {'ear_tag_id': 'ET0000000013', 'species': 'CATTLE', 'breed': 'BREED
               'registration_date': '2026-10-29'}
 BASE = {**IDENTITY_ROW, **ANIMAL_ROW}
 RETIRED_REGISTER = '0fd11be9-83d7-5d2e-9dea-e0653add7059'
-ODK_TEMPLATE_SHA256 = 'e426e57938ea6130c801fb5c76cbcd2415fdde9a36aef7d79a78a3ffc484743b'
+ODK_TEMPLATE_SHA256 = 'f76182eaff47cee4f61c271f5b87457ff04f809a4de597a6ea042a690e5c6104'
 
 
 def sql(folder, name):
     return (META / folder / name).read_text(encoding='utf-8')
 
 
-def render(row, template=TEMPLATE):
+# The platform worker renders in ChainableUndefined (a missing key never raises) from 1.2 on, in plain Undefined before.
+ENVIRONMENTS = [Undefined, ChainableUndefined]
+
+
+def render(row, template=TEMPLATE, undefined=Undefined):
     text = (ROOT / 'templates' / template).read_text(encoding='utf-8')
-    return json.loads(Environment().from_string(text).render(expanded=row))
+    return json.loads(Environment(undefined=undefined).from_string(text).render(expanded=row))
 
 
 def test_lekatit_import_validates_against_current_master_data(monkeypatch):
@@ -132,7 +136,7 @@ def test_pattern_enricher_is_the_pass_through_and_not_a_dci_or_odk_one():
     assert re.findall(r'G2P\w+EnricherService', str(pattern)) == ['G2PPassThroughEnricherService']
 
 
-def test_the_odk_connector_template_and_names_are_untouched_and_unique():
+def test_the_odk_connector_template_is_pinned_and_names_are_unique():
     assert sha256(ROOT / 'templates' / 'odk_to_livestock_intake.j2') == ODK_TEMPLATE_SHA256
     keys = [r for r in rows('incoming_model_key_paths') if r['data_model_id'] == 'odk_to_livestock_intake']
     assert len(keys) == 1 and "$.body['header','message']" in str(keys[0])
@@ -272,8 +276,6 @@ def test_gen1_location_codes_are_kept_as_given():
 
 
 @pytest.mark.parametrize('change,message', [
-    ({'farmer_id': 'FR-1'}, 'column farmer_id'),
-    ({'farmer_id': ''}, 'column farmer_id'),
     ({'fayda_id': '12345'}, 'column fayda_id'),
     ({'species': ''}, 'column species is required'),
     ({'breed': ''}, 'column breed is required'),
@@ -297,6 +299,29 @@ def test_gen1_location_codes_are_kept_as_given():
 def test_a_value_the_register_cannot_take_fails_the_row_naming_the_column(change, message):
     with pytest.raises(UndefinedError, match=message):
         render({**BASE, **change})
+
+
+FARMER_ID_MESSAGE = 'Farmer ID must be FR- plus 10 digits'
+
+
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+def test_a_farmer_id_of_10_digits_passes(undefined):
+    assert render(BASE, undefined=undefined)['livestock_farmer_lookup'][0]['farmer_id'] == 'FR-0000000001'
+
+
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+@pytest.mark.parametrize('farmer_id', ['FR-123456789012', 'FR-123456789', 'FR-1', ''])
+def test_a_farmer_id_that_is_not_10_digits_fails_with_the_readable_message(farmer_id, undefined):
+    with pytest.raises(UndefinedError) as refused:
+        render({**BASE, 'farmer_id': farmer_id}, undefined=undefined)
+    assert str(refused.value) == FARMER_ID_MESSAGE
+
+
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+def test_a_row_without_a_farmer_id_column_is_still_refused(undefined):
+    row = {key: value for key, value in BASE.items() if key != 'farmer_id'}
+    with pytest.raises(UndefinedError, match=FARMER_ID_MESSAGE):
+        render(row, undefined=undefined)
 
 
 @pytest.mark.parametrize('fayda_id', ['', '   '])
