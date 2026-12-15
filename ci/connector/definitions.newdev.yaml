@@ -1,0 +1,80 @@
+# Connector definitions of the livestock-connector release in New Dev (namespace livestock), applied by the
+# post-install/post-upgrade hook Job (templates/definitions-job.yaml). Git is the source of truth:
+# every deploy creates or PATCHes these rows by name and subscribes the WebSub receivers at the hub.
+# Secret values are never here; secrets are named and read from Kubernetes Secrets.
+#
+# Pass after the release values:  -f livestock-connector.values.yaml -f definitions.newdev.yaml
+connectorDefinitions:
+  enabled: true
+  adminAuth:
+    enabled: true
+    tokenUrl: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+    clientId: registry-connector
+    # Read at run time with the Job's ServiceAccount (grant in ci/k8s/livestock-deploy-rbac.yaml).
+    clientSecret: {namespace: commons, name: registry-connector, key: client_secret}
+  # Rows to delete when present (by name). The Farmer-reference and farmer-profile receivers are
+  # retired: replaced by the receivers below (Farmer search answer and Farmer profile notice).
+  retired:
+    - Approved Farmer reference refresh v1
+    - Farmer registry farmer-profile changed v1 receiver
+  definitions:
+    - name: Farmer registry search response v1 receiver
+      # The Farmer Registry's answer to Livestock's asynchronous DCI search (POST /dci/async/search), published to
+      # Livestock's PARTNER topic. The answer is already signed by the Farmer Registry, so it is forwarded as it is
+      # (sign_registry_payload false) and the platform verifies that signature against partner
+      # PARTNER_FARMER_REGISTRY (oan-helm addons/commons-partners). Seeds: meta_data/register-metadata.
+      platform: internal_registry
+      transport_type: websub
+      data_model_mnemonic: FARMER_REGISTRY_SEARCH_RESPONSE_V1
+      g2p_sender_id: Live_stock_partner_internal
+      g2p_register_mnemonic: Farmer
+      auth_type: none
+      webhook_path_slug: farmer-registry-search-response-v1
+      webhook_verifier: hmac_sha256
+      webhook_secret_from: {secret: farmer-search-response-websub-v1, key: hmac-secret, generate: true}
+      source_config:
+        hub_url: http://commons-services-websub.commons.svc.cluster.local
+        callback_url: http://livestock-connector-api.livestock.svc.cluster.local:80/webhook/by-slug/farmer-registry-search-response-v1
+        topics: [farmer-registry.search-response.livestock.v1]
+        websub_content_envelope: true
+        sign_registry_payload: false
+    - name: Farmer registry farmer profile v1 receiver
+      # The Farmer Registry's notice of an approved farmer change with the farmer's profile
+      # (farmer-registry.farmer-profile.v1). The notice is not signed by the sender, so the connector wraps and
+      # signs it (sign_registry_payload true). The Farmer Registry publishes it only when its topic is enabled
+      # (seeded inactive: no consent check per request, no sender signature). Seeds: meta_data/register-metadata.
+      platform: internal_registry
+      transport_type: websub
+      data_model_mnemonic: FARMER_REGISTRY_FARMER_PROFILE_V1
+      g2p_sender_id: Live_stock_partner_internal
+      g2p_register_mnemonic: Farmer
+      auth_type: none
+      webhook_path_slug: farmer-registry-farmer-profile-v1
+      webhook_verifier: hmac_sha256
+      webhook_secret_from: {secret: farmer-profile-notice-websub-v1, key: hmac-secret, generate: true}
+      source_config:
+        hub_url: http://commons-services-websub.commons.svc.cluster.local
+        callback_url: http://livestock-connector-api.livestock.svc.cluster.local/webhook/by-slug/farmer-registry-farmer-profile-v1
+        topics: [farmer-registry.farmer-profile.v1]
+        websub_content_envelope: true
+        sign_registry_payload: true
+      validation_schema: {"type": "object", "required": ["event_id", "event_type", "farmer_id", "farmer_reference"]}
+    - name: Livestock ODK Central
+      platform: odk_central
+      transport_type: odk_central
+      data_model_mnemonic: ODK_TO_LIVESTOCK_INTAKE
+      g2p_sender_id: Livestock
+      g2p_register_mnemonic: Livestock
+      auth_type: odk_session
+      # Existing credentials stay in place until this Secret exists (email, password).
+      auth_secret_from:
+        email: {secret: livestock-odk-central-credentials, key: email}
+        password: {secret: livestock-odk-central-credentials, key: password}
+      source_config:
+        base_url: https://odk-central.development.oanstaging.com
+        project_id: 6
+        form_id: livestock_registry
+        resolve_nav_links: true
+        strict_incremental: false
+        incremental_mode: timestamp
+        page_size: 100

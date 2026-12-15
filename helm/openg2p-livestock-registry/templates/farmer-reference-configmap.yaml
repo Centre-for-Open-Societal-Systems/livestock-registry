@@ -1,0 +1,25 @@
+{{- if .Values.farmerReference.enabled }}
+{{/*
+Farmer lookup: Livestock checks the farmer named on an intake with a signed,
+consent-enforced DCI search of the Farmer Registry and links the record by Farmer ID.
+The extension reads its configuration from REGISTRY_FARMER_REFERENCE_* and from files
+only: this ConfigMap carries the server-owned record contract and the Farmer partner
+API's response-signing public key. The Livestock lookup signing key stays in a Secret.
+Mount both read-only on the staff API (registry.<component>.extraVolumes); the
+extension refuses to start a lookup when any file is missing.
+*/}}
+{{- $v := .Values.farmerReference }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-farmer-reference
+  labels:
+    app.kubernetes.io/name: farmer-reference
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  record-contract.json: |
+    {{- toPrettyJson $v.recordContract | nindent 4 }}
+  source-public-key.pem: |
+    {{- required "farmerReference.sourcePublicKey is required: the Farmer partner API's DCI response-signing public key (PEM)" $v.sourcePublicKey | trim | nindent 4 }}
+{{- end }}
