@@ -4,6 +4,7 @@ from openg2p_registry_core.models import G2PRegisterChangeRequest
 from openg2p_registry_core.services import G2PRegisterDomainService
 
 from ...farmer_reference.profile import FarmerReferenceError, normalize_uid
+from ...master_data_lists import geo_chain
 from sqlalchemy import select
 
 from .local_date import local_today
@@ -87,6 +88,14 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
             self._validate_mobile_number(record, "surveyor_mobile_number")
             self._validate_mobile_number(record, "supervisor_mobile_number")
             self._validate_not_in_future(record, "registration_date")
+            kebele_id = record.get("kebele_id")
+            if kebele_id and record.get("edit_action") != "DELETE":
+                chain = await geo_chain(kebele_id)
+                if not chain or (chain[-1].get("level_mnemonic") or "").casefold() != "kebele":
+                    validation_error(
+                        "Kebele: the supplied code could not be verified in Master Data. "
+                        "Use the current Kebele code and try again."
+                    )
 
     def _validate_farmer_id(self, record: dict) -> None:
         validate_farmer_id(record)
