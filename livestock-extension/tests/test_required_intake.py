@@ -140,7 +140,7 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
         return caught.exception.message
 
     async def fill_form(self, submission_id="s1"):
-        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-000000000001",
+        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-0000000001",
                                     "fayda_fin": "001234567890"}], submission_id)
         await self.save("location", [{"internal_record_id": "root", "kebele": "Kebele 01"}], submission_id)
         await self.save("animals", [{"species": "CATTLE", "breed": "BORAN"}], submission_id)
@@ -209,7 +209,7 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
         # The person filled the lookup and the location and pressed Submit; the animals
         # section was never opened, so its (optional) table is fine, but a row saved
         # earlier with a gap is not.
-        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-000000000001",
+        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-0000000001",
                                     "fayda_fin": "001234567890"}])
         await self.save("location", [{"internal_record_id": "root", "kebele": "Kebele 01"}])
         self.service.rows[("s1", ANIMALS)] = {"a": {"species": "CATTLE"}}
@@ -234,7 +234,7 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
         for ids in ({"fayda_fin": "001234567890"}, {"fayda_fan_id": "1234567890123456"},
                     {"fayda_fin": None, "fayda_fan_id": ""}):
             service = Service()
-            service.rows[("s", ROOT)] = {"root": {"farmer_id": "FR-000000000001", **ids,
+            service.rows[("s", ROOT)] = {"root": {"farmer_id": "FR-0000000001", **ids,
                                                   "kebele": "Kebele 01"}}
             service.rows[("s", ANIMALS)] = {"a": {"species": "CATTLE", "breed": "BORAN"}}
             await service.finalize_submission_with_session("s", None, "tester")
@@ -255,7 +255,7 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_odk_and_partner_ingestion_is_refused_the_same_way(self):
         # The worker saves the sections the payload carries, then finalizes with no bearer.
-        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-000000000001",
+        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-0000000001",
                                     "fayda_fin": "001234567890"}], "odk")
         await self.save("animals", [{"species": "CATTLE", "breed": "BORAN"}], "odk")
         message = await self.refused(self.service.finalize_submission_with_session("odk", None))

@@ -12,7 +12,7 @@ The `FR-` entry below is therefore not used. Animal and the event registers do n
 generate IDs either; their entries are kept in case one is switched on.
 
 The OAN ID on a livestock holding is a different identifier again (e.g.
-FR-123456789012-ABEBE-001, from the Odoo module's `_generate_oan_id`). It is
+FR-3456789012-ABEBE-001, from the Odoo module's `_generate_oan_id`). It is
 carried as `oan_id`, is not allocated here, and nothing in this registry fills it.
 """
 

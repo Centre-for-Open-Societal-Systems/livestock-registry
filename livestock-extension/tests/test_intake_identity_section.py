@@ -63,14 +63,14 @@ class IntakeIdentitySectionTests(unittest.IsolatedAsyncioTestCase):
                 .where(G2PRegisterUITabSection.section_id == OLD)), 0)
             template = Environment().from_string((ROOT/"templates"/"odk_to_livestock_intake.j2").read_text(encoding="utf-8"))
             transformed = json.loads(template.render(expanded={"farmer": {
-                "farmer_id":"FR-000000000001", "fayda_id":"001234567890"}}))
+                "farmer_id":"FR-0000000001", "fayda_id":"001234567890"}}))
             self.assertNotIn("ls_livestock_record", transformed)
             submission = await native.G2PIntakeFormDataService.get_component().save_intake_form_submission_with_session(
                 None, current.section_id, transformed["livestock_farmer_lookup"], current.section_register_id,
                 "e92e8be1-207f-518e-99c2-8bc21cc1f112", DOMAIN, "synthetic-odk", session)
             row = (await session.execute(select(models.G2PIntakeFormLivestock)
                 .where(models.G2PIntakeFormLivestock.submission_id == submission.submission_id))).scalar_one()
-            self.assertEqual(row.farmer_id, "FR-000000000001")
+            self.assertEqual(row.farmer_id, "FR-0000000001")
             self.assertEqual(row.fayda_fin, "001234567890")
             self.assertIsNone(row.fayda_fan_id)
             self.assertEqual(submission.draft_status, "DRAFT")

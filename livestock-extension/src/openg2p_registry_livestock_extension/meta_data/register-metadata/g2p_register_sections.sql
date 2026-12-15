@@ -712,8 +712,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "997676d3-7008-59f9-b23e-613ad79bbb08.farmer_id",
-       "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"},
-       "widget-data-placeholder": "FR- followed by 10 digits (or 12 for older IDs)"
+       "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"},
+       "widget-data-placeholder": "FR- followed by 10 digits"
       }
      ],
      "panel-id": "livestock_farmer_lookup_farmer_id",
@@ -994,8 +994,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "997676d3-7008-59f9-b23e-613ad79bbb08.farmer_id",
-       "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"},
-       "widget-data-placeholder": "FR- followed by 10 digits (or 12 for older IDs)"
+       "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"},
+       "widget-data-placeholder": "FR- followed by 10 digits"
       },
       {
        "widget": "display",
@@ -1143,8 +1143,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "997676d3-7008-59f9-b23e-613ad79bbb08.farmer_id",
-       "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"},
-       "widget-data-placeholder": "FR- followed by 10 digits (or 12 for older IDs)"
+       "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"},
+       "widget-data-placeholder": "FR- followed by 10 digits"
       },
       {
        "widget": "text",
@@ -2057,9 +2057,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-label": "Farmer ID",
        "widget-readonly": false,
        "widget-required": false,
-       "widget-data-placeholder": "FR- followed by 10 digits (or 12 for older IDs)",
+       "widget-data-placeholder": "FR- followed by 10 digits",
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.farmer_id",
-       "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"}
+       "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"}
       },
       {
        "widget": "text",

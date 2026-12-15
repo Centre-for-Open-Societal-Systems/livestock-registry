@@ -1,6 +1,6 @@
 """The Farmer and Fayda ID formats the livestock registry accepts.
 
-The Farmer ID (FR- plus 10 digits, or 12 for older IDs) links a record to its farmer. A
+The Farmer ID (FR- plus 10 digits) links a record to its farmer. A
 Fayda ID is optional: a 12-digit FIN or a 16-digit FAN, kept apart and never converted.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ IDENTITY_FIELDS = ("farmer_id", "fayda_fan_id", "fayda_fin")
 
 
 def normalize_farmer_id(value: object) -> str:
-    if not isinstance(value, str) or not re.fullmatch(r"FR-(?:[0-9]{10}|[0-9]{12})", value.strip()):
+    if not isinstance(value, str) or not re.fullmatch(r"FR-[0-9]{10}", value.strip()):
         raise FarmerReferenceError("FARMER_REFERENCE_INVALID_FARMER_ID")
     return value.strip()
 

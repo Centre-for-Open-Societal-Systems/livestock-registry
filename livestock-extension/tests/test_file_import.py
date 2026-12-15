@@ -34,7 +34,7 @@ ANIMAL_REQUIRED = {'species', 'breed', 'gender', 'health_status', 'vaccination_s
 CHILD_SECTIONS = {'ls_health_event_details', 'ls_vaccination_details',
                   'ls_vital_event_details', 'ls_breeding_details', 'ls_vaccine_schedule_details',
                   'ls_retagging_details', 'ls_import_batch_details', 'ls_audit_log_details'}
-IDENTITY_ROW = {'farmer_id': 'FR-000000000001', 'fayda_id': '0000 1234 5678 9012'}
+IDENTITY_ROW = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000 1234 5678 9012'}
 ANIMAL_ROW = {'ear_tag_id': 'ET0000000013', 'species': 'CATTLE', 'breed': 'BREED_LOCAL', 'date_of_birth': '2020-01-01',
               'gender': 'FEMALE', 'health_status': 'HEALTHY', 'vaccination_status': 'UP_TO_DATE',
               'registration_date': '2026-10-29'}
@@ -90,7 +90,7 @@ def test_data_model_key_paths_pattern_and_template_rows_are_seeded_on_the_import
 def test_pattern_enricher_is_the_pass_through_and_not_a_dci_or_odk_one():
     enrichers = importlib.import_module(PACKAGE + '.ingestion_pipeline.enricher_services')
     service = enrichers.G2PPassThroughEnricherService()
-    payload = {'farmer_id': 'FR-000000000001'}
+    payload = {'farmer_id': 'FR-0000000001'}
     assert service.enrich(payload, None) is payload
     (pattern,) = [r for r in rows('incoming_model_semantic_patterns') if r['data_model_id'] == MODEL]
     assert re.findall(r'G2P\w+EnricherService', str(pattern)) == ['G2PPassThroughEnricherService']
@@ -188,19 +188,19 @@ def test_the_rendered_intake_passes_the_finalize_rule_that_refuses_an_intake_wit
 
 def test_farmer_lookup_is_a_typed_fan_with_the_animal_count():
     assert render(BASE)['livestock_farmer_lookup'] == [{
-        'record_name': 'FR-000000000001', 'farmer_id': 'FR-000000000001', 'fayda_fin': None,
+        'record_name': 'FR-0000000001', 'farmer_id': 'FR-0000000001', 'fayda_fin': None,
         'fayda_fan_id': '0000123456789012', 'status': 'ACTIVE', 'state': 'DRAFT', 'total_animals': 1}]
 
 
 def test_typed_fin_and_header_case_and_spacing():
-    result = render({**ANIMAL_ROW, 'Farmer_ID': ' fr-000000000001 ', 'FAYDA_ID': '123456789012', 'Surveyor_Name': ' Sample '})
+    result = render({**ANIMAL_ROW, 'Farmer_ID': ' fr-0000000001 ', 'FAYDA_ID': '123456789012', 'Surveyor_Name': ' Sample '})
     lookup = result['livestock_farmer_lookup'][0]
-    assert (lookup['farmer_id'], lookup['fayda_fin'], lookup['fayda_fan_id']) == ('FR-000000000001', '123456789012', None)
+    assert (lookup['farmer_id'], lookup['fayda_fin'], lookup['fayda_fan_id']) == ('FR-0000000001', '123456789012', None)
     assert result['ls_survey_personnel'] == [{'surveyor_name': 'Sample'}]
 
 
 def test_identity_location_and_personnel_match_what_the_odk_template_renders_for_the_same_holding():
-    identity = {'farmer_id': 'FR-000000000001', 'fayda_id': '0000123456789012'}
+    identity = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000123456789012'}
     odk = render({'farmer': identity,
                   'location': {'location_source': 'mds', 'region_code': 'ET04', 'zone_code': 'ET0404',
                                'woreda_code': 'ET040404', 'kebele_code': 'ET04040404'},
@@ -266,7 +266,7 @@ def test_a_value_the_register_cannot_take_fails_the_row_naming_the_column(change
 @pytest.mark.parametrize('fayda_id', ['', '   '])
 def test_a_row_without_a_fayda_id_imports_by_farmer_id(fayda_id):
     lookup = render({**BASE, 'fayda_id': fayda_id})['livestock_farmer_lookup'][0]
-    assert (lookup['farmer_id'], lookup['fayda_fin'], lookup['fayda_fan_id']) == ('FR-000000000001', None, None)
+    assert (lookup['farmer_id'], lookup['fayda_fin'], lookup['fayda_fan_id']) == ('FR-0000000001', None, None)
 
 
 @pytest.mark.parametrize('value, code', [('MALE', 'SEX_MALE'), ('mixed', 'SEX_MIXED'), ('SEX_FEMALE', 'SEX_FEMALE'),

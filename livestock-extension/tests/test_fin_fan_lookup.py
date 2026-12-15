@@ -21,7 +21,7 @@ profile = importlib.import_module(
 )
 FIN = "001234567890"
 FAN = "0012345678901234"
-FARMER = "FR-000000000001"
+FARMER = "FR-0000000001"
 NOW = datetime.now(UTC)
 
 
@@ -160,7 +160,7 @@ def test_both_declared_ids_must_match_separate_signed_source_fields(client):
 
 @pytest.mark.parametrize(
     "changes",
-    [{"fin": "009999999999"}, {"farmer_id": "FR-999999999999"}],
+    [{"fin": "009999999999"}, {"farmer_id": "FR-9999999999"}],
 )
 def test_valid_signature_cannot_redirect_a_declared_identity(client, changes):
     request = client.build_request(FARMER, fin=FIN, now=NOW)
@@ -175,7 +175,7 @@ def test_untrusted_body_cannot_create_a_verified_fin(client):
     body = signed(client, request)
     body["message"]["search_response"][0]["data"]["reg_records"][0][
         "farmer_reference"
-    ]["farmer_id"] = "FR-999999999999"
+    ]["farmer_id"] = "FR-9999999999"
     with pytest.raises(profile.FarmerReferenceError, match="SIGNATURE_INVALID"):
         client.verify_response(body, request, None, None, fin=FIN, now=NOW)
 
@@ -226,7 +226,7 @@ def test_farmer_id_lookup_still_rejects_another_farmer(client):
     request = client.build_request(FARMER, now=NOW)
     with pytest.raises(profile.FarmerReferenceError, match="IDENTITY_MISMATCH"):
         client.verify_response(
-            signed(client, request, farmer_id="FR-999999999999"),
+            signed(client, request, farmer_id="FR-9999999999"),
             request, FARMER, None, now=NOW,
         )
 
