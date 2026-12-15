@@ -1,6 +1,6 @@
 # Livestock bulk import from a file
 
-The Livestock registry takes intakes from a CSV or Excel file through the staff portal menu **Import from file**. It has one intake form, so one entry. This page is the column specification. The blank header file is in `import-templates/`.
+The Livestock registry takes intakes from a CSV or Excel file through the staff portal menu **Import from file**. It has one intake form, so one entry. This page is the column specification. The blank header file is in `import-templates/`; staff get it from **Download sample file** in the **Import from file** dialog.
 
 ## How an upload is handled
 
