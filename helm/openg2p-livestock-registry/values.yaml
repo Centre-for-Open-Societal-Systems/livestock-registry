@@ -161,6 +161,28 @@ registry:
           name: '{{ tpl .Values.global.authClientSecret $ }}'
           key: '{{ tpl .Values.global.authClientSecretKey $ }}'
   celeryBeat:
+    # Gate the producer on the same Redis broker that Celery uses.
+    initContainers: |
+      - name: wait-for-redis
+        image: docker.io/library/redis:7.4-alpine
+        securityContext:
+          runAsUser: 65534
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        command: ["/bin/sh", "-ec"]
+        args:
+          - |
+            until [ "$(timeout 5 redis-cli --raw -u "$REGISTRY_CELERY_BEAT_CELERY_BROKER_URL" PING 2>/dev/null)" = PONG ]; do
+              echo "Waiting for the Celery Redis broker"
+              sleep 2
+            done
+        env:
+          {{- $broker := pick (merge (deepCopy .Values.celeryBeat.envVars) .Values.celeryBeat.envVarsFrom) "REGISTRY_CELERY_BEAT_CELERY_BROKER_URL" }}
+          {{- $context := merge (dict "Values" (merge (deepCopy .Values.celeryBeat) (dict "global" .Values.global))) $ }}
+          {{- include "celeryBeat.baseEnvVars" (dict "envVars" $broker "context" $context) | nindent 4 }}
     image:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/celery
       tag: bf78e69a5fd6@sha256:982e8272993305d90d34ea5a449f915c5ad21689ba0788c48806fd003b1c143a
