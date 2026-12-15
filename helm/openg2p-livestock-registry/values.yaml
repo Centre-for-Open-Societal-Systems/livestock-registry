@@ -46,7 +46,6 @@ registry:
       REGISTRY_CORE_DOCUMENT_UPLOAD_ALLOWED_MIME_TYPES: image/png,image/jpeg,image/webp,application/pdf,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip
       REGISTRY_STAFF_PORTAL_API_DOCUMENT_UPLOAD_ALLOWED_EXTENSIONS: png,jpg,jpeg,webp,pdf,csv,xlsx,xls
       REGISTRY_STAFF_PORTAL_API_DOCUMENT_UPLOAD_ALLOWED_MIME_TYPES: image/png,image/jpeg,image/webp,application/pdf,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip
-      APPROVER_RESOLVER_SECRET: livestock-approver-resolver-secret
       KEYCLOAK_BASE_URL: https://keycloak.development.oanstaging.com
       KEYCLOAK_REALM: '{{ tpl .Values.global.keycloakRealm $ }}'
       AUTH_CLIENT_ID: '{{ tpl .Values.global.authClientId $ }}'
@@ -82,6 +81,11 @@ registry:
       # column is unique, so two submissions in the same second can collide.
       REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:4}'
     envVarsFrom:
+      # Deploy provisions this Secret in the registry namespace.
+      APPROVER_RESOLVER_SECRET:
+        secretKeyRef:
+          name: livestock-approver-resolver
+          key: secret
       AUTH_CLIENT_SECRET:
         secretKeyRef:
           name: '{{ tpl .Values.global.authClientSecret $ }}'
@@ -206,7 +210,6 @@ registry:
     loadImages: false
     loadTemplates: true
     envVars:
-      APPROVER_RESOLVER_SECRET: livestock-approver-resolver-secret
   iamRegister:
     applicationDescription: Livestock Registry
   idgenerator:
