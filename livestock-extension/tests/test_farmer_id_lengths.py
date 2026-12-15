@@ -16,7 +16,7 @@ pytestmark = pytest.mark.skipif("livestock" not in PACKAGE, reason="livestock ex
 ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
 REPO = ROOT.parents[2]
 
-ACCEPTED = ["FR-0000000001", "FR-1234567890", "FR-0000000001", "FR-3456789012"]
+ACCEPTED = ["FR-0000000001", "FR-1234567890", "FR-3456789012"]
 ARABIC = "".join(chr(0x661 + i) for i in range(9))  # Arabic-Indic digits: not ASCII digits
 REFUSED = ["FR-123456789012", "FR-", "FR-1", "FR-000000001", "FR-00000000001", "FR-0000000000001", "FR-00000000000001",
            "FR-000000000A", "FR-12345 67890", "FR--123456789", "FR-" + ARABIC + chr(0x660),
@@ -35,7 +35,7 @@ def compiled_pattern(source):
 
 @pytest.mark.parametrize("service", ["g2p_register_domain_service_farmer.py",
                                      "g2p_register_domain_service_livestock.py"])
-def test_domain_service_pattern_takes_exactly_ten_or_twelve_digits(service):
+def test_domain_service_pattern_takes_exactly_ten_digits(service):
     # G2R-663: both services check through the one shared validator, whose pattern lives in identifier_rules.
     assert "validate_farmer_id(record)" in text("register_domain", "services", service)
     source = text("register_domain", "services", "identifier_rules.py")
@@ -94,7 +94,7 @@ def test_fayda_identities_keep_their_lengths():
         profile.normalize_uid("1234567890")
 
 
-def test_seed_validation_patterns_take_ten_and_twelve_digits_only():
+def test_seed_validation_patterns_take_ten_digits_only():
     patterns = [w["widget-data-validation"]["pattern"] for schema in sections().values() for w in widgets(schema)
                 if (w.get("widget-data-validation") or {}).get("pattern", "").startswith("^\\s*FR-")]
     assert patterns

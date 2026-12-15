@@ -41,8 +41,8 @@ The livestock holding names its farmer by `farmer_id` (and the optional
 `fayda_fan_id` / `fayda_fin`), checked against the Farmer Registry at Submit. The holding keeps
 a denormalised `farmer_name` column but nothing fills it from the Farmer Registry.
 
-`farmer_id` is validated as `FR-` followed by exactly ten digits (or exactly twelve, for IDs issued earlier) in both
-the Farmer and Livestock register services, e.g. `FR-1234567890` or `FR-3456789012`.
+`farmer_id` is validated as `FR-` followed by exactly ten digits in both
+the Farmer and Livestock register services, e.g. `FR-1234567890`.
 
 ### Farmer check and link
 

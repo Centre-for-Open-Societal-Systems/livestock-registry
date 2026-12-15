@@ -5,7 +5,7 @@ and only for registers whose definition has functional_id_generation_required.
 In the seed that is Livestock alone (`LS-`).
 
 Farmer does not generate IDs. Its functional ID is the Farmer Registry's
-`farmer_id` (`FR-` followed by ten digits, or twelve for IDs issued earlier),
+`farmer_id` (`FR-` followed by ten digits),
 copied in when the Farmer record is added; patch_farmer_register_external_identifier.sql
 switches generation off, and adding a Farmer is refused if it is switched back on.
 The `FR-` entry below is therefore not used. Animal and the event registers do not

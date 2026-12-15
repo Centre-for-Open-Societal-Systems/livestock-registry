@@ -18,8 +18,8 @@ def test_invalid_farmer_ids_are_refused(value):
         p.normalize_farmer_id(value)
 
 
-@pytest.mark.parametrize("value", ["FR-0000000001", "FR-1234567890", "FR-0000000001", "FR-3456789012"])
-def test_ten_and_twelve_digit_farmer_ids_are_kept_exactly_as_given(value):
+@pytest.mark.parametrize("value", ["FR-0000000001", "FR-1234567890", "FR-3456789012"])
+def test_ten_digit_farmer_ids_are_kept_exactly_as_given(value):
     assert p.normalize_farmer_id(value) == value
     assert p.normalize_farmer_id(" " + value + " ") == value
 

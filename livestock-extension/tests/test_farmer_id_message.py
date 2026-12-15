@@ -5,7 +5,7 @@ OLD = "followed by exactly 12 digits, preserving leading zeroes."
 NEW = "followed by exactly 10 digits, preserving leading zeroes."
 
 
-def test_the_message_names_both_lengths():
+def test_the_message_names_ten_digits():
     messages = list(map(str, translations().values()))
     assert any(NEW in text for text in messages)
     assert not any(OLD in text for text in messages)

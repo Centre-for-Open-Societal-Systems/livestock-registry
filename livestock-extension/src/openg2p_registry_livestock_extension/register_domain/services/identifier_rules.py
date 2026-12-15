@@ -10,8 +10,7 @@ the raw text and refuses it; that stricter check is a different contract and sta
 """
 import re
 
-# Farmer Registry IDs use FR- followed by exactly 10 digits (current) or exactly
-# 12 digits (issued earlier, still valid). Any other length is rejected.
+# Farmer Registry IDs use FR- followed by exactly 10 digits. Any other length is rejected.
 FARMER_ID_PATTERN = re.compile(r"FR-[0-9]{10}")
 
 # Ethiopian mobile numbers only, matching _check_mobile_numbers in gen1's
