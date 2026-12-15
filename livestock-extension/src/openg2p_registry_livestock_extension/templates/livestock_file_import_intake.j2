@@ -8,8 +8,8 @@
   A value the register cannot take fails this row only, with the column named in the error.
 -#}
 {% macro fail(message) %}{{ {}[message].invalid }}{% endmacro %}
-{#- Fails the row with the message exactly as written: an undefined value built with the message as its hint raises it unchanged, so it lands readable in the transformation error. -#}
-{% macro refuse(message) %}{{ unset.__class__(message).invalid }}{% endmacro %}
+{#- Fails the row with the message exactly as written: calling an undefined value built with the message as its hint raises it unchanged, in the plain and in the chainable environment alike, so it lands readable in the transformation error. -#}
+{% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
 {% set row = expanded if expanded is defined else {} %}
 {% set cell = {} %}
 {% for key, raw in row.items() %}{% set _ = cell.update({(key | string | trim | lower): ((raw if raw is not none else '') | string | trim)}) %}{% endfor %}

@@ -165,6 +165,10 @@
 
 {% set fayda_val = f.get('fayda_id') or d.get('fayda_id') or f.get('fayda_fin') or f.get('fayda_fan_id') or d.get('fayda_fin') or d.get('fayda_fan_id') or '' %}
 {% set farmer_id_val = f.get('farmer_id') or d.get('farmer_id') or '' %}
+{#- A Farmer ID that is given must be FR- plus 10 digits; a submission without one is left to the later steps, as before. Fails the row with the message exactly as written, in the plain and in the chainable environment alike. -#}
+{% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
+{% set farmer_id_check = (farmer_id_val or '') | string | trim | upper %}
+{% if farmer_id_check and not (farmer_id_check.startswith('FR-') and farmer_id_check[3:].isdigit() and farmer_id_check.isascii() and farmer_id_check | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
 {% set submission_date = f.get('registration_date') or sys.get('submissionDate') or (d.get('start', '').split('T')[0]) or '' %}
 
 {% set surveyor_name_val = sp.get('surveyor_name') or sys.get('submitterName') or '' %}

@@ -7,6 +7,8 @@ import os
 import re
 from pathlib import Path
 
+import jinja2
+import jinja2.exceptions
 import pytest
 from seed_rows import sections, widgets
 from jinja2 import Environment
@@ -138,3 +140,32 @@ def test_file_import_fayda_ids_keep_their_lengths():
     assert render("FR-0000000001", "123456789012")["livestock_farmer_lookup"][0]["fayda_fin"] == "123456789012"
     with pytest.raises(Exception):
         render("FR-0000000001", "1234567890")
+
+
+INBOUND = {
+    "odk_to_livestock_intake.j2": lambda farmer_id: {"farmer": {"farmer_id": farmer_id}},
+    "dci_to_openg2p_livestock.json.j2": lambda farmer_id: {"livestock_details": {"farmer_info": {"farmer_id": farmer_id}}},
+}
+READABLE = "Farmer ID must be FR- plus 10 digits"
+
+
+def render_inbound(template, farmer_id, undefined):
+    from jinja2 import Environment as Env
+    source = (ROOT / "templates" / template).read_text(encoding="utf-8")
+    return json.loads(Env(undefined=undefined).from_string(source).render(expanded=INBOUND[template](farmer_id)))
+
+
+@pytest.mark.parametrize("undefined", [jinja2.Undefined, jinja2.ChainableUndefined])
+@pytest.mark.parametrize("template", sorted(INBOUND))
+def test_inbound_templates_take_a_ten_digit_farmer_id_and_a_missing_one(template, undefined):
+    assert render_inbound(template, "FR-0000000001", undefined)
+    assert render_inbound(template, "", undefined)
+
+
+@pytest.mark.parametrize("undefined", [jinja2.Undefined, jinja2.ChainableUndefined])
+@pytest.mark.parametrize("farmer_id", ["FR-123456789012", "FR-123456789"])
+@pytest.mark.parametrize("template", sorted(INBOUND))
+def test_inbound_templates_refuse_other_lengths_with_the_readable_message(template, farmer_id, undefined):
+    with pytest.raises(jinja2.exceptions.UndefinedError) as refused:
+        render_inbound(template, farmer_id, undefined)
+    assert str(refused.value) == READABLE
