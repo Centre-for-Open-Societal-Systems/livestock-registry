@@ -10,7 +10,7 @@ What checks a change to this repository, and where each check runs. Chart delive
 | GitHub Actions, [`checks.yml`](../.github/workflows/checks.yml) | every push and pull request | `contracts`: `ci/validate.sh`, the connector chart render, and in the [test image](refactor/profile-tests.Dockerfile): `livestock-extension/tests`, the native metadata rehearsal and the signed HTTP onboarding gate. `chart`: Helm dependency build, lint and render. |
 | GitHub Actions, [`dashboard-delivery.yml`](../.github/workflows/dashboard-delivery.yml) | every push and pull request | `test/test_oan_chart.py` and `test/test_deployment_guard.py`. |
 | Jenkins, [`Jenkinsfile`](../Jenkinsfile) | one multibranch job | `staging` branch: [`pipelines/staging.groovy`](pipelines/staging.groovy). Everything else, including pull requests: [`pipelines/dev.groovy`](pipelines/dev.groovy), which starts with the chart version check and `validate.sh --native` in the test image. Only `develop` goes on to build, deploy to New Dev and publish the chart. Neither deploys until every GitHub check of the commit is green ([`deploy/require-green-checks.sh`](deploy/require-green-checks.sh)). |
-| Jenkins, [`Jenkinsfile.operator`](../Jenkinsfile.operator) | started by hand only, after approval by `admin` | Operator actions: `fresh-install` (drops the New Dev databases), `connector-plan`, `connector-upgrade` ([`pipelines/operator.groovy`](pipelines/operator.groovy)). |
+| Jenkins, [`Jenkinsfile.operator`](../Jenkinsfile.operator) | started by hand only, after approval by `admin` | Operator actions ([`pipelines/operator.groovy`](pipelines/operator.groovy)). `develop`: `fresh-install` (drops the New Dev databases), `connector-plan`, `connector-upgrade`. `main`: `prod-dry-run`, `prod-deploy` ([`pipelines/prod.groovy`](pipelines/prod.groovy), [`deploy/deploy-prod.sh`](deploy/deploy-prod.sh)). |
 
 ## validate.sh
 
@@ -72,7 +72,7 @@ minimum would apply to.
 
 | Folder | Contents |
 | --- | --- |
-| `pipelines/` | The Jenkins pipelines the `Jenkinsfile`s load |
+| `pipelines/` | The Jenkins pipelines the `Jenkinsfile`s load, including `prod.groovy` (operator actions on `main`) |
 | `deploy/` | Chart packaging and publication, the pinned central chart, the New Dev deploy and rollback |
 | `connector/` | The livestock-connector release, its chart and tests |
 | `dashboard/` | Dashboard API and UI verification and deploy |

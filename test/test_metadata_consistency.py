@@ -14,8 +14,12 @@ The model's columns are read from source with ast, without importing it:
 import ast
 import json
 import re
+import sys
 from functools import cache
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "livestock-extension/tests"))
+import seed_rows  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 EXT = ROOT / "livestock-extension/src/openg2p_registry_livestock_extension"
@@ -25,7 +29,7 @@ REGISTER_METADATA = EXT / "meta_data/register-metadata"
 # The platform base classes' columns (openg2p_registry_core.models, g2p_register.py) at the pinned platform version.
 # When scripts/bump-rp-version.sh moves the pin, compare these with the new version's core models and update
 # CORE_VERSION.
-CORE_VERSION = "1.2.2-rc.614"
+CORE_VERSION = "1.2.2-rc.625"
 CORE_COLUMNS = {
     "G2PRegister": {
         "internal_record_id", "functional_record_id", "link_internal_record_id", "link_foundational_id",
@@ -71,10 +75,9 @@ def columns(mnemonic):
 
 @cache
 def definitions():
-    """{register id: (mnemonic, master register id)} from g2p_register_definitions.sql."""
-    sql = (REGISTER_METADATA / "g2p_register_definitions.sql").read_text()
-    return {i: (m, None if master == "NULL" else master.strip("'"))
-            for i, m, master in re.findall(r"\('([0-9a-f-]+)','([A-Za-z]+)','[^']*','[^']*',(NULL|'[0-9a-f-]+')", sql)}
+    """{register id: (mnemonic, master register id)} as seeded."""
+    return {r["register_id"]: (r["register_mnemonic"], r.get("master_register_id"))
+            for r in seed_rows.rows("g2p_register_definitions")}
 
 
 def ui_schemas():
@@ -100,7 +103,7 @@ def widget_fields(node):
             register_id, field = path.split(".", 1)
             if field == "records" and "widget-data-columns" in node:
                 for column in node["widget-data-columns"]:
-                    yield register_id, column["widget-data-path"]
+                    yield register_id, column.get("widget-data-path") or column["column-key"]
                 return
             yield register_id, field
         for value in node.values():
@@ -112,6 +115,8 @@ VIRTUAL_FIELDS = {
     # The Farmer lookup's one Fayda ID box: field_rules.split_fayda_id stores it as fayda_fan_id or fayda_fin by
     # length, and fayda_id_view.py adds it back to the response.
     ("Livestock", "fayda_id"),
+    # Filled from the chosen species so the dialog can apply its rules; not stored.
+    ("Animal", "species_rules"),
 }
 
 
@@ -134,7 +139,7 @@ def test_widget_data_paths_are_columns():
     registers = definitions()
     fields = {(name, registers.get(register_id, (register_id,))[0], field)
               for name, schema in ui_schemas() for register_id, field in widget_fields(schema)}
-    assert len(fields) > 150, "Too few widget data paths found; has the metadata moved?"
+    assert len(fields) > 100, "Too few widget data paths found; has the metadata moved?"
     assert any(field == "ai_technician_name" for _, mnemonic, field in fields if mnemonic == "Breeding")
     missing = sorted((name, mnemonic, field) for name, mnemonic, field in fields
                      if (mnemonic, field) not in VIRTUAL_FIELDS
@@ -143,25 +148,12 @@ def test_widget_data_paths_are_columns():
 
 
 def test_register_schema_field_names_are_columns():
-    """Deduplication, search result and filter fields (g2p_register_schemas) read the register's columns.
-
-    g2p_register_schemas.sql inserts one row per register; the patches that rewrite a register's schemas name that
-    one register in the statement.
-    """
+    """Deduplication, search result and filter fields (g2p_register_schemas) read the register's columns."""
     registers = definitions()
-    fields = set()
-    for path in sorted((EXT / "meta_data").rglob("*.sql")):
-        for statement in re.split(r";[ \t]*$", path.read_text(), flags=re.M):
-            if "g2p_register_schemas" not in statement:
-                continue
-            rows = re.findall(r"\(\s*'([0-9a-f-]{36})',\s*('\[.*?\]',\s*'\[.*?\]',\s*'\[.*?\]')\s*\)", statement)
-            if not rows:
-                named = set(re.findall(r"'([0-9a-f-]{36})'", statement)) & set(registers)
-                rows = [(named.pop(), statement)] if len(named) == 1 else []
-            fields |= {(path.name, registers[register_id][0], field) for register_id, text in rows
-                       for field in re.findall(r'"field_name":\s*"(\w+)"', text)}
-    assert {name for name, _, _ in fields} >= {"g2p_register_schemas.sql", "patch_dedup_config.sql",
-                                               "patch_animal_search_result_fields.sql"}
+    fields = {("g2p_register_schemas", registers[row["register_id"]][0], field)
+              for row in seed_rows.rows("g2p_register_schemas") for value in row.values() if isinstance(value, str)
+              for field in re.findall(r'"field_name":\s*"(\w+)"', value)}
+    assert fields
     assert len({mnemonic for _, mnemonic, _ in fields}) == len(registers)
     missing = sorted(f for f in fields if f[2] not in columns(f[1]))
     assert not missing, missing

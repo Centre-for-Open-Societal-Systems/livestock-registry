@@ -1,5 +1,5 @@
 # Native seeding machinery; no database imports, worker or bundle patches.
-ARG RP_VERSION=1.2.2-rc.614
+ARG RP_VERSION=1.2.2-rc.625
 FROM openg2p/openg2p-registry-db-seed:${RP_VERSION}
 RUN rm -rf /seed/meta_data/* /seed/awe_meta_data/* /seed/templates/* /seed/seed-data/*
 COPY livestock-extension/src/openg2p_registry_livestock_extension/meta_data/ /seed/meta_data/
@@ -13,11 +13,6 @@ COPY docker/db-seed/reporting-geo-sync.sh /seed/reporting-geo-sync.sh
 RUN chmod +x /seed/reporting-geo-sync.sh
 # The labels of the code lists the views name, from the Master Data catalogue API.
 COPY --chmod=755 docker/db-seed/reporting-label-sync.py /seed/reporting-label-sync.py
-# Schema and data migrations for databases created before the models gained
-# a column (never seed configuration). The chart's lr-schema-migrations hook
-# runs apply-migrations.sh, which applies each file once.
-COPY docker/db-seed/migrations/ /seed/migrations/
-COPY --chmod=755 docker/db-seed/apply-migrations.sh /seed/apply-migrations.sh
 # openg2p-data: the OAN repository at a pinned commit, checked out at
 # /openg2p-data in place of the platform's copy. It is the only source of seed
 # data in this image: the ETH-OAN pack's sample people and their livestock
@@ -49,5 +44,5 @@ COPY livestock-extension/src/openg2p_registry_livestock_extension/farmer_referen
 # registry configuration (registry-configurations/g2p_registry_configuration.sql,
 # which inserts the row with the factory theme) and points that row at oan_theme;
 # the factory theme row stays as seeded (DO NOTHING).
-RUN mkdir -p /seed/meta_data/zz-oan  && python3 /openg2p-data/scripts/themes/build_theme_sql.py livestock > /seed/meta_data/zz-oan/90_oan_theme.sql
+RUN mkdir -p /seed/meta_data/registry-configurations  && python3 /openg2p-data/scripts/themes/build_theme_sql.py livestock > /seed/meta_data/registry-configurations/registry_themes_oan.sql
 ENTRYPOINT ["/seed/entrypoint.sh"]

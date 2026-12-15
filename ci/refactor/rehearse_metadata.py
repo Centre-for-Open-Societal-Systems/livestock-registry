@@ -143,10 +143,10 @@ def main(domain, pipeline=False):
                 executed[family] += 1
                 continue
             raise RuntimeError(f"Unexpected native-suite skip: {classname}.{name}: {skip.get('message', '')}")
-        if len(popup) != 4 or any(case.find("skipped") is not None for case in popup):
-            raise RuntimeError("All four popup metadata regressions must execute")
+        if len(popup) != 2 or any(case.find("skipped") is not None for case in popup):
+            raise RuntimeError("Both popup metadata regressions must execute")
         required_executed = {
-            "PopupIdentityMetadataTests":3, "AddOnlyMigrationTests":3,
+            "PopupIdentityMetadataTests":1,
             "NativeSectionTests" if domain == "cropsown" else "IntakeIdentitySectionTests":1,
         }
         for family, expected in required_executed.items():

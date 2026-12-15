@@ -10,11 +10,11 @@ How a Livestock Registry version is numbered, built and promoted. Where each ver
 | Repository version | `version` in [`init.yaml`](../init.yaml) | `1.0.0` |
 | Build version: image tag and chart version | `<version>-<branch>.<BUILD_NUMBER>` ([`ci/image_names.py`](../ci/image_names.py)) | `1.0.0-develop.230` |
 | Staging version | the rc of a develop build, added by the staging promotion | |
-| OpenG2P platform (`rpVersion`) | `platformVersion` in [`ci/deploy/oan-chart.json`](../ci/deploy/oan-chart.json); copied to `appVersion` and the `openg2p-registry` dependency in `helm/openg2p-livestock-registry/Chart.yaml`, `ARG RP_VERSION` in the platform Dockerfiles, the pipelines and `ci/refactor` | `1.2.2-rc.614` |
+| OpenG2P platform (`rpVersion`) | `platformVersion` in [`ci/deploy/oan-chart.json`](../ci/deploy/oan-chart.json); copied to `appVersion` and the `openg2p-registry` dependency in `helm/openg2p-livestock-registry/Chart.yaml`, `ARG RP_VERSION` in the platform Dockerfiles, the pipelines and `ci/refactor` | `1.2.2-rc.625` |
 | Livestock extension package | `__version__` in `livestock-extension/src/openg2p_registry_livestock_extension/__init__.py` | `1.0.0` |
 
 The six platform images carry `-<rpVersion>` in their repository name, so a platform bump starts new ECR repositories:
-`eoan/livestock-registry/staff-api-1.2.2-rc.614:1.0.0-develop.230`. The connector and dashboard images do not. ECR
+`eoan/livestock-registry/staff-api-1.2.2-rc.625:1.0.0-develop.230`. The connector and dashboard images do not. ECR
 tags are immutable. The naming follows oan-helm `docs/release/naming-standard.md`, section 6.
 
 `helm/openg2p-livestock-registry/Chart.yaml` keeps `version: 0.0.0`. The build writes the real version into the
@@ -31,7 +31,10 @@ still have the same one. See [promotion version](../ci/release/README.md).
 2. **Merge `develop` into `staging`.** The staging build promotes the chart develop built from the same tree. It adds
    the rc tag to the same image digests, deploys to staging and publishes the rc chart to `repository/staging/`.
    Nothing is rebuilt.
-3. **Production.** Not defined yet ([deployment](deployment.md#production)).
+3. **Production.** Merge `staging` into `main` by pull request. Pin the staging-channel rc UAT ran in
+   [`ci/deploy/oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json), with ATI's values and `upgradeFrom`. On `main`,
+   run the operator action `prod-dry-run`. After release approval, take the database backup and run `prod-deploy`
+   with its reference ([deployment](deployment.md#production), [prod rollback](prod-rollback.md)).
 
 Before step 2, add the changes to [CHANGELOG.md](../CHANGELOG.md) under a heading for the version being promoted.
 
@@ -55,6 +58,7 @@ What the pipelines do today:
 - New Dev: a failed upgrade is rolled back to the last deployed Helm revision, and the build fails.
 - Staging: a failed upgrade is rolled back to the last deployed Helm revision, and nothing is published.
 - A Helm rollback restores the chart and values, not data that hooks or users wrote.
+- Production: `prod-deploy` is `--atomic`; the runbook is [prod rollback](prod-rollback.md).
 - Data is restored only from a backup. See [rollback and recovery](deployment.md#rollback-and-recovery).
 
 The rollback policy is still to be agreed: when a release is rolled back instead of fixed forward, who decides, and

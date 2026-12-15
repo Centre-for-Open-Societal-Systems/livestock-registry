@@ -10,6 +10,7 @@ from sqlalchemy import String
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from seed_rows import rows, sections, widgets
 PACKAGE = "openg2p_registry_livestock_extension"
 if os.environ.get("REGISTRY_EXTENSION_MODULE", PACKAGE) != PACKAGE:
     pytest.skip("Livestock register ids", allow_module_level=True)
@@ -29,9 +30,8 @@ def _sql(path: Path) -> str:
 
 def _definitions() -> dict[str, tuple[str, str]]:
     """register_id -> (mnemonic, master_register_id) from the seed rows."""
-    sql = _sql(META / "register-metadata" / "g2p_register_definitions.sql")
-    rows = re.findall(r"^\('([0-9a-f-]+)','(\w+)','[^']*','[^']*',(NULL|'[0-9a-f-]+'),", sql, re.M)
-    return {rid: (name, master.strip("'") if master != "NULL" else None) for rid, name, master in rows}
+    return {r["register_id"]: (r["register_mnemonic"], r.get("master_register_id"))
+            for r in rows("g2p_register_definitions")}
 
 
 def test_seed_makes_livestock_a_child_of_farmer():
@@ -41,17 +41,6 @@ def test_seed_makes_livestock_a_child_of_farmer():
     # Animal, events and the rest stay under Livestock.
     children = [name for name, master in rows.values() if master == LIVESTOCK]
     assert {"Animal", "HealthEvent", "Vaccination", "VitalEvent", "Breeding"} <= set(children)
-
-
-def test_existing_databases_get_the_master_from_the_overlay():
-    overlay = META / "zz-oan" / "12_livestock_master_farmer.sql"
-    sql = " ".join(_sql(overlay).split())
-    assert f"""SET "master_register_id" = '{FARMER}'""" in sql
-    assert f"""WHERE "register_id" = '{LIVESTOCK}'""" in sql
-    # Nothing later puts Livestock back at the top level.
-    for path in sorted((META / "zz-oan").glob("*.sql")):
-        if path.name > overlay.name:
-            assert "master_register_id" not in _sql(path), path.name
 
 
 class Base(DeclarativeBase):

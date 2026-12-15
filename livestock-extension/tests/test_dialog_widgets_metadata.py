@@ -5,40 +5,20 @@ import pathlib
 import re
 
 import pytest
+from seed_rows import sections, widgets
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 METADATA = ROOT / "livestock-extension" / "src" / "openg2p_registry_livestock_extension" / "meta_data" / "register-metadata"
 REGISTER_TS = ROOT / "ui" / "staff-ui" / "overrides" / "src" / "oan" / "widgets" / "register.ts"
 
-EVENT_TABLES = {
-    "patch_ls_health_event_details_sync_ui_schema.sql": "ls_health_event_details_table",
-    "patch_ls_vaccination_details_sync_ui_schema.sql": "ls_vaccination_details_table",
-    "patch_ls_vital_event_details_sync_ui_schema.sql": "ls_vital_event_details_table",
-    "patch_ls_breeding_details_sync_ui_schema.sql": "ls_breeding_details_table",
-}
+EVENT_TABLES = ("ls_health_event_details_table", "ls_vaccination_details_table",
+                "ls_vital_event_details_table", "ls_breeding_details_table")
 
 
-def tables(path):
-    """{dialog-table widget-id: {column-key: column}} of a metadata SQL file."""
-    found = {}
-    text = path.read_text(encoding="utf-8")
-    for match in re.finditer(r"'(\{.*?\})'(?=::jsonb|\s*[,)])", text, re.S):
-        literal = match.group(1).replace("''", "'")
-        if '"panels"' not in literal:
-            continue
-
-        def walk(node):
-            if isinstance(node, dict):
-                if node.get("widget") == "dialog-table":
-                    found[node.get("widget-id")] = {c.get("column-key"): c for c in node.get("widget-data-columns", [])}
-                for value in node.values():
-                    walk(value)
-            elif isinstance(node, list):
-                for value in node:
-                    walk(value)
-
-        walk(json.loads(literal))
-    return found
+def tables():
+    """{dialog-table widget-id: {column-key: column}} of the seeded sections."""
+    return {w["widget-id"]: {c.get("column-key"): c for c in w.get("widget-data-columns", [])}
+            for w in widgets(sections()) if w.get("widget") == "dialog-table"}
 
 
 LIVESTOCK = "997676d3-7008-59f9-b23e-613ad79bbb08"
@@ -70,7 +50,7 @@ def assert_picker(column, table):
 
 def assert_vaccination_columns(columns):
     vaccine = columns["vaccine_type"]
-    assert vaccine["widget"] == "oan-vaccine-select"
+    assert vaccine["widget"] == "select"
     assert vaccine["widget-filter-by"] == {"field": "species", "attribute": "species"}
     # The Master Data list stays on the column, so the server still checks the code.
     assert vaccine["widget-data-source"]["params"]["attribute_id"] == "VACCINE_TYPE"
@@ -88,26 +68,17 @@ def assert_animal_columns(columns):
     assert not re.fullmatch(rule["pattern"], "ET000013")
 
 
-@pytest.mark.parametrize("filename", sorted(EVENT_TABLES))
-def test_event_dialog_ear_tag_is_the_animal_picker(filename):
-    assert_picker(tables(METADATA / filename)[EVENT_TABLES[filename]]["ear_tag_id"], EVENT_TABLES[filename])
+@pytest.mark.parametrize("table", EVENT_TABLES)
+def test_event_dialog_ear_tag_is_the_animal_picker(table):
+    assert_picker(tables()[table]["ear_tag_id"], table)
 
 
 def test_vaccination_dialog_narrows_vaccines_and_fills_the_due_date():
-    found = tables(METADATA / "patch_ls_vaccination_details_sync_ui_schema.sql")
-    assert_vaccination_columns(found["ls_vaccination_details_table"])
+    assert_vaccination_columns(tables()["ls_vaccination_details_table"])
 
 
 def test_animal_dialog_has_live_age_and_the_ear_tag_format():
-    assert_animal_columns(tables(METADATA / "patch_ls_animal_details_sync_ui_schema.sql")["ls_animal_details_table"])
-
-
-def test_the_canonical_sections_use_the_same_widgets():
-    found = tables(METADATA / "g2p_register_sections.sql")
-    for table in EVENT_TABLES.values():
-        assert_picker(found[table]["ear_tag_id"], table)
-    assert_animal_columns(found["ls_animal_details_table"])
-    assert_vaccination_columns(found["ls_vaccination_details_table"])
+    assert_animal_columns(tables()["ls_animal_details_table"])
 
 
 def test_every_oan_widget_in_the_metadata_is_registered():

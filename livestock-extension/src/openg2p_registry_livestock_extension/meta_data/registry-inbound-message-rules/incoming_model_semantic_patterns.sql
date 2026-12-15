@@ -1,20 +1,12 @@
-INSERT INTO "public"."incoming_model_semantic_patterns" (
-    "semantic_pattern_id",
-    "data_model_id",
-    "register_id",
-    "intake_form_id",
-    "pattern_for_register",
-    "pattern_for_intake_form",
-    "key_path_for_business_payload",
-    "raw_payload_enricher_class"
-) VALUES (
-    '5d1c7f43-2a6b-4d18-9c30-7f4b2e8a91cd',
-    'c331ba96-ac35-4014-9d13-4ef327f6b79b',
-    '997676d3-7008-59f9-b23e-613ad79bbb08',
-    'e92e8be1-207f-518e-99c2-8bc21cc1f112',
-    '$.body.message.search_response[0].data.reg_type=>^Livestock$',
-    '$.body.message.search_response[0].data.reg_record_type=>^Livestock$',
-    '$.body.message.search_response[0].data.reg_records[0]',
-    'G2PDciLivestockCreateEnricherService'
-)
-ON CONFLICT DO NOTHING;
+-- incoming_model_semantic_patterns: the definitions as they are.
+-- Edit the rows here. Every seed run upserts them, so an edit reaches existing
+-- databases; removing a row also needs a data migration.
+INSERT INTO "public"."incoming_model_semantic_patterns" ("semantic_pattern_id","data_model_id","register_id","intake_form_id","section_id","pattern_for_register","pattern_for_intake_form","pattern_for_section","key_path_for_business_payload","raw_payload_enricher_class") VALUES
+('5d1c7f43-2a6b-4d18-9c30-7f4b2e8a91cd','c331ba96-ac35-4014-9d13-4ef327f6b79b','997676d3-7008-59f9-b23e-613ad79bbb08','e92e8be1-207f-518e-99c2-8bc21cc1f112',NULL,'$.body.message.search_response[0].data.reg_type=>^Livestock$','$.body.message.search_response[0].data.reg_record_type=>^Livestock$',NULL,'$.body.message.search_response[0].data.reg_records[0]','G2PPassThroughEnricherService'),
+('file_import_to_livestock_intake_pattern','file_import_to_livestock_intake','997676d3-7008-59f9-b23e-613ad79bbb08','e92e8be1-207f-518e-99c2-8bc21cc1f112',NULL,'$.headers.sender_id=>^.+$','$.headers.sender_id=>^NEVER_CLASSIFY$',NULL,'$.body','G2PPassThroughEnricherService'),
+('odk_to_livestock_intake_pattern','odk_to_livestock_intake','997676d3-7008-59f9-b23e-613ad79bbb08','e92e8be1-207f-518e-99c2-8bc21cc1f112',NULL,'$.body.header.sender_id=>^Livestock$','$.body.header.sender_id=>^Livestock$',NULL,'$.body.message.payload','G2PPassThroughEnricherService'),
+('4b038ee6-0b0a-52d7-81fb-6dfab10ee74c','fd7ec2e3-6bd8-530e-98f8-f804dfdf7f1d','f9c6a359-9563-5a43-b0fe-6c7e452037a3',NULL,'livestock_farmer_identity_section_01','$.body.message.payload.event_type=>^farmer-registry[.]farmer-profile[.]v1$','$.body.message.payload.event_type=>^NEVER_CLASSIFY$','$.body.message.payload.event_type=>^farmer-registry[.]farmer-profile[.]v1$','$.body.message.payload','G2PPassThroughEnricherService'),
+('7ac0497a-fbcf-52f5-8824-1307bb98dba3','99386104-beb0-5629-b486-4afd80c09ed2','f9c6a359-9563-5a43-b0fe-6c7e452037a3','farmer_registry_search_response_form',NULL,'$.body.header.action=>^on-search$','$.body.header.action=>^on-search$','$.body.header.action=>^NEVER_CLASSIFY$','$.body.message.search_response[0].data.reg_records[0]','G2PPassThroughEnricherService'),
+('85ae3029-a174-5a4d-a713-0705356efedb','99386104-beb0-5629-b486-4afd80c09ed2','f9c6a359-9563-5a43-b0fe-6c7e452037a3',NULL,'livestock_farmer_identity_section_01','$.body.header.action=>^on-search$','$.body.header.action=>^NEVER_CLASSIFY$','$.body.header.action=>^on-search$','$.body.message.search_response[0].data.reg_records[0]','G2PPassThroughEnricherService'),
+('882b2224-e6dc-5d58-bafc-2fd8b5f90781','fd7ec2e3-6bd8-530e-98f8-f804dfdf7f1d','f9c6a359-9563-5a43-b0fe-6c7e452037a3','farmer_registry_search_response_form',NULL,'$.body.message.payload.event_type=>^farmer-registry[.]farmer-profile[.]v1$','$.body.message.payload.event_type=>^farmer-registry[.]farmer-profile[.]v1$','$.body.message.payload.event_type=>^NEVER_CLASSIFY$','$.body.message.payload','G2PPassThroughEnricherService')
+ON CONFLICT ("semantic_pattern_id") DO UPDATE SET "data_model_id" = EXCLUDED."data_model_id", "register_id" = EXCLUDED."register_id", "intake_form_id" = EXCLUDED."intake_form_id", "section_id" = EXCLUDED."section_id", "pattern_for_register" = EXCLUDED."pattern_for_register", "pattern_for_intake_form" = EXCLUDED."pattern_for_intake_form", "pattern_for_section" = EXCLUDED."pattern_for_section", "key_path_for_business_payload" = EXCLUDED."key_path_for_business_payload", "raw_payload_enricher_class" = EXCLUDED."raw_payload_enricher_class";

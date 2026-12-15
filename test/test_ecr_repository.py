@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("ecr_repository", ROOT / "ci/ecr_repository.py")
 ecr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ecr)
-NEW = "eoan/livestock-registry/staff-api-1.2.2-rc.614"
+NEW = "eoan/livestock-registry/staff-api-1.2.2-rc.625"
 OLD = "openg2p/livestock-registry/staff-api"
 POLICY = '{"rules":[{"rulePriority":1}]}'
 STANDARD = {"imageTagMutability": "IMMUTABLE", "imageScanningConfiguration": {"scanOnPush": True},

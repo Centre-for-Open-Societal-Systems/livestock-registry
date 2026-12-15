@@ -6,7 +6,21 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Removed
+
+- Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
+
 ### Added
+
+- A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging-channel rc ATI runs
+  (`1.0.0-rc.484`) with ATI's values from oan-helm `environments/ati`, and the operator actions `prod-dry-run` and
+  `prod-deploy` on `main` deploy it to ATI (`ci/pipelines/prod.groovy`, `ci/deploy/deploy-prod.sh`): `--atomic`, a
+  database backup reference required, and only from the pinned version or one listed in `upgradeFrom`. Rollback
+  runbook: `docs/prod-rollback.md`. Guard: `test/test_prod_pin.py`.
+- Staff portal roles approve through the workflow engine: Data Validator (change requests) or Intake Validator
+  (intake) at stage 1 and Data Supervisor at stage 2, as AWE role rules on the staff portal client
+  (`awe_meta_data/70_staff_role_approvers.sql`). Before, only the named officers and `admin` were ever assigned an
+  approval task, so a Data Supervisor saw no Approve or Reject buttons.
 
 - A health or vital event can name several diseases: Disease type is a list of LIVESTOCK_DISEASE codes (a jsonb column, a
   multi-select on the form, a list in the ODK transform). Migration `0018_disease_type_list.sql` converts the existing text
