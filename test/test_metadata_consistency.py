@@ -169,3 +169,16 @@ def test_reporting_views_read_model_columns():
     assert len(reads) > 20
     missing = sorted((mnemonic, column) for mnemonic, column in reads if column not in columns(mnemonic))
     assert not missing, missing
+
+
+
+def test_active_response_templates_are_seeded():
+    documents = {row["document_id"]: row for row in seed_rows.rows("g2p_registry_documents")}
+    for model in seed_rows.rows("data_models"):
+        document_id = model["response_template_document_id"]
+        if not model["is_active"] or document_id is None:
+            continue
+        assert document_id in documents, f'{model["data_model_mnemonic"]} references missing document {document_id}'
+        document = documents[document_id]
+        assert document["bucket"] == "templates"
+        assert (EXT / "templates" / document["document_store_id"]).is_file()
