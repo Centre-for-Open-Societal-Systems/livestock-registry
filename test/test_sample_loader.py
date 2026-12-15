@@ -97,7 +97,7 @@ PEOPLE = [
      "geo_pcode": "ET01010102", "latitude": 14.4, "longitude": 37.7},
 ]
 # The Farmer IDs the Farmer registry generated, as the Farmer references in this registry carry them.
-REFERENCES = {"502628318720": "FR-209610506580", "721996394985": "FR-579834743732"}
+REFERENCES = {"502628318720": "FR-9610506580", "721996394985": "FR-9834743732"}
 HERDS = [
     {"individual_id": "ETH-IND-0001",
      "survey_personnel": {"surveyor_name": "Hailu Gebre", "surveyor_mobile_number": "0911223344"},
@@ -290,8 +290,8 @@ def ask(loader, monkeypatch, answer):
 
 
 def test_the_farmer_id_is_the_farmer_registrys_answer_for_the_persons_fin(loader, monkeypatch):
-    got, fake = ask(loader, monkeypatch, "FR-209610506580")
-    assert got == {"farmer_id": "FR-209610506580"}
+    got, fake = ask(loader, monkeypatch, "FR-9610506580")
+    assert got == {"farmer_id": "FR-9610506580"}
     assert fake.asked == ["502628318720"]  # asked by the FIN, never by name
 
 

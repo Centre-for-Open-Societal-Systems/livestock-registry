@@ -9,15 +9,15 @@ messages = importlib.import_module(PACKAGE + ".farmer_reference.messages")
 
 def test_not_found_names_the_ids_and_the_fix():
     text = messages.explain("FARMER_REFERENCE_NOT_FOUND",
-                            {"farmer_id": "FR-000000000001", "fayda_fin": "001234567890"})
-    assert "No farmer with Farmer ID FR-000000000001 and FIN 001234567890" in text
+                            {"farmer_id": "FR-0000000001", "fayda_fin": "001234567890"})
+    assert "No farmer with Farmer ID FR-0000000001 and FIN 001234567890" in text
     assert "register them in the Farmer Registry first" in text
 
 
 def test_mismatch_and_not_approved_name_the_ids():
-    ids = {"farmer_id": "FR-000000000001", "fayda_fan_id": "0012345678901234"}
+    ids = {"farmer_id": "FR-0000000001", "fayda_fan_id": "0012345678901234"}
     for code in ("FARMER_REFERENCE_IDENTITY_MISMATCH", "FARMER_REFERENCE_SOURCE_NOT_APPROVED"):
-        assert "Farmer ID FR-000000000001 and FAN 0012345678901234" in messages.explain(code, ids)
+        assert "Farmer ID FR-0000000001 and FAN 0012345678901234" in messages.explain(code, ids)
 
 
 def test_every_message_is_explained_without_a_raw_code():

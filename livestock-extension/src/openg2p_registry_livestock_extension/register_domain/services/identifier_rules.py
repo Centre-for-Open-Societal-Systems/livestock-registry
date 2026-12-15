@@ -10,9 +10,8 @@ the raw text and refuses it; that stricter check is a different contract and sta
 """
 import re
 
-# Farmer Registry IDs use FR- followed by exactly 10 digits (current) or exactly
-# 12 digits (issued earlier, still valid). Any other length is rejected.
-FARMER_ID_PATTERN = re.compile(r"FR-(?:[0-9]{10}|[0-9]{12})")
+# Farmer Registry IDs use FR- followed by exactly 10 digits. Any other length is rejected.
+FARMER_ID_PATTERN = re.compile(r"FR-[0-9]{10}")
 
 # Ethiopian mobile numbers only, matching _check_mobile_numbers in gen1's
 # g2p_crop_registry/model/crop_registry.py: +251 or a leading 0, followed by
@@ -26,7 +25,7 @@ EAR_TAG_PATTERN = re.compile(r"^ET(\d{10})$")
 EAR_TAG_ANY_CASE_PATTERN = re.compile(EAR_TAG_PATTERN.pattern, re.IGNORECASE)
 
 FARMER_ID_MESSAGE = (
-    "Farmer ID: enter FR- followed by exactly 10 digits (or, for older IDs, exactly 12 digits), "
+    "Farmer ID: enter FR- followed by exactly 10 digits, "
     "for example FR-1234567890"
 )
 

@@ -19,13 +19,13 @@ ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
 SERVICES = ROOT / "register_domain" / "services"
 
 # ---- the checks as they were, frozen -----------------------------------------------------------------
-LEGACY_FARMER_ID = re.compile(r"FR-(?:[0-9]{10}|[0-9]{12})")
+LEGACY_FARMER_ID = re.compile(r"FR-[0-9]{10}")
 LEGACY_MOBILE = re.compile(r"^(\+251[79]\d{8}|0[79]\d{8})$")
 LEGACY_EAR_TAG = re.compile(r"^ET\d{10}$")                       # animal and retagging services
 LEGACY_EAR_TAG_NUMBER = re.compile(r"^ET(\d{10})$")              # vital event service
 LEGACY_EAR_TAG_ANY_CASE = re.compile(r"^ET\d{10}$", re.IGNORECASE)  # normalize_ear_tag_text
 LEGACY_FARMER_ID_MESSAGE = (
-    "Farmer ID: enter FR- followed by exactly 10 digits (or, for older IDs, exactly 12 digits), for example FR-1234567890"
+    "Farmer ID: enter FR- followed by exactly 10 digits, for example FR-1234567890"
 )
 ARABIC_ZERO, ARABIC_ONE = chr(0x660), chr(0x661)
 
@@ -64,8 +64,8 @@ def legacy_vital_number(tag):              # g2p_register_domain_service_vital_e
 
 # ---- the corpus --------------------------------------------------------------------------------------
 PADDING = ["", " ", "  ", "\t", "\n", "\r\n", " ", " "]
-FARMER_IDS = ["FR-1234567890", "FR-123456789012", "fr-1234567890", "Fr-1234567890", "fR-123456789012",
-              "fr-123456789012", "FR-123456789", "FR-12345678901", "FR-" + ARABIC_ZERO * 10,
+FARMER_IDS = ["FR-1234567890", "FR-3456789012", "fr-1234567890", "Fr-1234567890", "fR-3456789012",
+              "fr-3456789012", "FR-123456789", "FR-12345678901", "FR-" + ARABIC_ZERO * 10,
               "FR-" + ARABIC_ONE * 12, "FR-1234 567890", "FR--123456789", "XR-1234567890", "1234567890",
               "FR-1234567890x", "ſr-1234567890", "FR‐1234567890", ""]
 MOBILES = ["+251911223344", "+251711223344", "0911223344", "0711223344", "+251811223344", "911223344",
@@ -104,7 +104,7 @@ def test_each_format_is_written_once_in_the_services():
     seen = {}
     for path in SERVICES.glob("*.py"):
         text = path.read_text(encoding="utf-8")
-        for needle in (r"FR-(?:[0-9]{10}|[0-9]{12})", r"(\+251[79]\d{8}|0[79]\d{8})", r"^ET(\d{10})$", r"^ET\d{10}$"):
+        for needle in (r"FR-[0-9]{10}", r"(\+251[79]\d{8}|0[79]\d{8})", r"^ET(\d{10})$", r"^ET\d{10}$"):
             if needle in text:
                 seen.setdefault(needle, []).append(path.name)
     for needle, files in seen.items():
@@ -131,7 +131,7 @@ def test_farmer_id_check_matches_the_legacy_check_on_every_input():
 
 def test_a_lower_case_farmer_id_prefix_is_still_accepted_and_still_stored_as_typed():
     rules = load_rules()
-    for value in ("fr-1234567890", "fr-123456789012", " Fr-1234567890 "):
+    for value in ("fr-1234567890", "fr-3456789012", " Fr-1234567890 "):
         assert rules.is_farmer_id(value), value
     assert rules.FARMER_ID_PATTERN.fullmatch("fr-1234567890") is None   # the pattern itself is case-sensitive
 
@@ -141,7 +141,7 @@ def test_the_strict_reference_normalizer_stays_separate_and_refuses_a_lower_case
     profile = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(profile)
     assert profile.normalize_farmer_id("FR-1234567890") == "FR-1234567890"
-    for value in ("fr-1234567890", "fr-123456789012"):
+    for value in ("fr-1234567890", "fr-3456789012"):
         with pytest.raises(profile.FarmerReferenceError):
             profile.normalize_farmer_id(value)
 
@@ -185,7 +185,7 @@ def test_service_validators_keep_their_messages_and_leave_the_record_alone(modul
     pytest.importorskip("openg2p_registry_core")
     module = importlib.import_module(PACKAGE + ".register_domain.services." + module_name)
     service = object.__new__(getattr(module, cls))
-    for value in ("FR-1234567890", "fr-1234567890", " fr-123456789012 ", None, "", "  "):
+    for value in ("FR-1234567890", "fr-1234567890", " fr-3456789012 ", None, "", "  "):
         record = {"farmer_id": value}
         service._validate_farmer_id(record)
         assert record == {"farmer_id": value}

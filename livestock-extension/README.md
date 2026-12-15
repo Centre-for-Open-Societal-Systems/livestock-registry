@@ -41,13 +41,13 @@ The livestock holding names its farmer by `farmer_id` (and the optional
 `fayda_fan_id` / `fayda_fin`), checked against the Farmer Registry at Submit. The holding keeps
 a denormalised `farmer_name` column but nothing fills it from the Farmer Registry.
 
-`farmer_id` is validated as `FR-` followed by exactly ten digits (or exactly twelve, for IDs issued earlier) in both
-the Farmer and Livestock register services, e.g. `FR-1234567890` or `FR-123456789012`.
+`farmer_id` is validated as `FR-` followed by exactly ten digits in both
+the Farmer and Livestock register services, e.g. `FR-1234567890`.
 
 ### Farmer check and link
 
 The livestock registry only (a) checks that the farmer exists and is approved in the Farmer
-Registry and (b) links the record to that farmer by Farmer ID (`FR-` plus 10 or 12 digits); a
+Registry and (b) links the record to that farmer by Farmer ID (`FR-` plus 10 digits); a
 Fayda ID (FIN 12 or FAN 16 digits) is optional. Validate runs the check read only; Submit runs
 it again and stores the normalised IDs (`farmer_reference/validate.py`). The lookup is a
 signed, consent-carrying `POST /dci/registry/sync/search` to the Farmer Registry Partner API
@@ -58,7 +58,7 @@ Nothing else of the farmer's record is read or kept. Configuration is `REGISTRY_
 ### Two identifiers for a holding
 
 * **`oan_id`** is the OAN identifier built from the farmer code and first name,
-  e.g. `FR-123456789012-ABEBE-001`, with a running number per farmer — the format
+  e.g. `FR-3456789012-ABEBE-001`, with a running number per farmer — the format
   `_generate_oan_id` produces. It is what an operator reads and what
   `record_name` uses.
 * **`functional_record_id`** is allocated by the platform's id-generator with the

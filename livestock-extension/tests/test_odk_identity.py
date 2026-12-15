@@ -15,7 +15,7 @@ IS_CROP='cropsown' in PACKAGE
 @pytest.mark.parametrize('identifier,field', [('001234567890','fayda_fin'),('0000123456789012','fayda_fan_id')])
 @pytest.mark.parametrize('stage',['planning','cult_land_prep','sowing_details','harvesting'] if IS_CROP else ['livestock'])
 def test_odk_one_identifier_is_split_without_importing_farmer_profile(identifier,field,stage):
-    identity={'farmer_id':'FR-000000000001','fayda_id':identifier,'farmer_name':'Untrusted',
+    identity={'farmer_id':'FR-0000000001','fayda_id':identifier,'farmer_name':'Untrusted',
               'first_name':'Untrusted','gender':'OTHER','mobile_number':'Untrusted'}
     if IS_CROP:
         data={'farmer_identity':identity,'production_season_info':{'crop_year':'2026','production_season':'meher'},
@@ -29,7 +29,7 @@ def test_odk_one_identifier_is_split_without_importing_farmer_profile(identifier
         template='odk_to_livestock_intake.j2';section='livestock_farmer_lookup'
     result=json.loads(Environment().from_string((ROOT/'templates'/template).read_text(encoding='utf-8')).render(expanded=data))
     root=result[section][0]
-    assert root['farmer_id']=='FR-000000000001'
+    assert root['farmer_id']=='FR-0000000001'
     assert root[field]==identifier
     assert root['fayda_fan_id' if field=='fayda_fin' else 'fayda_fin'] is None
     assert not any(name in result for name in ['ls_farmer_identity','ls_farmer_location','cs_farmer_identity'])
@@ -50,7 +50,7 @@ def test_odk_one_identifier_is_split_without_importing_farmer_profile(identifier
 
 @pytest.mark.parametrize('identifier,field', [('001234567890','fayda_fin'),('0000123456789012','fayda_fan_id')])
 def test_dci_mapping_uses_intake_identity_and_preserves_domain_observations(identifier, field):
-    data = {'livestock_details': {'farmer_info': {'farmer_id': 'FR-000000000001',
+    data = {'livestock_details': {'farmer_info': {'farmer_id': 'FR-0000000001',
         'fayda_id': identifier, 'farmer_uuid': 'untrusted-uuid',
         'demographic_info': {'name': {'given_name': 'Untrusted'}}},
         'oan_id': 'HOLDING-001', 'place': {'name': 'Holding locality'}},
@@ -59,7 +59,7 @@ def test_dci_mapping_uses_intake_identity_and_preserves_domain_observations(iden
     result = json.loads(Environment().from_string(template).render(expanded=data))
     root = result['livestock_farmer_lookup'][0]
     assert 'ls_livestock_record' not in result
-    assert root['farmer_id'] == 'FR-000000000001' and root[field] == identifier
+    assert root['farmer_id'] == 'FR-0000000001' and root[field] == identifier
     assert root['fayda_fan_id' if field == 'fayda_fin' else 'fayda_fin'] is None
     assert 'farmer_uuid' not in root and 'farmer_name' not in root
     assert 'Untrusted' not in json.dumps(result)

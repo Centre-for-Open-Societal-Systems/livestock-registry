@@ -140,7 +140,7 @@ def _animal_models():
 
 
 def validate_farmer_id(record: dict) -> None:
-    """The Farmer ID of a Farmer or Livestock record, when given: FR- and 10 (or older 12) digits. The
+    """The Farmer ID of a Farmer or Livestock record, when given: FR- and 10 digits. The
     prefix may be typed in any case; the text is checked, never rewritten."""
     value = record.get("farmer_id")
     if value is None or str(value).strip() == "":

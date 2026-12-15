@@ -6,7 +6,7 @@ import pytest
 
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_livestock_extension")
 p = importlib.import_module(PACKAGE + ".farmer_reference.profile")
-FARMER = "FR-000000000001"
+FARMER = "FR-0000000001"
 FAN = "0012345678901234"
 FIN = "001234567890"
 
@@ -18,8 +18,8 @@ def test_invalid_farmer_ids_are_refused(value):
         p.normalize_farmer_id(value)
 
 
-@pytest.mark.parametrize("value", ["FR-0000000001", "FR-1234567890", "FR-000000000001", "FR-123456789012"])
-def test_ten_and_twelve_digit_farmer_ids_are_kept_exactly_as_given(value):
+@pytest.mark.parametrize("value", ["FR-0000000001", "FR-1234567890", "FR-3456789012"])
+def test_ten_digit_farmer_ids_are_kept_exactly_as_given(value):
     assert p.normalize_farmer_id(value) == value
     assert p.normalize_farmer_id(" " + value + " ") == value
 
@@ -59,7 +59,7 @@ def test_every_declared_id_must_match_the_registry_record():
     assert p.matches_declared_identity({"farmer_id": FARMER}, actual)
     assert p.matches_declared_identity({"fayda_fin": FIN}, actual)
     assert not p.matches_declared_identity({"fayda_fin": "009999999999"}, actual)
-    assert not p.matches_declared_identity({"farmer_id": "FR-999999999999", "fayda_fin": FIN}, actual)
+    assert not p.matches_declared_identity({"farmer_id": "FR-9999999999", "fayda_fin": FIN}, actual)
 
 
 def test_draft_fields_are_normalized_only_when_present():

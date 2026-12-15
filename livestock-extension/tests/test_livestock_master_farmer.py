@@ -70,14 +70,14 @@ class LinkTests(unittest.IsolatedAsyncioTestCase):
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False, autoflush=False)
         async with self.sessions.begin() as session:
             session.add_all([
-                Farmer(internal_record_id="farmer-1", functional_record_id="FR-000000000001", record_status="ACTIVE"),
-                Farmer(internal_record_id="farmer-2", functional_record_id="FR-000000000002", record_status="ARCHIVED"),
-                Farmer(internal_record_id="farmer-3", functional_record_id="FR-000000000003", record_status="ACTIVE"),
-                Farmer(internal_record_id="farmer-4", functional_record_id="FR-000000000003", record_status="ACTIVE"),
-                Holding(internal_record_id="h1", farmer_id="FR-000000000001"),
-                Holding(internal_record_id="h2", farmer_id="FR-000000000002"),
-                Holding(internal_record_id="h3", farmer_id="FR-000000000003"),
-                Holding(internal_record_id="h4", farmer_id="FR-000000000009"),
+                Farmer(internal_record_id="farmer-1", functional_record_id="FR-0000000001", record_status="ACTIVE"),
+                Farmer(internal_record_id="farmer-2", functional_record_id="FR-0000000002", record_status="ARCHIVED"),
+                Farmer(internal_record_id="farmer-3", functional_record_id="FR-0000000003", record_status="ACTIVE"),
+                Farmer(internal_record_id="farmer-4", functional_record_id="FR-0000000003", record_status="ACTIVE"),
+                Holding(internal_record_id="h1", farmer_id="FR-0000000001"),
+                Holding(internal_record_id="h2", farmer_id="FR-0000000002"),
+                Holding(internal_record_id="h3", farmer_id="FR-0000000003"),
+                Holding(internal_record_id="h4", farmer_id="FR-0000000009"),
                 Holding(internal_record_id="h5", farmer_id=None),
             ])
 

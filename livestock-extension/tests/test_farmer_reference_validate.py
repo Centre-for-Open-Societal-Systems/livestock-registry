@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 PACKAGE = "openg2p_registry_livestock_extension"
-FARMER = "FR-000000000001"
+FARMER = "FR-0000000001"
 FAN = "0012345678901234"
 
 
