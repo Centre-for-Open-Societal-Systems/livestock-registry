@@ -312,5 +312,7 @@
   "WOINA_DEGA": "Woina Dega",
   "WURCH": "Wurch",
   "YEAR_ROUND": "Year Round",
-  "ZINC_PHOSPHIDE": "Zinc Phosphide"
+  "ZINC_PHOSPHIDE": "Zinc Phosphide",
+  "ls_farmer_record_header": "Record status",
+  "ls_record_header": "Record status"
 }
