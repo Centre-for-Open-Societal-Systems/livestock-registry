@@ -1,12 +1,14 @@
 """The native "Import from file" menu: the Livestock intake form has its own file-import data model whose key
 paths, pattern and Jinja template take one flat CSV or Excel row; the ODK connector's model stays as it was.
 The custom ImportBatch register it replaces is retired."""
+import asyncio
 import hashlib
 import importlib
 import json
 import os
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from jinja2 import Environment
@@ -50,6 +52,40 @@ def sql(folder, name):
 def render(row, template=TEMPLATE):
     text = (ROOT / 'templates' / template).read_text(encoding='utf-8')
     return json.loads(Environment().from_string(text).render(expanded=row))
+
+
+def test_lekatit_import_validates_against_current_master_data(monkeypatch):
+    lists = importlib.import_module(PACKAGE + '.master_data_lists')
+    services = importlib.import_module(PACKAGE + '.register_domain.services')
+    location = importlib.import_module(PACKAGE + '.register_domain.services.admin_area_sync')
+    validation = importlib.import_module(PACKAGE + '.register_domain.services.domain_validation_utils')
+
+    class MasterData:
+        async def _load_geo_index(self):
+            return {
+                '10107101005': {
+                    'level_value_id': '10107101005',
+                    'level_mnemonic': 'kebele',
+                    'level_value_mnemonic': 'Lekatit',
+                    'parent_level_value_id': 'ET010108',
+                },
+                'ET010108': {'level_value_id': 'ET010108', 'level_mnemonic': 'woreda'},
+            }
+
+    monkeypatch.setattr(lists, '_client', MasterData)
+    service = services.G2PRegisterDomainServiceLivestock()
+    source = {**BASE, 'region': 'ET01', 'zone': 'ET0101', 'woreda': 'ET010108'}
+    current = render({**source, 'kebele': '10107101005'})['ls_livestock_location']
+    assert current[0]['geo_lowest_level_value_id'] == '10107101005'
+    asyncio.run(service.validate_domain_attributes(current))
+    monkeypatch.setattr(lists, '_geo_label_cache', {})
+    row = SimpleNamespace(region=None, zone=None, woreda=None, kebele=None, **current[0])
+    asyncio.run(location.sync_admin_area(row))
+    assert row.kebele == 'Lekatit'
+
+    retired = render({**source, 'kebele': 'ET01010805'})['ls_livestock_location']
+    with pytest.raises(validation.G2PRegistryException, match='Kebele'):
+        asyncio.run(service.validate_domain_attributes(retired))
 
 
 def header():

@@ -34,7 +34,7 @@ Import configuration: shown as **Livestock intake** under Import from file (data
 | `region` | Location (`ls_livestock_location`) | No | Master Data geo unit id, for example ET04 |
 | `zone` | Location (`ls_livestock_location`) | No | Master Data geo unit id, for example ET0404; needs the region |
 | `woreda` | Location (`ls_livestock_location`) | No | Master Data geo unit id (Gen1 code), for example ET040404 or 100106; needs the zone |
-| `kebele` | Location (`ls_livestock_location`) | No | Master Data geo unit id (Gen1 code), for example 10101888001; needs the woreda. Gen1 codes do not nest and some are lower case (03113151299_pula_new): give them exactly as Master Data has them |
+| `kebele` | Location (`ls_livestock_location`) | No | Current Master Data geo unit ID, for example `10107101005` for Lekatit under `ET010108`. Requires the woreda. Copy the code as listed, including any leading zeroes and lowercase letters. |
 | `latitude` | Location (`ls_livestock_location`) | No | Decimal degrees, -90 to 90; needs the longitude too |
 | `longitude` | Location (`ls_livestock_location`) | No | Decimal degrees, -180 to 180; needs the latitude too |
 | `ear_tag_id` | Livestock details (`ls_animal_details`) | Conditional | ET followed by exactly 10 digits, for example ET0000000013. Required when the species needs an ear tag |
@@ -51,6 +51,8 @@ Import configuration: shown as **Livestock intake** under Import from file (data
 | `registration_date` | Livestock details (`ls_animal_details`) | Yes | YYYY-MM-DD, not in the future |
 
 The place is written the way the staff portal's geo-hierarchy widget writes it: the deepest level given is the holding's place, the chain is kept in `geo_code_hierarchy_json`, and the registry fills the place names from Master Data on save.
+
+For Lekatit, use region `ET01`, zone `ET0101`, woreda `ET010108` and kebele `10107101005`. If an earlier spreadsheet uses `ET01010805`, update it before reimporting. An import with a supplied Kebele code that cannot be verified in Master Data fails with a Kebele error.
 
 ## Code lists
 
