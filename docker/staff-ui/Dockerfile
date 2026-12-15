@@ -22,6 +22,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # heap bound above its default so it does not die with "Reached heap limit".
 ENV NODE_OPTIONS=--max-old-space-size=3072
 RUN npm install
+# The sample files of the bulk uploads (Import from file -> Download sample file,
+# overrides/src/oan/sampleFiles.ts), served from /import-templates/. Copied after
+# npm install has materialized .app/, before the build copies .app/public.
+COPY import-templates/livestock_intake_import_template.csv ./.app/public/import-templates/
 RUN npm run build \
  && mkdir -p /out \
  && cp -a .app/.next/standalone/. /out/ \
