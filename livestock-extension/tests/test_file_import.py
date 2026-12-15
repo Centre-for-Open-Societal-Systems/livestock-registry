@@ -272,8 +272,6 @@ def test_gen1_location_codes_are_kept_as_given():
 
 
 @pytest.mark.parametrize('change,message', [
-    ({'farmer_id': 'FR-1'}, 'column farmer_id'),
-    ({'farmer_id': ''}, 'column farmer_id'),
     ({'fayda_id': '12345'}, 'column fayda_id'),
     ({'species': ''}, 'column species is required'),
     ({'breed': ''}, 'column breed is required'),
@@ -297,6 +295,26 @@ def test_gen1_location_codes_are_kept_as_given():
 def test_a_value_the_register_cannot_take_fails_the_row_naming_the_column(change, message):
     with pytest.raises(UndefinedError, match=message):
         render({**BASE, **change})
+
+
+FARMER_ID_MESSAGE = 'Farmer ID must be FR- plus 10 digits'
+
+
+def test_a_farmer_id_of_10_digits_passes():
+    assert render(BASE)['livestock_farmer_lookup'][0]['farmer_id'] == 'FR-0000000001'
+
+
+@pytest.mark.parametrize('farmer_id', ['FR-123456789012', 'FR-123456789', 'FR-1', ''])
+def test_a_farmer_id_that_is_not_10_digits_fails_with_the_readable_message(farmer_id):
+    with pytest.raises(UndefinedError) as refused:
+        render({**BASE, 'farmer_id': farmer_id})
+    assert str(refused.value) == FARMER_ID_MESSAGE
+
+
+def test_a_row_without_a_farmer_id_column_is_still_refused():
+    row = {key: value for key, value in BASE.items() if key != 'farmer_id'}
+    with pytest.raises(UndefinedError, match=FARMER_ID_MESSAGE):
+        render(row)
 
 
 @pytest.mark.parametrize('fayda_id', ['', '   '])
