@@ -36,6 +36,8 @@ class FarmerIngestService(G2PIngestService):
         except RepeatedDelivery as delivery:
             return delivery.result
 
+    # Overrides a private platform method because the platform has no hook between receiving a
+    # message and storing it. Remove this when the platform ignores a repeated message ID itself.
     async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
         match = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
         model = await session.get(DataModel, data_model_id)
