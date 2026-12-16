@@ -20,3 +20,22 @@ JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
 JOIN public.approval_stage s ON s.policy_id=p.id AND s.stage_order=v.stage_order
 WHERE NOT EXISTS (SELECT 1 FROM public.approver_rule r WHERE r.stage_id=s.id AND r.rule_type='user' AND r.rule_value::text=v.rule_value)
 ON CONFLICT (id) DO NOTHING;
+
+-- Role-based policies (validator, then data supervisor). Each stage is satisfied by one decision (any-n, 1) from the
+-- stage's role or from Operations Administrator on this registry's staff portal client. Self-approval and repeat
+-- approvers are allowed. Bound in meta_data/awe-integration/g2p_registry_awe_policy_configurations.sql.
+INSERT INTO public.approver_rule (id,stage_id,rule_type,rule_value,kind,required,created_at,updated_at)
+SELECT v.id,s.id,'role',v.rule_value::json,'approver',FALSE,NOW(),NOW()
+FROM (VALUES
+('c3dc1e51-697b-5b08-92b6-b485ce15d38e','registry.change_request.livestock.validator-supervisor',1,'{"role": "Data Validator", "client": "livestock-registry-staff-portal"}'),
+('61be8b0f-942d-5aa9-a11d-8da955d9ef04','registry.change_request.livestock.validator-supervisor',1,'{"role": "Operations Administrator", "client": "livestock-registry-staff-portal"}'),
+('788d5d8f-bc4e-532d-9bea-c31118202a71','registry.change_request.livestock.validator-supervisor',2,'{"role": "Data Supervisor", "client": "livestock-registry-staff-portal"}'),
+('368f768d-f2fc-500c-ae81-56bddbd5adb8','registry.change_request.livestock.validator-supervisor',2,'{"role": "Operations Administrator", "client": "livestock-registry-staff-portal"}'),
+('a3b28086-8bdb-5991-9ee7-7b9fb8a83139','registry.intake_form.livestock.validator-supervisor',1,'{"role": "Intake Validator", "client": "livestock-registry-staff-portal"}'),
+('b21d6ab6-8623-5065-a682-dbefc75e19ef','registry.intake_form.livestock.validator-supervisor',1,'{"role": "Operations Administrator", "client": "livestock-registry-staff-portal"}'),
+('63a82600-f185-5bc7-957a-376da14e1a7a','registry.intake_form.livestock.validator-supervisor',2,'{"role": "Data Supervisor", "client": "livestock-registry-staff-portal"}'),
+('296a52e9-389e-545b-8355-6ee79f352a73','registry.intake_form.livestock.validator-supervisor',2,'{"role": "Operations Administrator", "client": "livestock-registry-staff-portal"}')) AS v(id,policy_key,stage_order,rule_value)
+JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
+JOIN public.approval_stage s ON s.policy_id=p.id AND s.stage_order=v.stage_order
+WHERE NOT EXISTS (SELECT 1 FROM public.approver_rule r WHERE r.stage_id=s.id AND r.rule_type='role' AND r.rule_value::text=v.rule_value)
+ON CONFLICT (id) DO NOTHING;
