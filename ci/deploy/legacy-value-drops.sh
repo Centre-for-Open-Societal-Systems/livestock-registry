@@ -1,4 +1,4 @@
-# Sourced by ci/deploy/deploy-livestock-dev.sh and ci/chart/check-resolver-secret-reuse.sh.
+# Sourced by ci/deploy/deploy-livestock-dev.sh and ci/chart/test_resolver_secret_reuse.py.
 #
 # The New Dev deploy feeds the live release's saved values (`helm get values --all`) back in, and
 # those still hold the chart defaults of the release that was deployed before. A key the chart no
