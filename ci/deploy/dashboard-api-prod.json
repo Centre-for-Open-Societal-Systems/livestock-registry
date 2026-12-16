@@ -1,0 +1,6 @@
+{
+  "component": "livestock-registry-dashboard-api",
+  "sourceRepository": "https://github.com/Centre-for-Open-Societal-Systems/livestock-registry-dashbaord-api.git",
+  "sourceBranch": "main",
+  "promoted": false
+}
