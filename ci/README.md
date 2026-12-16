@@ -80,5 +80,5 @@ minimum would apply to.
 | `k8s/` | Service accounts, RBAC and the connector client secret for the dev deploy |
 | `migrations/` | One-off SQL migrations |
 | `image_names.py`, `ecr_repository.py` | The ECR names of the images and the settings of their repositories |
-| `check-new-dev-routes.py`, `check-farmer-enrichment.py` | Guards on rendered manifests: public routing (the New Dev deploy runs it) and Farmer enrichment settings |
+| `check-new-dev-routes.py` | Guard on rendered manifests: public routing (the New Dev deploy runs it) |
 | `validate.sh` | The offline gate above |
