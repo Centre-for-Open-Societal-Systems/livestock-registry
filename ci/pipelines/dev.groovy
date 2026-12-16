@@ -494,10 +494,9 @@ EOF
                             > live-rendered-\${BUILD_NUMBER}.yaml
                         echo "Rendered \$(wc -l < live-rendered-\${BUILD_NUMBER}.yaml) lines against the currently-deployed values (image tags only overridden). Archived for audit."
 
-                        # No --atomic/--wait: `live`'s pre-existing, not-fixable-from-here
-                        # id-generator GitLab-403 pull failure means its ReplicaSet can
-                        # never finish rolling out, so a --wait'd upgrade would block for
-                        # the full --timeout and --atomic would auto-roll-back every run.
+                        # No --atomic/--wait: a slow rollout of a workload the checks below
+                        # do not cover (the id generator, for one) must neither hold the
+                        # build for the full --timeout nor roll the whole release back.
                         # --cleanup-on-fail is kept for some safety net on a genuine hook
                         # failure; the explicit `kubectl rollout status` checks below are
                         # the real verification step, scoped to the three deployments
