@@ -19,7 +19,8 @@ NAME = RELEASE.replace("-", "_")
 
 
 def id_generator_env(*values):
-    command = [HELM, "template", RELEASE, str(CHART), "--namespace", "oan-check"]
+    command = [HELM, "template", RELEASE, str(CHART), "--namespace", "oan-check",
+               "--set-string", "global.keycloakBaseUrl=https://keycloak.example.invalid"]
     with tempfile.TemporaryDirectory() as directory:
         for index, data in enumerate(values):
             path = Path(directory) / f"values-{index}.yaml"

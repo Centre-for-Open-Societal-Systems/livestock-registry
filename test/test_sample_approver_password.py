@@ -120,7 +120,8 @@ class SampleApproverPasswordTest(unittest.TestCase):
 class SampleApproverPasswordRenderTest(unittest.TestCase):
     def render(self, *flags):
         helm = os.environ.get("HELM", "helm")
-        out = subprocess.run([helm, "template", "r", str(CHART), "--show-only", "templates/sample-approver-password.yaml", *flags],
+        out = subprocess.run([helm, "template", "r", str(CHART), "--show-only", "templates/sample-approver-password.yaml",
+                              "--set-string", "global.keycloakBaseUrl=https://keycloak.example.invalid", *flags],
                              capture_output=True, text=True)
         return out.returncode, out.stdout + out.stderr
 
