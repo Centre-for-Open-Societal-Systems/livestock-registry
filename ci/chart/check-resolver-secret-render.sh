@@ -8,6 +8,7 @@ check_reference() {
     local name=$1 key=$2
     shift 2
     helm template oan-check "$chart" --namespace oan-check \
+        --set-string global.keycloakBaseUrl=https://keycloak.example.invalid \
         --show-only "$staff_template" "$@" |
         awk -v name="$name" -v key="$key" '
             /^[[:space:]]*- name: APPROVER_RESOLVER_SECRET$/ {

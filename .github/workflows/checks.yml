@@ -67,9 +67,9 @@ jobs:
           helm repo add openg2p https://openg2p.github.io/openg2p-helm
           helm dependency build helm/openg2p-livestock-registry
       - name: Lint
-        run: helm lint helm/openg2p-livestock-registry
-      - name: Render with default values
-        run: helm template oan-check helm/openg2p-livestock-registry --namespace oan-check > /dev/null
+        run: helm lint helm/openg2p-livestock-registry --set-string global.keycloakBaseUrl=https://keycloak.example.invalid
+      - name: Render with default values and a Keycloak URL
+        run: helm template oan-check helm/openg2p-livestock-registry --namespace oan-check --set-string global.keycloakBaseUrl=https://keycloak.example.invalid > /dev/null
       - name: Render approver resolver Secret reference
         run: bash ci/chart/check-resolver-secret-render.sh
       - name: Chart contracts

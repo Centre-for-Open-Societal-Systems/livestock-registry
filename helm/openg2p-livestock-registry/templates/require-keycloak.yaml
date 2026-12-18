@@ -1,0 +1,9 @@
+{{- /*
+No Keycloak default: a release that does not name its Keycloak would trust another environment's tokens, or the
+platform chart's placeholder. Refuse to render instead.
+*/}}
+{{- range $key := list "keycloakBaseUrl" "keycloakIssuerUrl" }}
+{{- if not (tpl (index $.Values.global $key | default "") $ | trim) }}
+{{- fail (printf "global.%s is required: set this environment's Keycloak URL (the chart has no default)" $key) }}
+{{- end }}
+{{- end }}

@@ -1,6 +1,7 @@
 """Render this repository's registry chart templates on their own, without the platform subchart."""
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -10,6 +11,9 @@ import yaml
 
 CHART = Path(__file__).resolve().parents[2] / "helm" / "openg2p-livestock-registry"
 HELM = os.environ.get("HELM", "helm")
+KEYCLOAK = "https://keycloak.example.invalid"
+# The chart has no Keycloak default, so a render of the whole chart names one.
+WITH_KEYCLOAK = ["--set-string", f"global.keycloakBaseUrl={KEYCLOAK}"]
 
 
 def values():
@@ -34,11 +38,31 @@ class ChartContracts(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return [document for document in yaml.safe_load_all(result.stdout) if document]
 
+    def test_the_chart_refuses_to_render_without_a_keycloak_url(self):
+        command = [HELM, "template", "oan-check", str(CHART), "--namespace", "oan-check"]
+        for setting, key in (([], "keycloakBaseUrl"), (["--set-string", "global.keycloakBaseUrl= "], "keycloakBaseUrl"),
+                             ([*WITH_KEYCLOAK, "--set-string", "global.keycloakIssuerUrl="], "keycloakIssuerUrl")):
+            with self.subTest(setting=setting):
+                result = subprocess.run(command + setting, capture_output=True, text=True, encoding="utf-8")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"global.{key} is required", result.stderr)
+
+    def test_every_keycloak_url_follows_the_base_url(self):
+        self.assertNotIn("://keycloak.", (CHART / "values.yaml").read_text(encoding="utf-8"))
+        command = [HELM, "template", "oan-check", str(CHART), "--namespace", "oan-check", *WITH_KEYCLOAK,
+                   "--set", "dashboardApi.enabled=true,dashboardApi.image.repository=example.invalid/api,dashboardApi.image.tag=x"]
+        result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+        self.documents(result)
+        urls = set(re.findall(r"https?://keycloak[^\s\"']*", result.stdout))
+        issuer = f"{KEYCLOAK}/realms/staff"
+        self.assertEqual(urls, {KEYCLOAK, issuer, f"{issuer}/protocol/openid-connect/token",
+                                f"{issuer}/protocol/openid-connect/logout"})
+
     def test_celery_beat_waits_for_its_configured_redis_broker(self):
         broker = "REGISTRY_CELERY_BEAT_CELERY_BROKER_URL"
         for override in (None, "rediss://custom-redis.example:6380/2"):
             with self.subTest(broker=override):
-                command = [HELM, "template", "oan-check", str(CHART), "--namespace", "oan-check"]
+                command = [HELM, "template", "oan-check", str(CHART), "--namespace", "oan-check", *WITH_KEYCLOAK]
                 if override:
                     command += ["--set-string", f"registry.celeryBeat.envVars.{broker}={override}"]
                 result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
@@ -57,7 +81,7 @@ class ChartContracts(unittest.TestCase):
                 self.assertIn("= PONG", init["args"][0])
 
     def test_a_failed_startup_migration_fails_the_pod_and_the_init_waits_for_the_grant(self):
-        command = [HELM, "template", "oan-check", str(CHART), "--namespace", "oan-check"]
+        command = [HELM, "template", "oan-check", str(CHART), "--namespace", "oan-check", *WITH_KEYCLOAK]
         result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
         for component, module, prefix, env in (
             ("staff-portal-api", "openg2p_registry_staff_api", "STAFF_PORTAL", "REGISTRY_STAFF_PORTAL_API"),
