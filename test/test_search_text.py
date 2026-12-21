@@ -47,7 +47,8 @@ def test_search_text_reads_model_columns():
     reads = search_text_reads()
     registers = set(models()[0])
     assert registers <= set(reads), registers - set(reads)
-    assert {"functional_record_id", "farmer_id", "fayda_fan_id"} <= reads["Livestock"]
+    assert {"functional_record_id", "farmer_id", "fayda_fan_id", "fayda_fin"} <= reads["Livestock"]
+    assert {"functional_record_id", "farmer_id", "fayda_fan_id", "fayda_fin"} <= reads["Farmer"]
     assert {"ear_tag_id", "ai_technician_name"} <= reads["Breeding"]
     missing = {mnemonic: sorted(fields - columns(mnemonic)) for mnemonic, fields in reads.items()
                if mnemonic in registers and fields - columns(mnemonic)}
@@ -71,3 +72,22 @@ def test_raw_register_inserts_write_search_text():
             writers.append((path.relative_to(ROOT).as_posix(), "search_text" in text))
     assert ("test/sanity/sanity/data_seed.py", True) in writers
     assert all(names for _, names in writers), [name for name, names in writers if not names]
+
+
+def test_search_result_schema_includes_fayda_ids():
+    """Staff search matches fayda_fan_id and fayda_fin from search_result_schema display_fields."""
+    import json
+    from test_metadata_consistency import definitions, seed_rows
+
+    registers = {mnemonic: reg_id for reg_id, (mnemonic, _) in definitions().items()}
+    schemas = {row["register_id"]: json.loads(row["search_result_schema"])
+               for row in seed_rows.rows("g2p_register_schemas")}
+    for mnemonic, expected in (
+        ("Farmer", {"fayda_fan_id", "fayda_fin"}),
+        ("Livestock", {"fayda_fan_id", "fayda_fin"}),
+    ):
+        cols = sorted(schemas[registers[mnemonic]], key=lambda c: c["order"])
+        orders = [c["order"] for c in cols]
+        assert orders == list(range(1, len(cols) + 1)), (mnemonic, orders)
+        names = [c["field_name"] for c in cols]
+        assert expected <= set(names), (mnemonic, names)
