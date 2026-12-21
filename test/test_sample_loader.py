@@ -408,9 +408,15 @@ def test_other_statuses_are_returned_and_lasting_failures_raise(loader, monkeypa
 def test_tls_checks_follow_the_chart_setting(loader, monkeypatch):
     import ssl
     monkeypatch.delenv("INTAKE_SEED_VERIFY_TLS", raising=False)
-    assert loader.tls_context().verify_mode == ssl.CERT_REQUIRED  # verification is the default
+    context = loader.tls_context()
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname
+    assert context.minimum_version == ssl.TLSVersion.TLSv1_2
     monkeypatch.setenv("INTAKE_SEED_VERIFY_TLS", "false")  # an explicit opt-out supplied by Helm
-    assert loader.tls_context().verify_mode == ssl.CERT_NONE
+    context = loader.tls_context()
+    assert context.verify_mode == ssl.CERT_NONE
+    assert not context.check_hostname
+    assert context.minimum_version == ssl.TLSVersion.TLSv1_2
 
 
 def test_the_task_is_found_on_a_later_page(loader):

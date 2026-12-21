@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import pathlib
+import ssl
 import unittest
 from unittest import mock
 
@@ -20,6 +21,23 @@ RECEIVER = {
 ROW = {"connector_id": "abc", "name": "Receiver", "platform": "internal_registry",
        "transport_type": "websub", "g2p_sender_id": "S", "g2p_register_mnemonic": "Farmer",
        "webhook_path_slug": "slug-1", "source_config_json": '{"topics": ["t"], "hub_url": "http://hub"}'}
+
+
+class KubernetesSecretTests(unittest.TestCase):
+    def test_secret_request_verifies_kubernetes_tls(self):
+        admin = {"clientSecret": {"namespace": "example", "name": "example", "key": "value"}}
+        with (
+            mock.patch("builtins.open", mock.mock_open()),
+            mock.patch.object(ad.ssl, "create_default_context", return_value=ssl.create_default_context()) as factory,
+            mock.patch.object(ad, "http", return_value=(200, {"data": {"value": "eA=="}})) as http,
+        ):
+            self.assertEqual(ad.read_client_secret(admin), "x")
+
+        factory.assert_called_once_with(cafile=f"{ad.SA_DIR}/ca.crt")
+        context = http.call_args.kwargs["context"]
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)
 
 
 class PlanTests(unittest.TestCase):
