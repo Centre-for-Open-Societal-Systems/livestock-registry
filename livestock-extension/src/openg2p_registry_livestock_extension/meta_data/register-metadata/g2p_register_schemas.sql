@@ -119,14 +119,13 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
 ]','[
  {"order": 1, "field_name": "farmer_id", "display_label": "Farmer ID"},
  {"order": 2, "field_name": "fayda_fan_id", "display_label": "Fayda FAN"},
- {"order": 3, "field_name": "fayda_fin", "display_label": "Fayda FIN"},
- {"order": 4, "field_name": "region", "display_label": "Region"},
- {"order": 5, "field_name": "zone", "display_label": "Zone"},
- {"order": 6, "field_name": "woreda", "display_label": "Woreda"},
- {"order": 7, "field_name": "kebele", "display_label": "Kebele"},
- {"order": 8, "field_name": "total_animals", "display_label": "Total livestock"},
- {"order": 9, "field_name": "status", "display_label": "Status"},
- {"order": 10, "field_name": "state", "display_label": "Approval stage"}
+ {"order": 3, "field_name": "region", "display_label": "Region"},
+ {"order": 4, "field_name": "zone", "display_label": "Zone"},
+ {"order": 5, "field_name": "woreda", "display_label": "Woreda"},
+ {"order": 6, "field_name": "kebele", "display_label": "Kebele"},
+ {"order": 7, "field_name": "total_animals", "display_label": "Total livestock"},
+ {"order": 8, "field_name": "status", "display_label": "Status"},
+ {"order": 9, "field_name": "state", "display_label": "Approval stage"}
 ]','[
  {
   "order": 1,
@@ -183,8 +182,7 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
  {"order": 2, "field_name": "farmer_name", "display_label": "Farmer name"},
  {"order": 3, "field_name": "farmer_id", "display_label": "Farmer code"},
  {"order": 4, "field_name": "fayda_fan_id", "display_label": "Fayda FAN"},
- {"order": 5, "field_name": "fayda_fin", "display_label": "Fayda FIN"},
- {"order": 6, "field_name": "status", "display_label": "Status"}
+ {"order": 5, "field_name": "status", "display_label": "Status"}
 ]','[
  {"order": 1, "field_name": "status", "filter_type": "select", "display_label": "Status", "allowed_operators": ["eq"]},
  {"order": 2, "field_name": "gender", "filter_type": "select", "display_label": "Gender", "allowed_operators": ["eq"]}
