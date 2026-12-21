@@ -41,6 +41,8 @@ the git log and the pull requests.
 
 ### Changed
 
+- The registry chart has no Keycloak default: `global.keycloakBaseUrl` is required and the issuer, token and logout URLs
+  follow it. A render without it fails, where it used to fall back to the development Keycloak (G2R-880).
 - `scripts/bump-rp-version.sh` moves every copy of the platform version (the pipelines, `ci/refactor` and the
   Dockerfiles), not only the Dockerfiles and the `Jenkinsfile` (#265).
 
