@@ -324,6 +324,7 @@ def farmer_lookup():
 def tls_context() -> ssl.SSLContext:
     """Certificates are checked unless INTAKE_SEED_VERIFY_TLS is false."""
     context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     if os.environ.get("INTAKE_SEED_VERIFY_TLS", "true").strip().lower() == "false":
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
