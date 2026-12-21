@@ -184,7 +184,7 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
             "oan_id",
             "farmer_name",
             "farmer_id",
-            "fayda_fan_id",
+            "fayda_fan_id", "fayda_fin",
             "secondary_identifier",
             "status",
             "state",
