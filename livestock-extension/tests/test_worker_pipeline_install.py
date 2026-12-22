@@ -16,6 +16,8 @@ from openg2p_registry_core.services import G2PChangeRequestSectionPayloadService
 from openg2p_registry_core.services.g2p_change_request_worker_service import G2PChangeRequestWorkerService
 assert type(G2PChangeRequestWorkerService.get_component()).__name__ == 'PipelineChangeRequestWorkerService'
 assert G2PChangeRequestSectionPayloadService.get_component() is not None
+from openg2p_registry_core.services import G2PIngestService
+assert type(G2PIngestService.get_component()).__name__ == 'FarmerIngestService'
 """
 
 

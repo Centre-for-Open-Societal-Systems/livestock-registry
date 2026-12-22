@@ -1,11 +1,10 @@
 """A Farmer taken from the Farmer Registry's answer to Livestock's asynchronous search.
 
-The intake template turns the answer's farmer_reference block into the Farmer sections; the request sender
-asks the Farmer Registry for a Farmer this registry does not hold. No network, no database."""
+The intake template turns the answer's farmer_reference block into the Farmer sections; Submit and approval
+send the farmer-only notice for a Farmer this registry does not hold. No network, no database."""
 import asyncio
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from seed_rows import rows
@@ -57,6 +56,7 @@ def test_a_farmer_with_only_an_id_still_renders():
 
 
 def test_seeded_rows_name_the_template_the_form_the_policies_and_one_binding_per_scope():
+    register = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
     templates = str(rows("incoming_templates"))
     assert "livestock_farmer_search_response_intake.j2" in templates or "livestock_farmer_search_response_intake_document" in templates
     bindings = rows("g2p_registry_awe_policy_configurations")
@@ -67,86 +67,59 @@ def test_seeded_rows_name_the_template_the_form_the_policies_and_one_binding_per
         assert key in keys and key in approvals
     # Only the identity section has its own binding; the Farmer register's stays REGISTER-wide.
     assert [r["section_id"] for r in bindings if r["policy_scope"] == "SECTION"] == ["livestock_farmer_identity_section_01"]
-    assert "$.body.message.payload.farmer_reference.farmer_id" in str(rows("incoming_model_register_semantic_patterns"))
-
-
-class FakeClient:
-    response = SimpleNamespace(status_code=200, json=lambda: {"message": {"ack_status": "ACK"}})
-    sent = None
-
-    def __init__(self, **kwargs):
-        pass
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *args):
-        return False
-
-    async def post(self, url, json=None):
-        FakeClient.sent = (url, json)
-        return FakeClient.response
+    assert "$.body.message.payload.farmer_id" in str(rows("incoming_model_register_semantic_patterns"))
+    profile = [r for r in rows("incoming_model_semantic_patterns") if r["register_id"] == register]
+    assert {r["raw_payload_enricher_class"] for r in profile} == {"G2PFarmerEnricherService"}
 
 
 @pytest.fixture
-def sender(monkeypatch):
-    from openg2p_registry_livestock_extension.farmer_reference import request
-    monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL", "http://farmer/dci/async/search")
-    lookup = SimpleNamespace(config=SimpleNamespace(timeout_seconds=1),
-                             build_request=lambda farmer_id, uid, fin=None: {"farmer": farmer_id})
-    monkeypatch.setattr(request, "configured_lookup", lambda: lookup)
-    monkeypatch.setattr(request.httpx, "AsyncClient", FakeClient)
-    return request
+def awe_proxy():
+    pytest.importorskip("openg2p_registry_core")
+    from openg2p_registry_livestock_extension import awe_proxy
 
-
-def test_the_request_is_sent_to_the_async_search_and_acknowledged(sender):
-    assert sender.enabled()
-    assert asyncio.run(sender.request_farmer("FR-0123456789")) is True
-    assert FakeClient.sent == ("http://farmer/dci/async/search", {"farmer": "FR-0123456789"})
-
-
-def test_a_refused_request_is_reported_not_raised(sender):
-    FakeClient.response = SimpleNamespace(status_code=200, json=lambda: {"message": {"ack_status": "ERR", "error": {}}})
-    assert asyncio.run(sender.request_farmer("FR-0123456789")) is False
-
-
-def test_without_the_url_the_feature_is_off(monkeypatch):
-    from openg2p_registry_livestock_extension.farmer_reference import request
-    monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL", raising=False)
-    assert request.enabled() is False
+    return awe_proxy
 
 
 class _Gate:
-    """farmer_gate with the register read, the setting and the request replaced."""
+    """farmer_gate with the register read and the notice replaced."""
 
-    def __init__(self, request, monkeypatch, local, enabled):
+    def __init__(self, awe_proxy, monkeypatch, local, configured):
         self.asked = []
 
         async def local_farmer(session, farmer_id):
             return local
 
-        async def request_farmer(farmer_id, fan=None, fin=None):
-            self.asked.append((farmer_id, fan, fin))
-            return True
-        monkeypatch.setattr(request, "local_farmer", local_farmer)
-        monkeypatch.setattr(request, "request_farmer", request_farmer)
-        monkeypatch.setattr(request, "enabled", lambda: enabled)
-        self.run = lambda *ids: asyncio.run(request.farmer_gate(None, "FR-0123456789", *ids))
+        async def send(farmer_id):
+            self.asked.append(farmer_id)
+        monkeypatch.setattr(awe_proxy, "local_farmer", local_farmer)
+        monkeypatch.setattr(awe_proxy, "send_farmer_notice", send)
+        if configured:
+            monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_DCI_URL", "http://farmer/dci/sync/search")
+        else:
+            monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_DCI_URL", raising=False)
+        self.run = lambda *ids: asyncio.run(awe_proxy.farmer_gate(None, "FR-0123456789", *ids))
 
 
-def test_the_gate_asks_for_a_farmer_that_is_not_here_when_switched_on(sender, monkeypatch):
-    gate = _Gate(sender, monkeypatch, None, True)
+def test_the_gate_asks_for_a_farmer_that_is_not_here_when_configured(awe_proxy, monkeypatch):
+    gate = _Gate(awe_proxy, monkeypatch, None, True)
     assert "is being added from the Farmer Registry" in gate.run("0012 3456 7890 1234", None)
-    assert gate.asked == [("FR-0123456789", "0012 3456 7890 1234", None)]
+    assert gate.asked == ["FR-0123456789"]
 
 
-def test_the_gate_refuses_a_farmer_that_is_not_here_when_switched_off(sender, monkeypatch):
-    gate = _Gate(sender, monkeypatch, None, False)
+def test_the_gate_refuses_a_farmer_that_is_not_here_when_not_configured(awe_proxy, monkeypatch):
+    gate = _Gate(awe_proxy, monkeypatch, None, False)
     assert "not switched on" in gate.run(None, None) and gate.asked == []
 
 
-def test_the_gate_lets_a_farmer_through_whose_ids_agree_and_refuses_one_whose_ids_differ(sender, monkeypatch):
-    gate = _Gate(sender, monkeypatch, ("0012345678901234", None), True)
+def test_the_gate_lets_a_farmer_through_whose_ids_agree_and_refuses_one_whose_ids_differ(awe_proxy, monkeypatch):
+    gate = _Gate(awe_proxy, monkeypatch, ("0012345678901234", None), True)
     assert gate.run("0012 3456 7890 1234", None) is None and gate.run(None, None) is None
     assert "does not belong to farmer FR-0123456789" in gate.run("9999999999999999", None)
     assert gate.asked == []
+
+
+def test_a_notice_that_cannot_be_sent_never_stops_submit(awe_proxy, monkeypatch, caplog):
+    monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_SIGNING_KEY_FILE", raising=False)
+    with caplog.at_level("WARNING"):
+        asyncio.run(awe_proxy.send_farmer_notice("FR-0123456789"))
+    assert "Farmer notice for FR-0123456789 was not sent: FarmerSearchError" in caplog.text

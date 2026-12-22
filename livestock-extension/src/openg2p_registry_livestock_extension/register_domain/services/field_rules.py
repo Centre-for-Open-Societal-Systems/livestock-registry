@@ -10,13 +10,8 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from ...required_fields import join_sentences
+from .identifier_rules import normalize_farmer_id, normalize_fin, normalize_uid
 from .local_date import local_today
-from ...farmer_reference.profile import (
-    FarmerReferenceError,
-    normalize_farmer_id,
-    normalize_fin,
-    normalize_uid,
-)
 
 PERSON_NAMES = frozenset(
     {
@@ -149,9 +144,10 @@ def clean_records(records):
                     "fayda_fin": (normalize_fin, "validation_rule_fin_format"),
                     "fayda_fan_id": (normalize_uid, "validation_rule_fan_format"),
                 }[field]
-                try:
-                    record[key] = normalizer(value)
-                except FarmerReferenceError:
+                normalized = normalizer(value)
+                if normalized:
+                    record[key] = normalized
+                else:
                     problems.append(Issue(field, error_key))
             elif field in DATE_FIELDS:
                 parsed = (

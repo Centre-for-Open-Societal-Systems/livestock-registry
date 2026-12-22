@@ -270,22 +270,6 @@ def test_validate_is_valid_for_a_complete_form():
 
 # G. follow-ups: lookup deadline, throttle, messages, registry date --------------------
 
-def test_an_unknown_reference_code_is_logged_and_never_shown(caplog):
-    messages = importlib.import_module(PACKAGE + ".farmer_reference.messages")
-    with caplog.at_level("WARNING"):
-        text = messages.explain("FARMER_REFERENCE_SOMETHING_NEW", {"farmer_id": "FR-1"})
-    assert "FARMER_REFERENCE_" not in text
-    assert text.startswith("The Farmer Registry check could not be completed.")
-    assert "FARMER_REFERENCE_SOMETHING_NEW" in caplog.text
-
-
-def test_a_known_reference_code_is_not_logged_as_missing(caplog):
-    messages = importlib.import_module(PACKAGE + ".farmer_reference.messages")
-    with caplog.at_level("WARNING"):
-        messages.explain("FARMER_REFERENCE_NOT_FOUND", {"farmer_id": "FR-1"})
-    assert "missing" not in caplog.text
-
-
 def test_the_ear_tag_is_not_quoted_in_the_register_clash_message():
     text = animal.G2PRegisterDomainServiceAnimal._ear_tag_clash_message(
         "ET0000000123", SimpleNamespace(table="register", application_reference=None), None

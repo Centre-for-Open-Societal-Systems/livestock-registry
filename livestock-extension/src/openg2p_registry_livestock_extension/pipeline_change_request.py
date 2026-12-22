@@ -93,6 +93,77 @@ def _extensions():
         G2PChangeRequestWorkerService, PipelineChangeRequestWorkerService
 
 
+def install_farmer_ingest() -> None:
+    """A Farmer notice delivered again is stored once: the platform indexes the message ID and never looks it up."""
+    from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
+    from openg2p_registry_core.models import DataModel, IncomingRawData, IncomingRawDataPayload
+    from openg2p_registry_core.services import G2PIngestService
+    from openg2p_registry_core.services.g2p_template_service import G2PTemplateService
+    from sqlalchemy import func, or_, select
+
+    from .register_domain.services.identifier_rules import FARMER_ID_PATTERN
+
+    class RepeatedDelivery(Exception):
+        def __init__(self, correlation_id, template_store_id):
+            self.result = correlation_id, template_store_id
+
+    def refuse(message):
+        raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
+
+    class FarmerIngestService(G2PIngestService):
+        async def ingest_data(self, *args, **kwargs):
+            try:
+                return await super().ingest_data(*args, **kwargs)
+            except RepeatedDelivery as delivery:
+                return delivery.result
+
+        # Overrides a private platform method because the platform has no hook between receiving a
+        # message and storing it. Remove this when the platform ignores a repeated message ID itself.
+        async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
+            match = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
+            model = await session.get(DataModel, data_model_id)
+            partner, _, notice, key_path = match
+            if model.data_model_mnemonic != "FARMER_REGISTRY_FARMER_PROFILE_V1" or key_path.is_list:
+                return match
+            message_id = self._match_message_id_pattern(ingest_data, key_path)
+            farmer_id = notice.get("farmer_id")
+            # A notice with the farmer's details names the same farmer in them.
+            profile = notice.get("farmer_reference")
+            named = [farmer_id] if profile is None else [farmer_id, (profile or {}).get("farmer_id")]
+            if any(not isinstance(value, str) or not FARMER_ID_PATTERN.fullmatch(value) for value in named):
+                refuse("Farmer ID: enter FR- followed by exactly 10 digits, preserving leading zeroes")
+            if len(set(named)) != 1 or not isinstance(message_id, str) or not message_id.strip():
+                refuse("The Farmer notice must have an event ID and matching Farmer IDs.")
+
+            # The platform uses this same transaction to insert and commit the raw row.
+            # Concurrent deliveries wait here, then see the committed original.
+            lock_key = f"farmer-ingest:{partner.partner_id}:{data_model_id}:{message_id}"
+            await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0))))
+            earlier = await session.scalar(
+                select(IncomingRawData.ingest_correlation_id)
+                .join(IncomingRawDataPayload, IncomingRawDataPayload.ingest_id == IncomingRawData.ingest_id)
+                .where(
+                    IncomingRawData.partner_id == partner.partner_id,
+                    IncomingRawData.data_model_id == data_model_id,
+                    # The second also finds a delivery stored before the key path used the event ID.
+                    or_(IncomingRawData.ingest_message_id == message_id,
+                        IncomingRawDataPayload.raw_data_json[("body", "message", "payload", "event_id")]
+                        .as_string() == message_id),
+                )
+                .order_by(IncomingRawData.receipt_date_time, IncomingRawData.ingest_id)
+                .limit(1)
+            )
+            if earlier is not None:
+                template_store_id = None
+                if model.response_template_document_id:
+                    template_store_id = await G2PTemplateService.get_component().resolve_template_store_id(
+                        session, model.response_template_document_id)
+                raise RepeatedDelivery(earlier, template_store_id)
+            return match
+
+    _use_in_place_of(FarmerIngestService(), G2PIngestService)
+
+
 def protect_approval_facts() -> bool:
     """Register the approval-facts service (every process: API start-up in app.py, and install() below)."""
     try:

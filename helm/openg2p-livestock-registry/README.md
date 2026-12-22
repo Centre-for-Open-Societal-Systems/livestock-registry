@@ -30,9 +30,9 @@ See the service onboarding and enablement guide in `docs/service-onboarding.md`.
 
 ## Farmer reference
 
-The Livestock extension checks the Farmer named on an intake with a signed,
-consent-enforced DCI search of the Farmer Registry Partner API and links the record
-by Farmer ID; it creates nothing locally. It is configured by
+The Livestock extension fetches a Farmer it does not hold with a signed,
+consent-enforced DCI search of the Farmer Registry Partner API, adds it through the
+pipeline and links the record by Farmer ID. It is configured by
 `REGISTRY_FARMER_REFERENCE_*` variables and read-only files, never by values carrying
 private material:
 

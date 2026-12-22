@@ -80,7 +80,7 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
                              list(range(1, len(ordered) + 1)))
         self.assertFalse(OLD & {section for tab, section, _ in first if tab in TABS})
 
-        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
+        native = importlib.import_module("openg2p_registry_extensions.awe_proxy")
         service = native.G2PIntakeFormDataService.get_component()
         root = native.domain_models().G2PIntakeFormLivestock
         async with self.fixture.sessions.begin() as session:

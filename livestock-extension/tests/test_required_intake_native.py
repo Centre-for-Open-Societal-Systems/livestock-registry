@@ -39,7 +39,7 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
         from openg2p_registry_core.models import (
             G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection,
             G2PRegisterDefinition, G2PRegisterSection)
-        self.native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
+        self.native = importlib.import_module("openg2p_registry_extensions.awe_proxy")
         self.service = self.native.G2PIntakeFormDataService.get_component()
         # The Animal domain rules (species codes, identifiers) have their own tests;
         # here only the required-field check is under test.

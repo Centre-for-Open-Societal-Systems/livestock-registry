@@ -6,6 +6,7 @@ Only what lives outside the pipeline is replaced: the Partner Management lookup 
 
 import asyncio
 import copy
+import json
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -25,13 +26,11 @@ from openg2p_registry_core.models import (
     IncomingRawDataPayload,
 )
 from openg2p_registry_core.services import g2p_ingest_service
-from openg2p_registry_livestock_extension.farmer_reference.ingest import (
-    PROFILE,
-    G2PIngestService,
-    G2PRegistryException,
-    install,
-)
+from openg2p_registry_core.errors import G2PRegistryException
+from openg2p_registry_core.services import G2PIngestService
+from openg2p_registry_livestock_extension.pipeline_change_request import install_farmer_ingest
 
+PROFILE = "FARMER_REGISTRY_FARMER_PROFILE_V1"
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_livestock_extension"
 KEY_PATHS = SOURCE / "meta_data" / "registry-inbound-message-rules" / "incoming_model_key_paths.sql"
 PROFILE_MODEL_ID = "fd7ec2e3-6bd8-530e-98f8-f804dfdf7f1d"
@@ -104,7 +103,7 @@ def pipeline(monkeypatch):
     monkeypatch.setattr(g2p_ingest_service, "get_async_session_maker", lambda: sessions)
     monkeypatch.setattr(G2PIngestService, "_get_partner_from_partner_mnemonic", registered_sender)
     PatternMatcher()
-    install()
+    install_farmer_ingest()
     yield SimpleNamespace(
         ingest=lambda raw: asyncio.run(G2PIngestService.get_component().ingest_data(PROFILE, copy.deepcopy(raw))),
         run=lambda statement: asyncio.run(_scalars(sessions, statement)),
@@ -168,3 +167,71 @@ def test_a_notice_with_two_different_farmer_ids_is_refused_and_not_stored(pipeli
     with pytest.raises(G2PRegistryException, match="must have an event ID and matching Farmer IDs"):
         pipeline.ingest(raw)
     assert stored_rows(pipeline) == []
+
+
+def test_a_notice_that_names_the_farmer_only_is_stored_once(pipeline):
+    raw = notice("approval-3")
+    del raw["body"]["message"]["payload"]["farmer_reference"]
+    first = pipeline.ingest(raw)
+    assert pipeline.ingest(raw) == first
+    assert stored_rows(pipeline) == ["approval-3"]
+
+
+def test_submits_notice_is_stored_once_and_the_seeded_pipeline_turns_it_into_the_farmer(pipeline, monkeypatch, tmp_path):
+    """What Submit sends goes through the platform's ingest service, matches the seeded patterns, gets the
+    details from the enricher the pattern names and fills the Farmer intake form through the seeded template."""
+    import importlib
+    import sys
+
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
+    from jinja2 import Environment
+    from openg2p_registry_core.interfaces import G2PPayloadEnricherFactory
+    from seed_rows import rows
+
+    package = importlib.import_module("openg2p_registry_livestock_extension")
+    monkeypatch.setitem(sys.modules, "openg2p_registry_extensions", package)
+    awe_proxy = importlib.import_module("openg2p_registry_livestock_extension.awe_proxy")
+    search = importlib.import_module(
+        "openg2p_registry_livestock_extension.ingestion_pipeline.enricher_services.g2p_livestock_enricher_services")
+    key = tmp_path / "key.pem"
+    key.write_bytes(ed25519.Ed25519PrivateKey.generate().private_bytes(
+        Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()))
+    for name, value in {"SENDER_ID": "Live_stock_partner_internal", "SIGNING_KEY_FILE": str(key),
+                        "SIGNING_KID": "k1", "SIGNING_ALGORITHM": "EdDSA"}.items():
+        monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_" + name, value)
+    monkeypatch.setattr(awe_proxy.time, "time", lambda: 3000.0)
+    searched = []
+    monkeypatch.setattr(search, "search_farmer", lambda farmer_id: searched.append(farmer_id) or {
+        "farmer_id": farmer_id, "fan": "0000202611240001", "first_name": "Abebe"})
+
+    asyncio.run(awe_proxy.send_farmer_notice("FR-0000000123"))
+    asyncio.run(awe_proxy.send_farmer_notice("FR-0000000123"))  # asked again within five minutes
+    stored, = pipeline.run(select(IncomingRawDataPayload.raw_data_json))
+    assert stored_rows(pipeline) == ["livestock:FR-0000000123:10"]
+    header = stored["body"]["header"]
+    assert header["sender_id"] == "Live_stock_partner_internal" and header["signature"].split(".")[1] == ""
+
+    def matches(row_pattern):
+        path, expression = row_pattern.split("=>")
+        value = stored
+        for part in path.removeprefix("$.").split("."):
+            value = value[part]
+        return bool(re.search(expression, value))
+
+    register, = [r for r in rows("incoming_model_register_semantic_patterns")
+                 if r["data_model_id"] == PROFILE_MODEL_ID and matches(r["pattern_for_register"])]
+    assert register["key_path_for_record_identifier"] == "$.body.message.payload.farmer_id"
+    add, = [r for r in rows("incoming_model_semantic_patterns")
+            if r["data_model_id"] == PROFILE_MODEL_ID and matches(r["pattern_for_intake_form"])]
+    assert add["intake_form_id"] == "farmer_registry_search_response_form"
+
+    enricher = G2PPayloadEnricherFactory().get_enricher_service(add["raw_payload_enricher_class"])
+    enriched = enricher.enrich(stored["body"]["message"]["payload"], None)
+    environment = Environment()
+    environment.filters["tojson"] = lambda value: json.dumps(value, ensure_ascii=False)
+    template = (SOURCE / "templates/livestock_farmer_search_response_intake.j2").read_text(encoding="utf-8")
+    sections = json.loads(environment.from_string(template).render(expanded=enriched))
+    assert searched == ["FR-0000000123"]
+    assert sections["ls_farmer_identity"][0]["functional_record_id"] == "FR-0000000123"
+    assert sections["ls_farmer_identity"][0]["fayda_fan_id"] == "0000202611240001"

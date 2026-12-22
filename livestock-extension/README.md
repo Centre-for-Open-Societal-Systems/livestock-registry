@@ -38,22 +38,19 @@ externally issued `farmer_id` and `fayda_fan_id` alongside the internally
 generated functional ID, plus name, sex and contact.
 
 The livestock holding names its farmer by `farmer_id` (and the optional
-`fayda_fan_id` / `fayda_fin`), checked against the Farmer Registry at Submit. The holding keeps
-a denormalised `farmer_name` column but nothing fills it from the Farmer Registry.
+`fayda_fan_id` / `fayda_fin`). The holding keeps a denormalised `farmer_name` column, filled from the
+local Farmer it is linked to.
 
 `farmer_id` is validated as `FR-` followed by exactly ten digits in both
 the Farmer and Livestock register services, e.g. `FR-1234567890`.
 
 ### Farmer check and link
 
-The livestock registry only (a) checks that the farmer exists and is approved in the Farmer
-Registry and (b) links the record to that farmer by Farmer ID (`FR-` plus 10 digits); a
-Fayda ID (FIN 12 or FAN 16 digits) is optional. Validate runs the check read only; Submit runs
-it again and stores the normalised IDs (`farmer_reference/validate.py`). The lookup is a
-signed, consent-carrying `POST /dci/registry/sync/search` to the Farmer Registry Partner API
-(`farmer_reference/lookup.py`); the response signature is verified against the pinned source key.
-Nothing else of the farmer's record is read or kept. Configuration is `REGISTRY_FARMER_REFERENCE_*`
-(see `farmer_reference/configuration.py`).
+Submit stores the trimmed Farmer ID. A farmer this registry does not hold yet is asked for with a notice
+that names the farmer only; the pipeline's enricher fetches the details from the Farmer Registry by a signed,
+consented `POST /dci/registry/sync/search`, verifies the signed answer, and the Farmer intake form adds the
+Farmer. The record can be submitted meanwhile and is approved once the Farmer is here. See
+`docs/farmer-from-registry-search.md`. Configuration is `REGISTRY_FARMER_REFERENCE_*`.
 
 ### Two identifiers for a holding
 

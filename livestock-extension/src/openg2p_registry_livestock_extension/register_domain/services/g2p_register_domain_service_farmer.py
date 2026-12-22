@@ -18,7 +18,6 @@ from .domain_validation_utils import (
     validate_mobile_number,
     validation_error,
 )
-from ...farmer_reference.profile import FarmerReferenceError, validate_identity_fields
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -38,10 +37,6 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
         from .field_rules import validate_record_fields
         await validate_record_fields(records)
         for record in records:
-            try:
-                validate_identity_fields(record)
-            except FarmerReferenceError as error:
-                validation_error(str(error))
             # Registration Date defaults to the literal "today" on the intake form;
             # resolve it before any check (see resolve_today_default).
             resolve_today_default(record, "registration_date")
