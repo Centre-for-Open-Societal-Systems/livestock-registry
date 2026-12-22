@@ -65,8 +65,9 @@ def test_seeded_rows_name_the_template_the_form_the_policies_and_one_binding_per
     for key in ("registry.intake_form.livestock-farmer.auto-approve",
                 "registry.change_request.livestock-farmer.verified-update-skips-review"):
         assert key in keys and key in approvals
-    # Only the identity section has its own binding; the Farmer register's stays REGISTER-wide.
-    assert [r["section_id"] for r in bindings if r["policy_scope"] == "SECTION"] == ["livestock_farmer_identity_section_01"]
+    # Only the identity and record status sections have their own binding; the Farmer register's stays REGISTER-wide.
+    assert {r["section_id"] for r in bindings if r["policy_scope"] == "SECTION"} == {
+        "livestock_farmer_identity_section_01", "livestock_farmer_record_header"}
     assert "$.body.message.payload.farmer_id" in str(rows("incoming_model_register_semantic_patterns"))
     profile = [r for r in rows("incoming_model_semantic_patterns") if r["register_id"] == register]
     assert {r["raw_payload_enricher_class"] for r in profile} == {"G2PFarmerEnricherService"}
@@ -113,7 +114,7 @@ def test_the_gate_refuses_a_farmer_that_is_not_here_when_not_configured(awe_prox
 
 
 def test_the_gate_lets_a_farmer_through_whose_ids_agree_and_refuses_one_whose_ids_differ(awe_proxy, monkeypatch):
-    gate = _Gate(awe_proxy, monkeypatch, ("0012345678901234", None), True)
+    gate = _Gate(awe_proxy, monkeypatch, ("0012345678901234", None, "ACTIVE"), True)
     assert gate.run("0012 3456 7890 1234", None) is None and gate.run(None, None) is None
     assert "does not belong to farmer FR-0123456789" in gate.run("9999999999999999", None)
     assert gate.asked == []

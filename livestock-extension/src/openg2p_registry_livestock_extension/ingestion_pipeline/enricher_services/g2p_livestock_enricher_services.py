@@ -76,7 +76,8 @@ def sign(value: bytes, detached=True) -> str:
 
 
 def build_request(farmer_id=None, fin=None) -> dict:
-    """The signed DCI search for the one ACTIVE farmer with this Farmer ID, or (sample loader) this FIN."""
+    """The signed DCI search for the one approved farmer, active or inactive, with this Farmer ID, or (sample
+    loader) this FIN."""
     now = datetime.now(timezone.utc)
     timestamp = now.isoformat()
     subject = {"type": "farmer_id", "value": farmer_id} if farmer_id else {"type": "fayda_fin", "value": fin}
@@ -90,7 +91,7 @@ def build_request(farmer_id=None, fin=None) -> dict:
         "subject_id": subject,
         "validity": {"valid_from": timestamp, "valid_until": (now + timedelta(minutes=5)).isoformat()},
     }
-    query = {"record_status": {"$eq": "ACTIVE"}}
+    query = {"record_status": {"$in": ["ACTIVE", "INACTIVE"]}}
     query["functional_record_id" if farmer_id else "foundational_id"] = {"$eq": subject["value"]}
     header = {"version": "1.0.0", "message_id": uuid4().hex, "message_ts": timestamp, "action": "search",
               "sender_id": _required("SENDER_ID"), "receiver_id": _required("SOURCE_ID"), "total_count": 1,
@@ -204,7 +205,7 @@ def search_farmer(farmer_id=None, fin=None) -> dict:
             raise FarmerSearchError(f"The Farmer Registry answered {subject} with another farmer")
         source_id = profile["source_record_id"]
         if (not isinstance(source_id, str) or not source_id.strip() or len(source_id) > 200
-                or profile["record_status"] != "ACTIVE" or not current):
+                or profile["record_status"] not in ("ACTIVE", "INACTIVE") or not current):
             raise FarmerSearchError(f"The farmer with {subject} is not approved in the Farmer Registry", absent=True)
     except (TypeError, KeyError, ValueError, AttributeError) as error:
         if isinstance(error, FarmerSearchError):
@@ -214,13 +215,31 @@ def search_farmer(farmer_id=None, fin=None) -> dict:
     return profile
 
 
+def _farmer_model():
+    from importlib import import_module
+
+    return import_module("openg2p_registry_extensions.register_domain.models").G2PRegisterFarmer
+
+
 class G2PFarmerEnricherService(G2PPayloadEnricherInterface):
-    """A Farmer notice without the farmer's details gets them from the Farmer Registry."""
+    """A Farmer notice without the farmer's details gets them from the Farmer Registry.
+
+    An inactive farmer who is not here is not added (the platform would add them as active)."""
 
     def enrich(self, data: dict, session) -> dict:
-        if data.get("farmer_reference"):
-            return data
-        return {**data, "farmer_reference": search_farmer(str(data.get("farmer_id") or ""))}
+        if not data.get("farmer_reference"):
+            data = {**data, "farmer_reference": search_farmer(str(data.get("farmer_id") or ""))}
+        reference = data["farmer_reference"]
+        if isinstance(reference, dict) and reference.get("record_status") == "INACTIVE":
+            from sqlalchemy import select
+
+            farmer = _farmer_model()
+            here = session.execute(select(farmer.internal_record_id).where(
+                farmer.functional_record_id == data.get("farmer_id"))).first()
+            if here is None:
+                raise FarmerSearchError("The farmer is inactive in the Farmer Registry and is not added here",
+                                        absent=True)
+        return data
 
 
 class G2PPassThroughEnricherService(G2PPayloadEnricherInterface):

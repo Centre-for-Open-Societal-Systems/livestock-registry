@@ -5,6 +5,7 @@ for by sending this registry's own pipeline a Farmer notice that names the farme
 details (ingestion_pipeline/enricher_services) and adds the Farmer. The intake is submitted, and approval waits
 (docs/farmer-from-registry-search.md).
 """
+import asyncio
 import logging
 import time
 from importlib import import_module
@@ -23,7 +24,13 @@ from sqlalchemy import select, text
 from .awe_task_scope import ScopedAweTasksMixin
 from .direct_approval import DirectApprovalClosed
 from .fayda_id_view import FaydaIdMixin
-from .ingestion_pipeline.enricher_services.g2p_livestock_enricher_services import canonical, setting, sign
+from .ingestion_pipeline.enricher_services.g2p_livestock_enricher_services import (
+    FarmerSearchError,
+    canonical,
+    search_farmer,
+    setting,
+    sign,
+)
 from .intake_upsert_hook import IntakeUpsertHook
 from .register_domain.services.identifier_rules import FARMER_ID_PATTERN
 from .required_intake import RequiredFieldsMixin
@@ -34,6 +41,8 @@ CHANGE_REQUEST_ARTIFACT = "registry.change_request"
 LINKED_REGISTERS = {"Livestock"}
 _ROW_SENTENCE = ("This intake must have exactly one Livestock record with a Farmer ID. "
                  "Nothing was submitted; check the intake and try again")
+_INACTIVE_SENTENCE = ("This farmer is inactive in the Farmer Registry. "
+                      "New livestock records and events cannot be added for an inactive farmer")
 
 
 def domain_models():
@@ -62,14 +71,26 @@ async def send_farmer_notice(farmer_id: str) -> None:
 
 
 async def local_farmer(session, farmer_id: str):
-    """(Fayda FAN, Fayda FIN) of the active Farmer with this Farmer ID in this registry, or None."""
+    """(Fayda FAN, Fayda FIN, status) of the Farmer with this Farmer ID in this registry, or None."""
     farmer = domain_models().G2PRegisterFarmer
-    return (await session.execute(select(farmer.fayda_fan_id, farmer.fayda_fin).where(
-        farmer.functional_record_id == farmer_id, farmer.record_status == "ACTIVE").limit(1))).first()
+    return (await session.execute(select(farmer.fayda_fan_id, farmer.fayda_fin, farmer.record_status).where(
+        farmer.functional_record_id == farmer_id, farmer.record_status.in_(("ACTIVE", "INACTIVE")))
+        .order_by(farmer.record_status).limit(1))).first()
+
+
+def inactive_in_registry(farmer_id: str) -> bool:
+    """For a Farmer not here yet. A search that fails or finds nobody refuses nothing: approval still waits."""
+    if not setting("DCI_URL"):
+        return False
+    try:
+        return search_farmer(farmer_id)["record_status"] == "INACTIVE"
+    except FarmerSearchError:
+        return False
 
 
 async def farmer_gate(session, farmer_id: str, fan: str | None = None, fin: str | None = None) -> str | None:
-    """The sentence that stops approval, or None when the Farmer is here and its Fayda Alias Number is not another's.
+    """The sentence that stops approval, or None when the Farmer is here, active, and its Fayda Alias Number is
+    not another's.
 
     A Farmer not here is asked for, when the Farmer Registry connection is configured."""
     local = await local_farmer(session, farmer_id)
@@ -79,6 +100,8 @@ async def farmer_gate(session, farmer_id: str, fan: str | None = None, fin: str 
                     "is not switched on")
         await send_farmer_notice(farmer_id)
         return f"The farmer {farmer_id} is being added from the Farmer Registry. Approve again in five minutes"
+    if local[2] == "INACTIVE":
+        return _INACTIVE_SENTENCE
     for declared, stored in zip((fan, fin), local):
         declared, stored = ("".join(str(value or "").split()) for value in (declared, stored))
         if declared and stored and declared != stored:
@@ -146,6 +169,9 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
                                "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 digits)")
             row.farmer_id = farmer_id  # the link
             await session.flush()
+            if (await local_farmer(session, farmer_id) is None
+                    and await asyncio.to_thread(inactive_in_registry, farmer_id)):
+                raise _refusal(_INACTIVE_SENTENCE)
             # A Farmer not here yet is asked for now and the intake is submitted; approval waits (approval_hold).
             held = await farmer_gate(session, farmer_id, row.fayda_fan_id, row.fayda_fin)
             if held and await local_farmer(session, farmer_id) is not None:
@@ -161,7 +187,19 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
 
 
 class GuardedChangeRequestService(DirectApprovalClosed, G2PRegisterChangeRequestService):
-    """Unchanged platform service; a change request is approved only through its workflow."""
+    """A change request is approved only through its workflow, and adds nothing for an inactive farmer."""
+
+    async def validate_change_request_creation(self, payload, register_definition, section,
+                                               section_register_definition, session):
+        await super().validate_change_request_creation(
+            payload, register_definition, section, section_register_definition, session)
+        if (register_definition.register_mnemonic not in LINKED_REGISTERS
+                or not any(item.edit_action == "ADD" for item in payload.change_payload or [])):
+            return
+        record = await session.get(domain_models().G2PRegisterLivestock, payload.internal_record_id)
+        local = record and await local_farmer(session, record.farmer_id)
+        if local and local[2] == "INACTIVE":
+            raise _refusal(_INACTIVE_SENTENCE)
 
 
 def install_intake_services():
