@@ -32,7 +32,7 @@ Submit (Livestock)       Farmer Registry                 Livestock connector / p
   `REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL` set, Submit asks the Farmer Registry for the Farmer
   (`farmer_reference/request.py`, `farmer_gate`). The approval is refused until the answer has added the Farmer: the
   decision call is stopped before the workflow engine records it (`awe_proxy.py`), and each attempt asks again.
-  Rejecting never waits. With the setting unset, such a record can be submitted but not approved. A Fayda ID that
+  Rejecting never waits. With the setting unset, such a record can be submitted but not approved. A Fayda Alias Number that
   is not the Farmer's own is refused at Submit, or at approval when the Farmer arrives later. A Farmer ID the
   Farmer Registry does not know never arrives, so the approver rejects it.
 * **Intake auto-approve (accepted tradeoff).** The pipeline-only Farmer intake form is bound to a policy that

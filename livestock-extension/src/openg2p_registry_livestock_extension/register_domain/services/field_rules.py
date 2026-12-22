@@ -56,9 +56,9 @@ DATE_FIELDS = frozenset(
 PAST_ONLY = frozenset({"date_of_birth", "registration_date"})
 LABELS = {
     "farmer_id": "Farmer ID",
-    "fayda_fin": "FIN (Fayda ID)",
-    "fayda_fan_id": "Fayda ID (FAN)",
-    "fayda_id": "Fayda ID (FAN or FIN)",
+    "fayda_fin": "FIN (Fayda Alias Number)",
+    "fayda_fan_id": "Fayda Alias Number (FAN)",
+    "fayda_id": "Fayda Alias Number (FAN or FIN)",
     "da_name": "DA Name",
     "surveyor_name": "DA Name",
     "ai_technician_name": "AI Technician Name",
@@ -76,7 +76,7 @@ MESSAGES = {
     "validation_rule_date_min": "{label}: the date is before 1900. Enter a date on or after 1900-01-01.",
     "validation_rule_date_future": "{label}: the date is in the future. Enter today or an earlier date.",
     "validation_rule_farmer_id_required": "{label}: enter the farmer's Farmer Registry ID (FR- followed by 10 digits).",
-    "validation_rule_fayda_one_of": "Fayda ID: enter the 16-digit FAN or the 12-digit FIN.",
+    "validation_rule_fayda_one_of": "Fayda Alias Number: enter the 16-digit FAN or the 12-digit FIN.",
     "validation_rule_fayda_id_format": "{label}: enter the 16-digit FAN or the 12-digit FIN, digits only.",
 }
 
@@ -172,9 +172,9 @@ def clean_records(records):
 
 
 def split_fayda_id(record):
-    """Store the one typed Fayda ID of the Farmer lookup section as FAN or FIN.
+    """Store the one typed Fayda Alias Number of the Farmer lookup section as FAN or FIN.
 
-    The section asks for a single, optional Fayda ID. Sixteen digits are a FAN
+    The section asks for a single, optional Fayda Alias Number. Sixteen digits are a FAN
     and twelve digits are a FIN; the value is stored in the existing fayda_fan_id
     or fayda_fin field and the other one is cleared, so the Farmer reference
     lookup, dedup and stored data keep their two separate fields. Left blank,
@@ -185,7 +185,7 @@ def split_fayda_id(record):
         value = record.pop(key)
         prefix = key[: -len("fayda_id")]
         if value is None or isinstance(value, str) and not value.strip():
-            # No Fayda ID: identity_issues still asks for the Farmer ID.
+            # No Fayda Alias Number: identity_issues still asks for the Farmer ID.
             record[prefix + "fayda_fan_id"] = None
             record[prefix + "fayda_fin"] = None
             continue
@@ -199,7 +199,7 @@ def split_fayda_id(record):
 
 
 def identity_issues(record):
-    """A farmer is identified by its Farmer ID; a Fayda ID (FIN or FAN) is optional.
+    """A farmer is identified by its Farmer ID; a Fayda Alias Number (FIN or FAN) is optional.
 
     Checked only on records that carry the identity fields (the intake's
     Farmer Identity section), so other sections and child rows are untouched.

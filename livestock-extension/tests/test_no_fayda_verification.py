@@ -1,4 +1,4 @@
-"""Livestock identifies the farmer by Farmer ID and a typed Fayda ID; no eSignet verification."""
+"""Livestock identifies the farmer by Farmer ID and a typed Fayda Alias Number; no eSignet verification."""
 
 import importlib
 from pathlib import Path

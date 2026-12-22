@@ -471,7 +471,7 @@ farmerReference:
   # <farmer release>-dci-signing-public (key public-key.pem) and in its log.
   sourcePublicKey: ''
   # Server-owned mapping of the signed Farmer Registry record onto the fields Livestock reads
-  # (RecordContract in the extension): the Farmer ID, the Fayda ID and the record status the
+  # (RecordContract in the extension): the Farmer ID, the Fayda Alias Number and the record status the
   # lookup checks. Not a client trust setting. Only these keys are accepted.
   recordContract:
     source_id: farmer_reference.source_record_id

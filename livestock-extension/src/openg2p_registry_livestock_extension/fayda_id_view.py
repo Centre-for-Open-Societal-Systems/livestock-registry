@@ -1,4 +1,4 @@
-"""Show the saved Fayda ID in the Farmer lookup section, and keep it on re-save.
+"""Show the saved Fayda Alias Number in the Farmer lookup section, and keep it on re-save.
 
 The Farmer lookup section has one box, `fayda_id`, but the intake tables store
 the value in two columns: fayda_fin (12 digits) or fayda_fan_id (16 digits).
@@ -16,7 +16,7 @@ platform:
   or FAN (in the database, or still carried by the posted record itself) is an
   unchanged box, not a clearing. The blank key is dropped so the stored value
   stays. A record with nothing stored keeps the blank value and is saved
-  without a Fayda ID (the Farmer ID alone identifies the farmer), and a typed
+  without a Fayda Alias Number (the Farmer ID alone identifies the farmer), and a typed
   value, different or not, is split and stored as before.
 
 Put it first in the intake service's bases.
@@ -30,7 +30,7 @@ def _blank(value):
 
 
 def stored_fayda_id(record):
-    """The saved Fayda ID of a record: the FIN, else the FAN, else None."""
+    """The saved Fayda Alias Number of a record: the FIN, else the FAN, else None."""
     for field in _STORED:
         value = record.get(field)
         if not _blank(value):
@@ -88,7 +88,7 @@ class FaydaIdMixin:
                 record.pop(key)
 
     async def _stored_fayda_ids(self, submission_id, section_register_id, session):
-        """Record id -> saved Fayda ID of the rows the submission stores for a register."""
+        """Record id -> saved Fayda Alias Number of the rows the submission stores for a register."""
         if not submission_id:
             return {}
         try:

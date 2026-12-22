@@ -107,7 +107,7 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
         try:
             record["fayda_fan_id"] = normalize_uid(value)
         except FarmerReferenceError:
-            validation_error("Fayda ID (FAN): enter exactly 16 digits, optionally spaced in four groups. Use the FIN field for a 12-digit FIN")
+            validation_error("Fayda Alias Number (FAN): enter exactly 16 digits, optionally spaced in four groups. Use the FIN field for a 12-digit FIN")
 
     def _validate_mobile_number(self, record: dict, field: str) -> None:
         validate_mobile_number(record, field)

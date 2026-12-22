@@ -159,7 +159,7 @@ def test_blank_file_is_header_only_and_every_column_is_documented():
     section = doc.split('## Livestock intake')[1].split('\n## ')[0]
     documented = dict(re.findall(r'^\| `(\w+)` \|[^|]*\|\s*(Yes|No|Conditional) \|', section, re.MULTILINE))
     assert list(documented) == columns
-    # The Fayda ID is optional: a farmer without one is found by the Farmer ID alone.
+    # The Fayda Alias Number is optional: a farmer without one is found by the Farmer ID alone.
     assert {c for c, required in documented.items() if required == 'Yes'} == {'farmer_id'} | ANIMAL_REQUIRED
     assert {c for c, required in documented.items() if required == 'Conditional'} == {
         'ear_tag_id', 'secondary_identifier', 'quantity', 'date_of_birth'}

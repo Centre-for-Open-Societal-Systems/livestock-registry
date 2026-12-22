@@ -30,7 +30,7 @@ There is no hook on intake submit or approval.
 | Replacement | Why | Can it go? |
 |---|---|---|
 | `FarmerLinkIntakeService`: farmer check | Farmer ID must be a real farmer | Yes, to `validate_intake_parent_link` against the local Farmer register, once farmers arrive by notice |
-| `FarmerLinkIntakeService`: required fields, direct approval block, Fayda ID view, service token | Enforced on save, submit and approve | No hook on submit or approve. Stays |
+| `FarmerLinkIntakeService`: required fields, direct approval block, Fayda Alias Number view, service token | Enforced on save, submit and approve | No hook on submit or approve. Stays |
 | `FarmerLinkIntakeService`: `post_intake_upsert` | Act after a section is saved | No platform hook after a save. Stays |
 | `GuardedChangeRequestService` | Approval only through the workflow | Stays |
 | `ScopedAweProxyControllerService` | Each registry sees its own approval tasks | Not checked whether approval configuration can scope tasks |

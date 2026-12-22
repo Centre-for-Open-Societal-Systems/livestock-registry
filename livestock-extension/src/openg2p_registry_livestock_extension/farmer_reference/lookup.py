@@ -5,7 +5,7 @@ registry only asks whether the farmer exists and is approved; nothing else of th
 farmer's record is read. The record mapping is server configuration, not an API
 request parameter. A source template that omits provenance or the declared identity
 fails closed.
-The Farmer ID (functional_record_id) is the primary lookup key; a Fayda ID is
+The Farmer ID (functional_record_id) is the primary lookup key; a Fayda Alias Number is
 added to the query only when the farmer has one. FIN12 and FAN16 are separate
 alternatives and are never converted. Each ID type maps to its query field in
 the record contract, so a new ID type is a contract entry, not a new query.
@@ -127,7 +127,7 @@ class FarmerLookup:
     def build_request(self, farmer_id: str | None, uid: str | None = None, *, fin: str | None = None,
                       now: datetime | None = None) -> dict:
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
-        # The consent subject is the Fayda ID when there is one, else the Farmer ID.
+        # The consent subject is the Fayda Alias Number when there is one, else the Farmer ID.
         identifier_field = next(name for name in ("fayda_fan_id", "fayda_fin", "farmer_id") if declared.get(name))
         identifier = declared[identifier_field]
         cfg = self.config
@@ -157,7 +157,7 @@ class FarmerLookup:
         if declared.get("farmer_id"):
             query[self.contract.farmer_id_query_field] = {"$eq": declared["farmer_id"]}
         if identifier_field != "farmer_id":
-            # A Fayda ID narrows the search only when the farmer has one.
+            # A Fayda Alias Number narrows the search only when the farmer has one.
             field = self.contract.uid_query_field if identifier_field == "fayda_fan_id" else self.contract.fin_query_field
             query[field] = {"$eq": identifier}
         return {"signature": detached_sign(canonical({"header": header, "message": message}),

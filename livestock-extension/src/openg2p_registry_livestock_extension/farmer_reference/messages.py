@@ -11,7 +11,7 @@ from collections.abc import Mapping
 
 _logger = logging.getLogger("oan-farmer-reference-validate")
 
-_CHECK_IDS = "Check the Farmer ID and Fayda ID against the farmer's Farmer Registry record and submit again"
+_CHECK_IDS = "Check the Farmer ID and Fayda Alias Number against the farmer's Farmer Registry record and submit again"
 _REGISTER_FIRST = ("If the farmer is not registered yet, register them in the Farmer Registry first; "
                    "this intake can be submitted once that registration is approved")
 _TRY_AGAIN = "Nothing was submitted. Try again in a few minutes; if it keeps failing, tell the administrator"
@@ -29,7 +29,7 @@ MESSAGES = {
         "The farmer with {ids} is in the Farmer Registry but not approved yet. "
         "Submit this intake after the farmer's registration is approved",
     "FARMER_REFERENCE_IDENTITY_MISMATCH":
-        "The Farmer ID and Fayda ID belong to different farmers in the Farmer Registry ({ids}). " + _CHECK_IDS,
+        "The Farmer ID and Fayda Alias Number belong to different farmers in the Farmer Registry ({ids}). " + _CHECK_IDS,
     "FARMER_REFERENCE_LOOKUP_UNAVAILABLE":
         "The Farmer Registry could not be reached to check the farmer. " + _TRY_AGAIN,
     "FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED":
@@ -71,5 +71,5 @@ def explain(code: str, identity: Mapping | None = None, detail: str | None = Non
         return "The Farmer Registry's answer about the farmer could not be verified. " + _TRY_AGAIN + suffix
     _logger.warning("Farmer reference message missing for %s", code)
     return ("The Farmer Registry check could not be completed. Nothing was submitted. "
-            "Check the Farmer ID and Fayda ID and try again; if it keeps failing, tell the administrator.")
+            "Check the Farmer ID and Fayda Alias Number and try again; if it keeps failing, tell the administrator.")
 
