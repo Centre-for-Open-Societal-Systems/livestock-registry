@@ -138,6 +138,13 @@ def test_an_unknown_or_inactive_farmer_is_absent_and_says_so(farmer_registry):
     assert error.value.absent
 
 
+@pytest.mark.parametrize("source_id", [None, "", "  ", 7, ["x"], "x" * 201])
+def test_a_farmer_without_a_text_source_record_id_is_not_approved(farmer_registry, source_id):
+    farmer_registry["reply"] = lambda request: signed(request, source_record_id=source_id)
+    with pytest.raises(search.FarmerSearchError, match="is not approved"):
+        search.search_farmer(FARMER)
+
+
 @pytest.mark.parametrize("changes", [{"farmer_id": "FR-9999999999"}, {"farmer_id": "FR-1"}])
 def test_a_signed_answer_cannot_name_another_farmer(farmer_registry, changes):
     farmer_registry["reply"] = lambda request: signed(request, **changes)

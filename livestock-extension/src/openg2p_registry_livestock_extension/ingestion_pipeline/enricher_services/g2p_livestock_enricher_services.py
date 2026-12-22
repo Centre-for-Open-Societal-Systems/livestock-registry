@@ -202,7 +202,9 @@ def search_farmer(farmer_id=None, fin=None) -> dict:
         current = approved <= datetime.now(timezone.utc) + timedelta(seconds=CLOCK_SKEW_SECONDS)
         if not matches or not re.fullmatch(r"FR-[0-9]{10}", profile["farmer_id"]):
             raise FarmerSearchError(f"The Farmer Registry answered {subject} with another farmer")
-        if profile["record_status"] != "ACTIVE" or not current or not str(profile["source_record_id"]).strip():
+        source_id = profile["source_record_id"]
+        if (not isinstance(source_id, str) or not source_id.strip() or len(source_id) > 200
+                or profile["record_status"] != "ACTIVE" or not current):
             raise FarmerSearchError(f"The farmer with {subject} is not approved in the Farmer Registry", absent=True)
     except (TypeError, KeyError, ValueError, AttributeError) as error:
         if isinstance(error, FarmerSearchError):

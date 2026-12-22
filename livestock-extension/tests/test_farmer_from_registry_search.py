@@ -102,7 +102,8 @@ class _Gate:
 
 def test_the_gate_asks_for_a_farmer_that_is_not_here_when_configured(awe_proxy, monkeypatch):
     gate = _Gate(awe_proxy, monkeypatch, None, True)
-    assert "is being added from the Farmer Registry" in gate.run("0012 3456 7890 1234", None)
+    assert gate.run("0012 3456 7890 1234", None).endswith(
+        "is being added from the Farmer Registry. Approve again in five minutes")
     assert gate.asked == ["FR-0123456789"]
 
 

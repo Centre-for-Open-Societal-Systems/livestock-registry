@@ -212,6 +212,11 @@ def test_submits_notice_is_stored_once_and_the_seeded_pipeline_turns_it_into_the
     header = stored["body"]["header"]
     assert header["sender_id"] == "Live_stock_partner_internal" and header["signature"].split(".")[1] == ""
 
+    # "Approve again in five minutes": by then the retry is a new delivery, whatever became of the first.
+    monkeypatch.setattr(awe_proxy.time, "time", lambda: 3300.0)
+    asyncio.run(awe_proxy.send_farmer_notice("FR-0000000123"))
+    assert sorted(stored_rows(pipeline)) == ["livestock:FR-0000000123:10", "livestock:FR-0000000123:11"]
+
     def matches(row_pattern):
         path, expression = row_pattern.split("=>")
         value = stored

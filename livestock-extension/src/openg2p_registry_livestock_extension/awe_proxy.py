@@ -78,7 +78,7 @@ async def farmer_gate(session, farmer_id: str, fan: str | None = None, fin: str 
             return (f"The farmer {farmer_id} is not in this registry and fetching farmers from the Farmer Registry "
                     "is not switched on")
         await send_farmer_notice(farmer_id)
-        return f"The farmer {farmer_id} is being added from the Farmer Registry. Approve again in a minute"
+        return f"The farmer {farmer_id} is being added from the Farmer Registry. Approve again in five minutes"
     for declared, stored in zip((fan, fin), local):
         declared, stored = ("".join(str(value or "").split()) for value in (declared, stored))
         if declared and stored and declared != stored:
