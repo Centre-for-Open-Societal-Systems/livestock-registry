@@ -7,6 +7,7 @@ import importlib.util
 import itertools
 import os
 import re
+import shutil
 import sys
 import time
 import types
@@ -16,6 +17,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = ROOT / "docker/db-seed"
+SEARCH = (ROOT / "livestock-extension/src/openg2p_registry_livestock_extension/ingestion_pipeline/enricher_services"
+          / "g2p_livestock_enricher_services.py")
 
 
 @pytest.fixture(scope="module")
@@ -309,18 +312,21 @@ def test_any_other_lookup_failure_is_an_error_for_that_person(loader, monkeypatc
 def test_the_lookup_is_the_applications_own_configured_lookup(loader, monkeypatch, tmp_path):
     for name in ("REGISTRY_FARMER_REFERENCE_DCI_URL",):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("FARMER_LOOKUP_PATH", str(ROOT / "livestock-extension/src/openg2p_registry_livestock_extension"))
+    seed = tmp_path / "seed"  # as the db-seed image holds it
+    seed.mkdir()
+    shutil.copy(SEARCH, seed / "farmer_search.py")
+    monkeypatch.setenv("FARMER_LOOKUP_PATH", str(seed))
     monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.delitem(sys.modules, "farmer_search", raising=False)
     pytest.importorskip("httpx")
     pytest.importorskip("jwt")
-    with pytest.raises(Exception, match="LOOKUP_CONFIGURATION_REQUIRED"):
-        loader.farmer_lookup()  # unconfigured: refused, never a made-up answer
+    with pytest.raises(RuntimeError, match="REGISTRY_FARMER_REFERENCE_DCI_URL is not set"):
+        loader.farmer_lookup().lookup_sync("502628318720")  # unconfigured: refused, never a made-up answer
 
 
 def test_the_seed_image_carries_the_lookup_the_application_uses():
     dockerfile = (SEED / "Dockerfile").read_text(encoding="utf-8")
-    for name in ("__init__.py", "configuration.py", "lookup.py", "profile.py"):
-        assert f"farmer_reference/{name}" in dockerfile, name
+    assert f"COPY {SEARCH.relative_to(ROOT).as_posix()} /seed/farmer_search.py" in dockerfile
 
 
 def test_the_connection_is_read_only(loader, monkeypatch):

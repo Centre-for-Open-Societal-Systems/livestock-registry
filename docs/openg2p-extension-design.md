@@ -34,25 +34,23 @@ There is no hook on intake submit or approval.
 | `FarmerLinkIntakeService`: `post_intake_upsert` | Act after a section is saved | No platform hook after a save. Stays |
 | `GuardedChangeRequestService` | Approval only through the workflow | Stays |
 | `ScopedAweProxyControllerService` | Each registry sees its own approval tasks | Not checked whether approval configuration can scope tasks |
-| `ApprovalFactsAweIntegrationService` | Marks a change as signed by the Farmer Registry | Yes, with the farmer search |
+| `ApprovalFactsAweIntegrationService` | Marks a change as signed by the Farmer Registry | Yes, with its policy: nothing configured here delivers a message the Farmer Registry signed |
+| Repeated deliveries (`install_farmer_ingest`) | The platform stores a message again | No. Platform gap |
 | `PipelineChangeRequestWorkerService` | The platform never starts approval for an ingested update | No. Not fixed in 1.3.2 either |
 | History patches (`history_*`) | Record history fails to load without them | Platform bug. Stays until fixed upstream |
 | `AttributeValueValidator` | Readable messages for invalid coded values | Only the wording is lost if removed |
 
 ## The farmer search
 
-The extension searches the Farmer Registry at submit and asks it for farmers it does not
-hold (`farmer_reference/`). OpenG2P's own way is for the Farmer Registry to publish
-approved farmers and this registry to ingest them.
-
-Removing the search depends on, in this order:
+The search is the enrichment step of the pipeline (`G2PFarmerEnricherService`): a Farmer notice that names the
+farmer only gets the details there, and Submit sends such a notice for a farmer this registry does not hold.
+Intake, template, form and approval are the platform's. The alternative, the Farmer Registry publishing every
+approved farmer's profile, depends on, in this order:
 
 1. The ministry accepts the farmer profile notice, and publishing and subscriptions on the
    hub are limited. The notice is not consent-checked or signed by the Farmer Registry.
 2. The notice is switched on in the Farmer Registry and received here.
 3. Existing farmers are loaded once with file import.
-
-Removing it before that leaves no way for a new farmer to arrive.
 
 ## To ask OpenG2P for
 

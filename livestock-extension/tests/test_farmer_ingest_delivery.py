@@ -8,14 +8,15 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from openg2p_registry_livestock_extension.farmer_reference.ingest import (
-    PROFILE,
-    SEARCH,
-    FarmerIngestService,
-    G2PIngestService,
-    G2PRegistryException,
-    RepeatedDelivery,
-)
+pytest.importorskip("openg2p_registry_core")
+
+from openg2p_fastapi_common.context import component_registry  # noqa: E402
+from openg2p_registry_core.errors import G2PRegistryException  # noqa: E402
+from openg2p_registry_core.services import G2PIngestService  # noqa: E402
+
+from openg2p_registry_livestock_extension.pipeline_change_request import install_farmer_ingest  # noqa: E402
+
+PROFILE = "FARMER_REGISTRY_FARMER_PROFILE_V1"
 
 
 def delivery(event_id, envelope_id="delivery-1", farmer_id="FR-0000000123"):
@@ -32,7 +33,10 @@ def delivery(event_id, envelope_id="delivery-1", farmer_id="FR-0000000123"):
 
 
 def service_and_session(monkeypatch, model=PROFILE, previous=None):
-    service = object.__new__(FarmerIngestService)
+    saved = list(component_registry)
+    install_farmer_ingest()
+    service = G2PIngestService.get_component()
+    component_registry[:] = saved
     partner = SimpleNamespace(partner_id="registered-sender")
     match = partner, "signature", {}, SimpleNamespace(is_list=False)
     async def match_signature(self, model_id, raw, session):
@@ -87,17 +91,6 @@ def test_invalid_farmer_notice_has_a_readable_error_and_is_not_queued(monkeypatc
             "profile-model", delivery("approval", farmer_id=farmer_id), session
         ))
     session.execute.assert_not_awaited()
-
-
-def test_search_retry_uses_the_signed_response_message_id(monkeypatch):
-    service, session, _ = service_and_session(monkeypatch, model=SEARCH, previous="search-correlation")
-    raw = {"body": {"header": {"message_id": "signed-search-id"}, "message": {"search_response": []}}}
-    with pytest.raises(RepeatedDelivery) as duplicate:
-        asyncio.run(service._match_model_signature_pattern("search-model", raw, session))
-    assert duplicate.value.result == ("search-correlation", None)
-    assert "farmer-ingest:registered-sender:search-model:signed-search-id" in (
-        session.execute.await_args.args[0].compile().params.values()
-    )
 
 
 def test_odk_keeps_its_existing_pipeline(monkeypatch):

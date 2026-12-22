@@ -1,82 +1,56 @@
-"""The validate/submit handling of the farmer named on a Livestock intake: link, and ask for a missing farmer.
+"""Submit and approval of an intake: the link, the wait for a missing farmer, and the service token.
 
-The platform is not needed: its base classes are replaced by small stand-ins while the
-module is imported, then removed again so no other test sees them.
+The platform's own intake steps are replaced, so only this extension's decisions are exercised.
 """
 import asyncio
-import importlib
-import sys
-import types
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 
-PACKAGE = "openg2p_registry_livestock_extension"
+pytest.importorskip("openg2p_registry_core")
+
+from openg2p_registry_core.errors import G2PRegistryErrorCodes  # noqa: E402
+from openg2p_registry_core.errors import G2PRegistryException as _Registry  # noqa: E402
+
+from openg2p_registry_livestock_extension import awe_proxy, service_bearer  # noqa: E402
+
 FARMER = "FR-0000000001"
 FAN = "0012345678901234"
-
-
-class _Registry(Exception):
-    def __init__(self, code=None, message=None):
-        super().__init__(message)
-        self.code, self.message = code, message
 
 
 class _Base:
     calls = []
     service_asked = 0
 
-    async def validate_submission_for_approval_with_session(self, submission_id, session):
-        return SimpleNamespace(issues=[], is_valid=True)
-
-    async def finalize_submission_with_session(self, submission_id, session, finalized_by=None, **kwargs):
-        _Base.calls.append(("finalize", submission_id, kwargs))
-        return "finalized"
-
-    async def approve_submission_with_session(self, submission_id, session, approved_by=None):
-        _Base.calls.append(("approve", submission_id, {}))
-        return "approved"
-
-
-async def _service_bearer():
-    _Base.service_asked += 1
-    return "service-token"
-
-
-def _module(name, **attrs):
-    module = types.ModuleType(name)
-    module.__dict__.update(attrs)
-    return module
-
 
 @pytest.fixture
 def validate(monkeypatch):
-    mixin = lambda name: type(name, (), {})
-    stubs = {
-        "openg2p_registry_core": _module("openg2p_registry_core"),
-        "openg2p_registry_core.errors": _module("openg2p_registry_core.errors", G2PRegistryException=_Registry,
-            G2PRegistryErrorCodes=SimpleNamespace(INVALID_REQUEST=SimpleNamespace(value=("1", "INVALID_REQUEST")))),
-        "openg2p_registry_core.services": _module("openg2p_registry_core.services"),
-        "openg2p_registry_core.services.intake_form_data_service":
-            _module("openg2p_registry_core.services.intake_form_data_service", G2PIntakeFormDataService=_Base),
-        "openg2p_registry_core.schemas": _module("openg2p_registry_core.schemas"),
-        "openg2p_registry_core.schemas.intake_form": _module("openg2p_registry_core.schemas.intake_form",
-            IntakeSubmissionValidationIssue=lambda **kw: SimpleNamespace(**kw)),
-        PACKAGE + ".direct_approval": _module("direct_approval", DirectApprovalClosed=mixin("DirectApprovalClosed")),
-        PACKAGE + ".fayda_id_view": _module("fayda_id_view", FaydaIdMixin=mixin("FaydaIdMixin")),
-        PACKAGE + ".intake_upsert_hook": _module("intake_upsert_hook", IntakeUpsertHook=mixin("IntakeUpsertHook")),
-        PACKAGE + ".required_intake": _module("required_intake", RequiredFieldsMixin=mixin("RequiredFieldsMixin")),
-        PACKAGE + ".service_bearer": _module("service_bearer", service_bearer=_service_bearer),
-    }
-    name = PACKAGE + ".farmer_reference.validate"
-    for key, value in stubs.items():
-        monkeypatch.setitem(sys.modules, key, value)
-    monkeypatch.delitem(sys.modules, name, raising=False)
-    module = importlib.import_module(name)
+    async def valid(self, submission_id, session):
+        return SimpleNamespace(issues=[], is_valid=True)
+
+    async def finalize(self, submission_id, session, finalized_by=None, **kwargs):
+        _Base.calls.append(("finalize", submission_id, kwargs))
+        return "finalized"
+
+    async def approve(self, submission_id, session, approved_by=None):
+        _Base.calls.append(("approve", submission_id, {}))
+        return "approved"
+
+    async def token():
+        _Base.service_asked += 1
+        return "service-token"
+
+    # The mixins and the platform service below the class under test.
+    for name, replacement in (("validate_submission_for_approval_with_session", valid),
+                              ("finalize_submission_with_session", finalize),
+                              ("approve_submission_with_session", approve)):
+        monkeypatch.setattr(awe_proxy.RequiredFieldsMixin if name != "approve_submission_with_session"
+                            else awe_proxy.G2PIntakeFormDataService, name, replacement)
+    monkeypatch.setattr(service_bearer, "service_bearer", token)
     _Base.calls.clear()
     _Base.service_asked = 0
-    yield module
-    sys.modules.pop(name, None)
+    return awe_proxy
 
 
 def run(coro):
@@ -84,7 +58,7 @@ def run(coro):
 
 
 def service(validate, rows, monkeypatch, held=None, here=True):
-    instance = validate.FarmerLinkIntakeService()
+    instance = object.__new__(validate.FarmerLinkIntakeService)
 
     async def linked_rows(*args):
         return rows
@@ -102,6 +76,10 @@ def service(validate, rows, monkeypatch, held=None, here=True):
     return instance
 
 
+def session():
+    return SimpleNamespace(flush=lambda: asyncio.sleep(0))
+
+
 def good(**kw):
     return SimpleNamespace(**{"farmer_id": FARMER, "fayda_fan_id": None, "fayda_fin": None, **kw})
 
@@ -110,8 +88,9 @@ def validated(validate, monkeypatch, rows):
     return run(service(validate, rows, monkeypatch).validate_submission_for_approval_with_session("s", None))
 
 
-def submitted(validate, monkeypatch, rows, held=None, session=None, here=True):
-    return run(service(validate, rows, monkeypatch, held, here).finalize_submission_with_session("s", session))
+def submitted(validate, monkeypatch, rows, held=None, db=None, here=True):
+    instance = service(validate, rows, monkeypatch, held, here)
+    return run(instance.finalize_submission_with_session("s", db or session()))
 
 
 def test_validate_is_valid_for_one_row(validate, monkeypatch):
@@ -128,28 +107,24 @@ def test_validate_ignores_other_registers(validate, monkeypatch):
     assert validated(validate, monkeypatch, None).is_valid
 
 
-def test_submit_links_the_intake_by_the_normalized_ids(validate, monkeypatch):
-    row = good(farmer_id=" " + FARMER, fayda_fan_id="0012 3456 7890 1234", fayda_fin="")
+def test_submit_links_the_intake_by_the_trimmed_farmer_id(validate, monkeypatch):
+    row = good(farmer_id=" " + FARMER, fayda_fan_id=FAN)
     flushed = []
-    session = SimpleNamespace(flush=lambda: asyncio.sleep(0, flushed.append(1)))
-    assert submitted(validate, monkeypatch, [row], None, session) == "finalized"
-    assert (row.farmer_id, row.fayda_fan_id, row.fayda_fin) == (FARMER, FAN, "")
+    db = SimpleNamespace(flush=lambda: asyncio.sleep(0, flushed.append(1)))
+    assert submitted(validate, monkeypatch, [row], None, db) == "finalized"
+    assert (row.farmer_id, row.fayda_fan_id) == (FARMER, FAN)
     assert flushed
     assert _Base.calls[0][2]["required_checked"] is True
 
 
-def session():
-    return SimpleNamespace(flush=lambda: asyncio.sleep(0))
-
-
 def test_submit_goes_through_while_the_farmer_is_still_to_be_added(validate, monkeypatch):
-    assert submitted(validate, monkeypatch, [good()], "asked for", session(), here=False) == "finalized"
+    assert submitted(validate, monkeypatch, [good()], "asked for", here=False) == "finalized"
 
 
 def test_submit_stops_on_a_fayda_id_that_is_not_the_farmers(validate, monkeypatch):
     with pytest.raises(_Registry) as refused:
-        submitted(validate, monkeypatch, [good()], "The Fayda Alias Number entered does not belong", session())
-    assert "does not belong" in refused.value.message and refused.value.code == "INVALID_REQUEST"
+        submitted(validate, monkeypatch, [good()], "The Fayda Alias Number entered does not belong")
+    assert "does not belong" in refused.value.message and refused.value.code == G2PRegistryErrorCodes.INVALID_REQUEST.value[1]
     assert _Base.calls == []
 
 
@@ -194,5 +169,5 @@ def test_an_ingested_intake_has_no_bearer_so_the_service_token_is_used(validate,
 
 def test_a_signed_in_users_bearer_is_kept_and_no_service_token_is_asked(validate, monkeypatch):
     instance = service(validate, None, monkeypatch)
-    assert run(instance.finalize_submission_with_session("s", None, bearer_token="user-token")) == "finalized"
+    assert run(instance.finalize_submission_with_session("s", session(), bearer_token="user-token")) == "finalized"
     assert _Base.service_asked == 0 and _Base.calls[0][2]["bearer_token"] == "user-token"

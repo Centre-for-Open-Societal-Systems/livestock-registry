@@ -42,7 +42,7 @@ def test_no_log_call_writes_record_content():
     found = []
     for path in sorted(SERVICES.rglob("*.py")):
         relative = path.relative_to(SERVICES).as_posix()
-        if relative.startswith("farmer_reference/") or any(part in path.name for part in OUTSIDE):
+        if any(part in path.name for part in OUTSIDE):
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in LEVELS

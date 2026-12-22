@@ -252,8 +252,24 @@ class InstallTests(unittest.TestCase):
                 G2PAweProxyControllerService=Core),
             "openg2p_registry_core.helpers": types.SimpleNamespace(
                 AWEClientError=Exception, AweHelper=object),
-            "sqlalchemy": types.SimpleNamespace(text=lambda sql: sql),
+            "sqlalchemy": types.SimpleNamespace(text=lambda sql: sql, select=None),
+            "openg2p_registry_core.errors": types.SimpleNamespace(
+                G2PRegistryException=Exception, G2PRegistryErrorCodes=None),
+            "openg2p_registry_core.services": types.SimpleNamespace(G2PIngestService=object),
+            "openg2p_registry_core.services.g2p_register_change_request_service": types.SimpleNamespace(
+                G2PRegisterChangeRequestService=type("ChangeRequests", (), {})),
+            "openg2p_registry_core.services.intake_form_data_service": types.SimpleNamespace(
+                G2PIntakeFormDataService=type("Intakes", (), {})),
         }
+        # The intake service beside the approval proxy has its own tests.
+        enricher = "scoped_pkg.ingestion_pipeline.enricher_services"
+        for name in ("scoped_pkg.ingestion_pipeline", enricher, "scoped_pkg.register_domain",
+                     "scoped_pkg.register_domain.services"):
+            stubs[name] = types.ModuleType(name)
+        stubs[enricher + ".g2p_livestock_enricher_services"] = types.SimpleNamespace(
+            canonical=None, setting=None, sign=None)
+        stubs["scoped_pkg.register_domain.services.identifier_rules"] = types.SimpleNamespace(FARMER_ID_PATTERN=None)
+        stubs["scoped_pkg.intake_upsert_hook"] = types.SimpleNamespace(IntakeUpsertHook=type("Hook", (), {}))
         patcher = mock.patch.dict(sys.modules, stubs)
         patcher.start()
         self.addCleanup(patcher.stop)

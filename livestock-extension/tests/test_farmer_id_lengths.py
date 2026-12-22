@@ -68,32 +68,30 @@ def test_domain_service_validation_end_to_end_when_the_platform_is_installed(mod
         assert "exactly 10 digits" in str(refused.value)
 
 
-def load_profile():
-    spec = importlib.util.spec_from_file_location("g2p_661_profile", ROOT / "farmer_reference" / "profile.py")
-    profile = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(profile)
-    return profile
+def load_formats():
+    spec = importlib.util.spec_from_file_location(
+        "g2p_661_formats", ROOT / "register_domain" / "services" / "identifier_rules.py")
+    formats = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(formats)
+    return formats
 
 
 def test_normalize_farmer_id_keeps_the_original_text():
-    profile = load_profile()
+    formats = load_formats()
     for value in ACCEPTED:
-        assert profile.normalize_farmer_id(value) == value
+        assert formats.normalize_farmer_id(value) == value
     for value in REFUSED + ["fr-0000000001", "fr-000000000001"]:
         if value.strip() in ACCEPTED:
             continue
-        with pytest.raises(profile.FarmerReferenceError):
-            profile.normalize_farmer_id(value)
+        assert formats.normalize_farmer_id(value) is None
 
 
 def test_fayda_identities_keep_their_lengths():
-    profile = load_profile()
-    assert profile.normalize_fin("123456789012") == "123456789012"
-    with pytest.raises(profile.FarmerReferenceError):
-        profile.normalize_fin("1234567890")
-    assert profile.normalize_uid("1234567890123456") == "1234567890123456"
-    with pytest.raises(profile.FarmerReferenceError):
-        profile.normalize_uid("1234567890")
+    formats = load_formats()
+    assert formats.normalize_fin("123456789012") == "123456789012"
+    assert formats.normalize_fin("1234567890") is None
+    assert formats.normalize_uid("1234567890123456") == "1234567890123456"
+    assert formats.normalize_uid("1234567890") is None
 
 
 def test_seed_validation_patterns_take_ten_digits_only():

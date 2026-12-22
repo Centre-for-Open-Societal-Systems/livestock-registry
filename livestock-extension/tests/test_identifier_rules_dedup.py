@@ -136,14 +136,11 @@ def test_a_lower_case_farmer_id_prefix_is_still_accepted_and_still_stored_as_typ
     assert rules.FARMER_ID_PATTERN.fullmatch("fr-1234567890") is None   # the pattern itself is case-sensitive
 
 
-def test_the_strict_reference_normalizer_stays_separate_and_refuses_a_lower_case_prefix():
-    spec = importlib.util.spec_from_file_location("g2p_663_profile", ROOT / "farmer_reference" / "profile.py")
-    profile = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(profile)
-    assert profile.normalize_farmer_id("FR-1234567890") == "FR-1234567890"
+def test_the_strict_normalizer_stays_separate_and_refuses_a_lower_case_prefix():
+    rules = load_rules()
+    assert rules.normalize_farmer_id("FR-1234567890") == "FR-1234567890"
     for value in ("fr-1234567890", "fr-3456789012"):
-        with pytest.raises(profile.FarmerReferenceError):
-            profile.normalize_farmer_id(value)
+        assert rules.normalize_farmer_id(value) is None
 
 
 def test_mobile_check_matches_the_legacy_check_on_every_input():

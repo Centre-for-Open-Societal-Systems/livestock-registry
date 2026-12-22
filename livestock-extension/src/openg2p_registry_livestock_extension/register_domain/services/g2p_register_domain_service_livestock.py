@@ -3,7 +3,6 @@ import logging
 from openg2p_registry_core.models import G2PRegisterChangeRequest
 from openg2p_registry_core.services import G2PRegisterDomainService
 
-from ...farmer_reference.profile import FarmerReferenceError, normalize_uid
 from ...master_data_lists import geo_chain
 from sqlalchemy import select
 
@@ -11,7 +10,7 @@ from .local_date import local_today
 from .admin_area_sync import sync_admin_area
 from .audit_snapshot import AuditSnapshotMixin
 
-from .identifier_rules import title_case_label as _label
+from .identifier_rules import normalize_uid, title_case_label as _label
 from .domain_validation_utils import (
     compose_farmer_name,
     is_blank,
@@ -28,7 +27,7 @@ _logger = logging.getLogger("g2p-register-domain-service")
 # Livestock is a child register of Farmer (Livestock's master_register_id is
 # Farmer's register_id). A Livestock record names its farmer by farmer_id (the
 # Farmer Registry's Farmer ID), checked against the Farmer Registry at Submit
-# (farmer_reference/validate.py). The platform's parent link,
+# (awe_proxy.py). The platform's parent link,
 # link_internal_record_id, is set only when this registry also holds that farmer.
 LIVESTOCK_REGISTER_ID = "997676d3-7008-59f9-b23e-613ad79bbb08"
 FARMER_REGISTER_ID = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
@@ -104,10 +103,10 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
         value = record.get("fayda_fan_id")
         if value is None or str(value).strip() == "":
             return
-        try:
-            record["fayda_fan_id"] = normalize_uid(value)
-        except FarmerReferenceError:
+        normalized = normalize_uid(value)
+        if not normalized:
             validation_error("Fayda Alias Number (FAN): enter exactly 16 digits, optionally spaced in four groups. Use the FIN field for a 12-digit FIN")
+        record["fayda_fan_id"] = normalized
 
     def _validate_mobile_number(self, record: dict, field: str) -> None:
         validate_mobile_number(record, field)
@@ -171,10 +170,24 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
         await refresh_total_animals(session, register_row.internal_record_id)
 
     async def _link_local_farmer(self, livestock, session) -> None:
-        from ...farmer_reference.link import fill_farmer_name, link_local_farmer
-        farmer_model = _extension_models().G2PRegisterFarmer
-        await link_local_farmer(session, farmer_model, livestock)
-        await fill_farmer_name(session, farmer_model, livestock)
+        """When exactly one active Farmer here has the record's Farmer ID, point the parent link at it and give a
+        record with no farmer_name that Farmer's name (the intake names the farmer by ID only, G2R-837).
+        Otherwise both stay as they are; no Farmer is created or changed."""
+        if not livestock.farmer_id:
+            return
+        farmer = _extension_models().G2PRegisterFarmer
+        local = (await session.execute(select(farmer).where(
+            farmer.functional_record_id == livestock.farmer_id,
+            farmer.record_status == "ACTIVE"))).scalars().all()
+        if len(local) != 1:
+            return
+        livestock.link_internal_record_id = local[0].internal_record_id
+        if not (livestock.farmer_name or "").strip():
+            parts = (local[0].first_name, local[0].middle_name, local[0].last_name)
+            name = (local[0].farmer_name or "").strip() or " ".join(
+                part.strip() for part in parts if (part or "").strip())
+            if name:
+                livestock.farmer_name = name
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing search text for livestock record")

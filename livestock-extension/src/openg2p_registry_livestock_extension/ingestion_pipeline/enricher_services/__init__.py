@@ -1,1 +1,1 @@
-from .g2p_livestock_enricher_services import G2PPassThroughEnricherService
+from .g2p_livestock_enricher_services import G2PFarmerEnricherService, G2PPassThroughEnricherService

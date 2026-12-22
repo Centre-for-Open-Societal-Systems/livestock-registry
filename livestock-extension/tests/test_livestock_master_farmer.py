@@ -4,6 +4,8 @@ import os
 import re
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import String
@@ -21,7 +23,6 @@ MIGRATIONS = ROOT / "docker" / "db-seed" / "migrations"
 FARMER = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
 LIVESTOCK = "997676d3-7008-59f9-b23e-613ad79bbb08"
 
-link = importlib.import_module(PACKAGE + ".farmer_reference.link")
 
 
 def _sql(path: Path) -> str:
@@ -52,6 +53,10 @@ class Farmer(Base):
     internal_record_id: Mapped[str] = mapped_column(String, primary_key=True)
     functional_record_id: Mapped[str] = mapped_column(String)
     record_status: Mapped[str] = mapped_column(String)
+    farmer_name: Mapped[str] = mapped_column(String, nullable=True)
+    first_name: Mapped[str] = mapped_column(String, nullable=True)
+    middle_name: Mapped[str] = mapped_column(String, nullable=True)
+    last_name: Mapped[str] = mapped_column(String, nullable=True)
 
 
 class Holding(Base):
@@ -60,10 +65,20 @@ class Holding(Base):
     internal_record_id: Mapped[str] = mapped_column(String, primary_key=True)
     link_internal_record_id: Mapped[str] = mapped_column(String, nullable=True)
     farmer_id: Mapped[str] = mapped_column(String, nullable=True)
+    farmer_name: Mapped[str] = mapped_column(String, nullable=True)
+
+
+async def link_farmer(session, holding):
+    """The Livestock service's link step, against the local tables of this test."""
+    module = pytest.importorskip(PACKAGE + ".register_domain.services.g2p_register_domain_service_livestock")
+    service = object.__new__(module.G2PRegisterDomainServiceLivestock)
+    with patch.object(module, "_extension_models", lambda: SimpleNamespace(G2PRegisterFarmer=Farmer)):
+        await service._link_local_farmer(holding, session)
 
 
 class LinkTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        pytest.importorskip("openg2p_registry_core")
         self.engine = create_async_engine("sqlite+aiosqlite://")
         async with self.engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
@@ -87,8 +102,9 @@ class LinkTests(unittest.IsolatedAsyncioTestCase):
     async def linked(self, holding):
         async with self.sessions.begin() as session:
             row = await session.get(Holding, holding)
-            changed = await link.link_local_farmer(session, Farmer, row)
-            return changed, row.link_internal_record_id
+            before = row.link_internal_record_id
+            await link_farmer(session, row)
+            return row.link_internal_record_id != before, row.link_internal_record_id
 
     async def test_the_one_active_local_farmer_with_that_farmer_id_becomes_the_parent(self):
         self.assertEqual(await self.linked("h1"), (True, "farmer-1"))
@@ -96,8 +112,9 @@ class LinkTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_second_pass_changes_nothing(self):
         async with self.sessions.begin() as session:
             row = await session.get(Holding, "h1")
-            self.assertTrue(await link.link_local_farmer(session, Farmer, row))
-            self.assertFalse(await link.link_local_farmer(session, Farmer, row))
+            await link_farmer(session, row)
+            await link_farmer(session, row)
+            self.assertEqual(row.link_internal_record_id, "farmer-1")
 
     async def test_a_farmer_only_in_the_farmer_registry_leaves_the_link_empty(self):
         self.assertEqual(await self.linked("h4"), (False, None))
