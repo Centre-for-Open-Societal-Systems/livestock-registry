@@ -67,15 +67,9 @@ def service(monkeypatch):
 
     checked = []
 
-    async def known(record, field, attribute_id, label):
-        checked.append(("known", record[field], attribute_id))
-        if record[field] == "BREED_UNKNOWN":
-            module.validation_error(f"{label} 'BREED_UNKNOWN' is not in the list.")
-
     async def belongs(value_id, species, kind, list_code=None):
         checked.append(("species", value_id, species))
 
-    monkeypatch.setattr(module, "validate_known_code", known)
     monkeypatch.setattr(module, "validate_belongs_to_species", belongs)
     return module.G2PRegisterDomainServiceVitalEvent.__new__(module.G2PRegisterDomainServiceVitalEvent), checked
 
@@ -90,17 +84,16 @@ def test_both_are_optional(service):
     assert checked == []
 
 
-def test_a_birth_breed_is_checked_against_the_list_and_the_species(service):
+def test_a_birth_breed_is_checked_against_the_species(service):
     svc, checked = service
     check(svc, event_type="BIRTH", species="CATTLE", offspring_breed="BREED_HYBRID", offspring_weight="28.5")
-    assert checked == [("known", "BREED_HYBRID", "LIVESTOCK_BREED"), ("species", "BREED_HYBRID", "CATTLE")]
+    assert checked == [("species", "BREED_HYBRID", "CATTLE")]
 
 
 @pytest.mark.parametrize("record, message", [
     ({"event_type": "MORTALITY", "offspring_weight": 20}, "only recorded for a birth"),
     ({"event_type": "BIRTH", "offspring_weight": 0}, "greater than zero"),
     ({"event_type": "BIRTH", "offspring_weight": "-3"}, "greater than zero"),
-    ({"event_type": "BIRTH", "offspring_breed": "BREED_UNKNOWN"}, "not in the list"),
 ])
 def test_wrong_values_are_refused(service, record, message):
     svc, _ = service

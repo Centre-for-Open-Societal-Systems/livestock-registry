@@ -60,7 +60,7 @@ For Lekatit, use region `ET01`, zone `ET0101`, woreda `ET010108` and kebele `101
 
 ### LIVESTOCK_SPECIES
 
-Master Data list `LIVESTOCK_SPECIES` of the country pack. The validator (`validate_species_known`) accepts these codes and refuses the retired `LIVESTOCK_SPECIES_<NAME>` codes (`tests/test_species_from_master_data.py`). Whether a species needs an ear tag or is a flock is an attribute of the value in Master Data.
+Master Data list `LIVESTOCK_SPECIES` of the country pack. The platform's coded-value check (`VALIDATE_ATTRIBUTE_VALUES`) accepts these codes and refuses any other, the retired `LIVESTOCK_SPECIES_<NAME>` codes included (`tests/test_platform_coded_values.py`). Whether a species needs an ear tag or is a flock is an attribute of the value in Master Data.
 
 `CATTLE`, `GOATS`, `SHEEP`, `CAMELS`, `EQUINES`, `POULTRY`, `OTHER`
 

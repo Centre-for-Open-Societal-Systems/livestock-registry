@@ -13,7 +13,6 @@ from .domain_validation_utils import (
     field_label,
     normalize_event_ear_tag,
     validate_animal_not_deceased,
-    validate_known_code,
     animal_identified_by,
     _animal_models, ear_tag_exists, is_blank, parse_date, validate_species_matches, validation_error,
     fill_species_and_age_from_animal,
@@ -89,7 +88,6 @@ class G2PRegisterDomainServiceHealthEvent(EventIntakeCheckMixin, EarTagExistsMix
             normalize_disease_type(record)
             self._validate_required_fields(record)
             self._validate_disease_type(record)
-            await validate_known_code(record, "disease_type", "LIVESTOCK_DISEASE", "Disease")
             self._validate_event_dates_required(record)
             await validate_species_matches(record)
             self._validate_not_in_future(record, "date_onset")
@@ -227,7 +225,7 @@ class G2PRegisterDomainServiceHealthEvent(EventIntakeCheckMixin, EarTagExistsMix
         await session.flush()
         _logger.info(
             "%s health event %s: set animal %s health_status to %s",
-            event_type, health_event.internal_record_id, animal.ear_tag_id or animal.secondary_identifier, new_status,
+            event_type, health_event.internal_record_id, animal.internal_record_id, new_status,
         )
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
