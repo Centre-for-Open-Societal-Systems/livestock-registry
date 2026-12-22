@@ -459,7 +459,7 @@ class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, 
         await session.flush()
         _logger.info(
             "%s event %s: set animal %s health_status to %s",
-            event_type, vital_event.internal_record_id, animal.ear_tag_id or animal.secondary_identifier, new_status,
+            event_type, vital_event.internal_record_id, animal.internal_record_id, new_status,
         )
 
     async def post_intake_upsert(self, rows: list, session) -> None:
@@ -616,8 +616,8 @@ class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, 
 
         await refresh_total_animals(session, vital_event.link_internal_record_id)
         _logger.info(
-            "Birth event %s: created %d offspring Animal row(s) under livestock %s: %s",
-            vital_event.internal_record_id, count, vital_event.link_internal_record_id, created_tags,
+            "Birth event %s: created %d offspring Animal row(s) under livestock %s",
+            vital_event.internal_record_id, count, vital_event.link_internal_record_id,
         )
 
     async def _next_ear_tag_number(self, session, G2PRegisterAnimal, G2PIntakeFormAnimal) -> int:

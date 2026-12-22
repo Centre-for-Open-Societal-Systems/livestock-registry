@@ -225,7 +225,7 @@ class G2PRegisterDomainServiceHealthEvent(EventIntakeCheckMixin, EarTagExistsMix
         await session.flush()
         _logger.info(
             "%s health event %s: set animal %s health_status to %s",
-            event_type, health_event.internal_record_id, animal.ear_tag_id or animal.secondary_identifier, new_status,
+            event_type, health_event.internal_record_id, animal.internal_record_id, new_status,
         )
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
