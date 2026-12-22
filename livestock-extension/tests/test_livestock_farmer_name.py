@@ -1,8 +1,8 @@
 """G2R-837: a Livestock record takes its farmer's name, which is its record name in the register list."""
-import importlib
 import os
 import unittest
-from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import String
@@ -13,9 +13,15 @@ PACKAGE = "openg2p_registry_livestock_extension"
 if os.environ.get("REGISTRY_EXTENSION_MODULE", PACKAGE) != PACKAGE:
     pytest.skip("Livestock register ids", allow_module_level=True)
 
-ROOT = Path(__file__).resolve().parents[2]
+pytest.importorskip("openg2p_registry_core")
+service_module = pytest.importorskip(PACKAGE + ".register_domain.services.g2p_register_domain_service_livestock")
 
-link = importlib.import_module(PACKAGE + ".farmer_reference.link")
+
+async def link_farmer(session, holding):
+    """The Livestock service's link step, against the local tables of this test."""
+    service = object.__new__(service_module.G2PRegisterDomainServiceLivestock)
+    with patch.object(service_module, "_extension_models", lambda: SimpleNamespace(G2PRegisterFarmer=Farmer)):
+        await service._link_local_farmer(holding, session)
 
 
 class Base(DeclarativeBase):
@@ -38,6 +44,7 @@ class Holding(Base):
     internal_record_id: Mapped[str] = mapped_column(String, primary_key=True)
     farmer_id: Mapped[str] = mapped_column(String, nullable=True)
     farmer_name: Mapped[str] = mapped_column(String, nullable=True)
+    link_internal_record_id: Mapped[str] = mapped_column(String, nullable=True)
 
 
 class FarmerNameTests(unittest.IsolatedAsyncioTestCase):
@@ -71,8 +78,9 @@ class FarmerNameTests(unittest.IsolatedAsyncioTestCase):
     async def filled(self, holding):
         async with self.sessions.begin() as session:
             row = await session.get(Holding, holding)
-            changed = await link.fill_farmer_name(session, Farmer, row)
-            return changed, row.farmer_name
+            before = row.farmer_name
+            await link_farmer(session, row)
+            return row.farmer_name != before, row.farmer_name
 
     async def test_a_new_record_takes_its_farmers_name(self):
         self.assertEqual(await self.filled("new"), (True, "Meseret Abebe Berhanu"))
@@ -86,12 +94,3 @@ class FarmerNameTests(unittest.IsolatedAsyncioTestCase):
     async def test_no_name_from_an_inactive_ambiguous_or_missing_farmer(self):
         for holding in ("archived", "ambiguous", "elsewhere", "no-id"):
             self.assertEqual((await self.filled(holding))[0], False, holding)
-
-
-def test_the_livestock_service_fills_the_name_when_it_links_the_farmer():
-    source = (ROOT / "livestock-extension" / "src" / PACKAGE / "register_domain" / "services"
-              / "g2p_register_domain_service_livestock.py").read_text(encoding="utf-8")
-    body = source.split("async def _link_local_farmer", 1)[1].split("\n    def ", 1)[0]
-    assert "await link_local_farmer(" in body
-    assert "await fill_farmer_name(" in body
-

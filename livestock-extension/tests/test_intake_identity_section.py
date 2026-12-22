@@ -39,7 +39,7 @@ class IntakeIdentitySectionTests(unittest.IsolatedAsyncioTestCase):
             G2PRegisterSection,
             G2PRegisterUITabSection,
         )
-        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
+        native = importlib.import_module("openg2p_registry_extensions.awe_proxy")
         models = native.domain_models()
         paths = sorted((ROOT/"meta_data"/"register-metadata").glob("*.sql"))
         await self.replay(paths)

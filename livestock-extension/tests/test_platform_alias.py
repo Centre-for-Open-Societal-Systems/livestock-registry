@@ -26,20 +26,20 @@ class PlatformAliasTests(unittest.TestCase):
         sys.modules[ALIAS] = self.package
 
     def test_light_submodule_is_shared_between_both_names(self):
-        real = importlib.import_module(PACKAGE + ".farmer_reference.profile")
-        aliased = importlib.import_module(ALIAS + ".farmer_reference.profile")
+        real = importlib.import_module(PACKAGE + ".register_domain.services.identifier_rules")
+        aliased = importlib.import_module(ALIAS + ".register_domain.services.identifier_rules")
         self.assertIs(aliased, real)
-        self.assertEqual(real.__name__, PACKAGE + ".farmer_reference.profile")
-        self.assertEqual(real.__spec__.name, PACKAGE + ".farmer_reference.profile")
-        self.assertIs(sys.modules[ALIAS + ".farmer_reference"], sys.modules[PACKAGE + ".farmer_reference"])
+        self.assertEqual(real.__name__, PACKAGE + ".register_domain.services.identifier_rules")
+        self.assertEqual(real.__spec__.name, PACKAGE + ".register_domain.services.identifier_rules")
+        self.assertIs(sys.modules[ALIAS + ".register_domain"], sys.modules[PACKAGE + ".register_domain"])
 
     def test_alias_first_import_loads_the_real_module_once(self):
         for name in list(sys.modules):
-            if name.endswith(".farmer_reference.messages"):
+            if name.endswith(".required_fields"):
                 del sys.modules[name]
-        aliased = importlib.import_module(ALIAS + ".farmer_reference.messages")
-        self.assertIs(aliased, sys.modules[PACKAGE + ".farmer_reference.messages"])
-        self.assertEqual(aliased.__name__, PACKAGE + ".farmer_reference.messages")
+        aliased = importlib.import_module(ALIAS + ".required_fields")
+        self.assertIs(aliased, sys.modules[PACKAGE + ".required_fields"])
+        self.assertEqual(aliased.__name__, PACKAGE + ".required_fields")
 
     def test_finder_ignores_foreign_alias_targets(self):
         sys.modules[ALIAS] = sys

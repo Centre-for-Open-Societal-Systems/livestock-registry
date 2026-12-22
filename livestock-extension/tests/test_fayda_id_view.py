@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 PACKAGE = "openg2p_registry_livestock_extension"
-native = importlib.import_module(PACKAGE + ".farmer_reference.validate")
+native = importlib.import_module(PACKAGE + ".awe_proxy")
 view = importlib.import_module(PACKAGE + ".fayda_id_view")
 rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 
