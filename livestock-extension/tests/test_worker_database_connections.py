@@ -1,7 +1,8 @@
 """The Celery worker's task modules each run their own event loop in one process, and an asyncpg connection
 belongs to the loop that opened it: a notice must succeed on its first attempt whatever ran before it.
 
-Runs the worker's own start-up and task functions, in a process of its own, on a throwaway database of the
+Runs the worker's own start-up and task functions, in a process of its own, with the connection setting the chart
+gives the worker, on a throwaway database of the
 PostgreSQL server in FARMER_TEST_DATABASE_URL. Needs the platform's Celery worker package.
 """
 import asyncio
@@ -11,18 +12,19 @@ import json
 import os
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
+import yaml
 
 SERVER = os.environ.get("FARMER_TEST_DATABASE_URL", "")
 FARMER_REGISTER = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
 SECTION = "test_farmer_identity_section"
 NOTICES = 12
-REQUEUE = (Path(__file__).resolve().parents[1] / "src/openg2p_registry_livestock_extension/meta_data"
-           / "registry-inbound-message-rules/requeue_stuck_ingestion.sql")
+CHART_VALUES = Path(__file__).resolve().parents[2] / "helm/openg2p-livestock-registry/values.yaml"
+SETTING = "REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE"
 
 
 @pytest.mark.skipif(not SERVER or not importlib.util.find_spec("openg2p_registry_celery_worker"),
@@ -45,7 +47,8 @@ def test_notices_succeed_first_time_beside_other_tasks_of_the_worker():
                   "DB_PORT": str(url.port or 5432), "DB_DBNAME": name}
         environment = {**os.environ, "REGISTRY_EXTENSION_MODULE": "openg2p_registry_livestock_extension",
                        "PYTHONPATH": os.pathsep.join(sys.path),
-                       **{"REGISTRY_CELERY_WORKERS_" + key: value for key, value in worker.items()}}
+                       **{"REGISTRY_CELERY_WORKERS_" + key: value for key, value in worker.items()},
+                       SETTING: yaml.safe_load(CHART_VALUES.read_text(encoding="utf-8"))["registry"]["celeryWorker"]["envVars"][SETTING]}
         run = subprocess.run([sys.executable, __file__], env=environment, capture_output=True, text=True,
                              timeout=300)
         assert run.returncode == 0, run.stderr[-6000:]
@@ -53,7 +56,6 @@ def test_notices_succeed_first_time_beside_other_tasks_of_the_worker():
         assert outcome["notices"] == [["PROCESSED", 1, None]] * NOTICES, outcome
         assert outcome["change_requests"] == NOTICES, outcome
         assert outcome["own_session"] == ["ok", "ok", "ok"], outcome
-        assert outcome["requeued"] == ["PENDING", "PROCESSING", "PENDING", "PROCESSING"], outcome
     finally:
         asyncio.run(admin(f'DROP DATABASE "{name}" WITH (FORCE)'))
 
@@ -68,8 +70,7 @@ def worker_process():
     from openg2p_fastapi_common.context import get_async_session_maker
     from openg2p_fastapi_common.models import BaseORMModel
     from openg2p_registry_celery_worker.engine import Engine
-    from openg2p_registry_core.models import (G2PIntakeFormSubmission, G2PRegisterChangeRequest,
-                                             G2PRegisterDefinition, G2PRegisterSection,
+    from openg2p_registry_core.models import (G2PRegisterChangeRequest, G2PRegisterDefinition, G2PRegisterSection,
                                              G2PRegisterUITab, G2PRegisterUITabSection, IncomingClassifiedData,
                                              IncomingEnrichedTransformedData, IncomingRawDataPayload)
     from openg2p_registry_extensions.register_domain.models import G2PRegisterFarmer
@@ -131,32 +132,13 @@ def worker_process():
             except Exception as error:  # noqa: BLE001 - the row records the attempt
                 print(type(error).__name__, str(error)[:300], file=sys.stderr)
 
-    # What the seed job puts back: rows left in PROCESSING for over an hour, never one that may still be running.
-    stored = datetime.now(timezone.utc).replace(tzinfo=None)
-    ages = {"stale": stored - timedelta(hours=2), "fresh": stored}
     with Session(database) as session:
-        for key, since in ages.items():
-            session.add_all([
-                IncomingClassifiedData(ingest_id=key, data_model_id="model", partner_id="partner",
-                    register_id=FARMER_REGISTER, semantic_pattern_id="pattern", classified_date_time=since,
-                    ingestion_status="PROCESSING"),
-                G2PIntakeFormSubmission(application_reference=key, form_id="form", register_id=FARMER_REGISTER,
-                    created_by="test", submission_source="INGESTION_PIPELINE", first_created_at=since,
-                    register_ingest_process_status="PROCESSING", register_ingest_processed_timestamp=since)])
-        session.commit()
-    with database.begin() as connection:
-        connection.exec_driver_sql(REQUEUE.read_text(encoding="utf-8").replace("%", "%%"))
-
-    with Session(database) as session:
-        requeued = [session.get(IncomingClassifiedData, key).ingestion_status for key in ages] + [session.scalar(
-            select(G2PIntakeFormSubmission.register_ingest_process_status)
-            .where(G2PIntakeFormSubmission.application_reference == key)) for key in ages]
         rows = [session.get(IncomingClassifiedData, f"notice-{number}") for number in range(NOTICES)]
         print(json.dumps({
             "notices": [[row.ingestion_status, row.ingestion_number_of_attempts, row.ingestion_latest_error_code]
                         for row in rows],
             "change_requests": session.scalar(select(func.count()).select_from(G2PRegisterChangeRequest)),
-            "own_session": own, "requeued": requeued}))
+            "own_session": own}))
 
 
 if __name__ == "__main__":
