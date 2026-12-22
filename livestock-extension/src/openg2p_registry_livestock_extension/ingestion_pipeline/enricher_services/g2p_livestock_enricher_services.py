@@ -215,31 +215,13 @@ def search_farmer(farmer_id=None, fin=None) -> dict:
     return profile
 
 
-def _farmer_model():
-    from importlib import import_module
-
-    return import_module("openg2p_registry_extensions.register_domain.models").G2PRegisterFarmer
-
-
 class G2PFarmerEnricherService(G2PPayloadEnricherInterface):
-    """A Farmer notice without the farmer's details gets them from the Farmer Registry.
-
-    An inactive farmer who is not here is not added (the platform would add them as active)."""
+    """A Farmer notice without the farmer's details gets them from the Farmer Registry."""
 
     def enrich(self, data: dict, session) -> dict:
-        if not data.get("farmer_reference"):
-            data = {**data, "farmer_reference": search_farmer(str(data.get("farmer_id") or ""))}
-        reference = data["farmer_reference"]
-        if isinstance(reference, dict) and reference.get("record_status") == "INACTIVE":
-            from sqlalchemy import select
-
-            farmer = _farmer_model()
-            here = session.execute(select(farmer.internal_record_id).where(
-                farmer.functional_record_id == data.get("farmer_id"))).first()
-            if here is None:
-                raise FarmerSearchError("The farmer is inactive in the Farmer Registry and is not added here",
-                                        absent=True)
-        return data
+        if data.get("farmer_reference"):
+            return data
+        return {**data, "farmer_reference": search_farmer(str(data.get("farmer_id") or ""))}
 
 
 class G2PPassThroughEnricherService(G2PPayloadEnricherInterface):

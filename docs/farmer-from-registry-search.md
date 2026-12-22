@@ -61,10 +61,11 @@ The Farmer's profile notice (and the search answer) carry `record_status`.
   with the same approval policy as the identity section; when the identity is unchanged only that request is raised.
   Once approved, the farmer's active Livestock records carry the reason `Farmer inactive in the Farmer Registry`,
   which is removed again on reactivation. No record is closed or hidden.
-* **Farmer not here.** An inactive farmer is not added.
+* **Farmer not here.** An inactive farmer is added as Inactive.
 * **Refused for an inactive farmer:** Submit of an intake (web, ODK, File Import, partner), its approval, and a change
   request that adds a row (animal or event) to the farmer's Livestock record. Changes to existing rows are accepted.
-  When the Farmer is not here, Submit asks the Farmer Registry; if it cannot answer, Submit goes on and approval waits.
+  When the Farmer is not here, Submit and approval ask the Farmer Registry; if it cannot answer, Submit goes on and
+  approval waits.
 * **Limit.** The status follows notices only. The Farmer Registry publishes the profile notice only when that topic
   is switched on, and sends it again only when the farmer is next approved there. A notice of reactivation does not
   withdraw a deactivation that is still waiting for approval: reject that request.

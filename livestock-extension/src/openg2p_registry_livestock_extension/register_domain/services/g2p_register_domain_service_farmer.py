@@ -173,20 +173,16 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
             if farmer is not None:
                 await sync_admin_area(farmer)
                 if change_request.section_id == "livestock_farmer_record_header":
-                    await self._mark_records_of(farmer, models.G2PRegisterLivestock, session)
+                    # The farmer's active Livestock records say so, and stay readable.
+                    from sqlalchemy import or_, select
 
-    async def _mark_records_of(self, farmer, livestock, session) -> None:
-        """An approved status change shows on the farmer's active Livestock records, which stay readable."""
-        from sqlalchemy import or_, select
-
-        owns = [livestock.link_internal_record_id == farmer.internal_record_id]
-        if farmer.functional_record_id:
-            owns.append(livestock.farmer_id == farmer.functional_record_id)
-        records = (await session.execute(select(livestock).where(
-            livestock.record_status == "ACTIVE", or_(*owns)))).scalars().all()
-        reason = "Farmer inactive in the Farmer Registry"
-        for record in records:
-            if farmer.record_status == "INACTIVE":
-                record.record_status_reason = reason
-            elif farmer.record_status == "ACTIVE" and record.record_status_reason == reason:
-                record.record_status_reason = None
+                    livestock, reason = models.G2PRegisterLivestock, "Farmer inactive in the Farmer Registry"
+                    owns = [livestock.link_internal_record_id == farmer.internal_record_id]
+                    if farmer.functional_record_id:
+                        owns.append(livestock.farmer_id == farmer.functional_record_id)
+                    for record in (await session.execute(select(livestock).where(
+                            livestock.record_status == "ACTIVE", or_(*owns)))).scalars().all():
+                        if farmer.record_status == "INACTIVE":
+                            record.record_status_reason = reason
+                        elif farmer.record_status == "ACTIVE" and record.record_status_reason == reason:
+                            record.record_status_reason = None

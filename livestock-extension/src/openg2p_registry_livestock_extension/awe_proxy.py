@@ -6,6 +6,7 @@ details (ingestion_pipeline/enricher_services) and adds the Farmer. The intake i
 (docs/farmer-from-registry-search.md).
 """
 import asyncio
+import contextlib
 import logging
 import time
 from importlib import import_module
@@ -78,16 +79,6 @@ async def local_farmer(session, farmer_id: str):
         .order_by(farmer.record_status).limit(1))).first()
 
 
-def inactive_in_registry(farmer_id: str) -> bool:
-    """For a Farmer not here yet. A search that fails or finds nobody refuses nothing: approval still waits."""
-    if not setting("DCI_URL"):
-        return False
-    try:
-        return search_farmer(farmer_id)["record_status"] == "INACTIVE"
-    except FarmerSearchError:
-        return False
-
-
 async def farmer_gate(session, farmer_id: str, fan: str | None = None, fin: str | None = None) -> str | None:
     """The sentence that stops approval, or None when the Farmer is here, active, and its Fayda Alias Number is
     not another's.
@@ -98,6 +89,10 @@ async def farmer_gate(session, farmer_id: str, fan: str | None = None, fin: str 
         if not setting("DCI_URL"):
             return (f"The farmer {farmer_id} is not in this registry and fetching farmers from the Farmer Registry "
                     "is not switched on")
+        # A search that fails or finds nobody refuses nothing: approval still waits.
+        with contextlib.suppress(FarmerSearchError):
+            if (await asyncio.to_thread(search_farmer, farmer_id))["record_status"] == "INACTIVE":
+                return _INACTIVE_SENTENCE
         await send_farmer_notice(farmer_id)
         return f"The farmer {farmer_id} is being added from the Farmer Registry. Approve again in five minutes"
     if local[2] == "INACTIVE":
@@ -169,12 +164,9 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
                                "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 digits)")
             row.farmer_id = farmer_id  # the link
             await session.flush()
-            if (await local_farmer(session, farmer_id) is None
-                    and await asyncio.to_thread(inactive_in_registry, farmer_id)):
-                raise _refusal(_INACTIVE_SENTENCE)
             # A Farmer not here yet is asked for now and the intake is submitted; approval waits (approval_hold).
             held = await farmer_gate(session, farmer_id, row.fayda_fan_id, row.fayda_fin)
-            if held and await local_farmer(session, farmer_id) is not None:
+            if held and (held == _INACTIVE_SENTENCE or await local_farmer(session, farmer_id) is not None):
                 raise _refusal(held)
         if not bearer_token:
             # Ingestion workers have no human bearer; the registry's own service client submits the normal

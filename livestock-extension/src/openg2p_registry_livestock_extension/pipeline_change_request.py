@@ -32,9 +32,7 @@ _logger = logging.getLogger("livestock-pipeline-change-request")
 # whatever a client put under these names in a payload is discarded.
 FARMER_REGISTRY_PARTNER = "PARTNER_FARMER_REGISTRY"
 FARMER_REGISTRY_SOURCE = "farmer-registry"
-IDENTITY_SECTION_ID = "livestock_farmer_identity_section_01"
 STATUS_SECTION_ID = "livestock_farmer_record_header"
-STATUS_TAB_ID = "livestock_farmer_tab"
 
 
 def _take(item, key):
@@ -51,31 +49,6 @@ def drop_record_identifier(item) -> None:
     _take(item, "functional_record_id")
 
 
-def _farmer_model():
-    return importlib.import_module("openg2p_registry_extensions.register_domain.models").G2PRegisterFarmer
-
-
-async def _pending_status_request(session, internal_record_id):
-    from openg2p_registry_core.models import ApprovalStatusEnum, G2PRegisterChangeRequest
-
-    request = G2PRegisterChangeRequest
-    return (await session.execute(select(request).where(
-        request.internal_record_id == internal_record_id, request.section_id == STATUS_SECTION_ID,
-        request.approval_status == ApprovalStatusEnum.PENDING.value))).scalars().first()
-
-
-def _status_payload(identity, status, reason):
-    from openg2p_registry_core.schemas import ChangePayload, ChangeRequestRequestPayload
-
-    fields = {"edit_action": "UPDATE", "internal_record_id": identity.internal_record_id, "record_status": status}
-    if reason:
-        fields["record_status_reason"] = reason
-    return ChangeRequestRequestPayload(
-        register_id=identity.register_id, register_mnemonic=identity.register_mnemonic, tab_id=STATUS_TAB_ID,
-        section_id=STATUS_SECTION_ID, section_register_id=identity.section_register_id,
-        internal_record_id=identity.internal_record_id, change_payload=[ChangePayload(**fields)])
-
-
 def _use_in_place_of(extension, base) -> None:
     """Idempotent: one instance of the extension, at the position of the platform's own service, so
     get_component() on the platform class (and on the extension) finds it first."""
@@ -90,6 +63,8 @@ def _use_in_place_of(extension, base) -> None:
 
 def _extensions():
     """The two component classes, built when the platform is there (a no-op on a platform without them)."""
+    from openg2p_registry_core.models import ApprovalStatusEnum, G2PRegisterChangeRequest
+    from openg2p_registry_core.schemas import ChangePayload
     from openg2p_registry_core.services import G2PAweIntegrationService
     from openg2p_registry_core.services.change_request_payload_utils import domain_fields_from_change_payload
     from openg2p_registry_core.services.g2p_change_request_worker_service import G2PChangeRequestWorkerService
@@ -115,26 +90,34 @@ def _extensions():
 
         async def create_change_request(self, payload, session, source_partner_id=None, created_by=None,
                                         change_request_source=None):
-            status = reason = None
+            status = {}
             for item in payload.change_payload or []:
                 drop_record_identifier(item)
-                status = _take(item, "record_status") or status
-                reason = _take(item, "record_status_reason") or reason
+                for key in ("record_status", "record_status_reason"):
+                    if value := _take(item, key):
+                        status[key] = value
             origin = source_partner_id, created_by, change_request_source
             farmer = None
-            if getattr(payload, "section_id", None) == IDENTITY_SECTION_ID and status in ("ACTIVE", "INACTIVE"):
-                farmer = await session.get(_farmer_model(), payload.internal_record_id)
-            if farmer is None or farmer.record_status not in ("ACTIVE", "INACTIVE") or farmer.record_status == status:
+            if getattr(payload, "section_id", None) == "livestock_farmer_identity_section_01":
+                models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
+                farmer = await session.get(models.G2PRegisterFarmer, payload.internal_record_id)
+            if farmer is None or {farmer.record_status, status.get("record_status")} != {"ACTIVE", "INACTIVE"}:
                 return await self._raise(payload, session, *origin)
             identity = None
             if any(str(value or "").strip() != str(getattr(farmer, key, None) or "").strip()
                    for item in payload.change_payload
-                   for key, value in domain_fields_from_change_payload(item).items()
-                   if key not in ("internal_record_id", "edit_action", "documents")):
+                   for key, value in domain_fields_from_change_payload(item).items() if key != "edit_action"):
                 identity = await self._raise(payload, session, *origin)
-            waiting = await _pending_status_request(session, payload.internal_record_id)
-            request = waiting or await self._raise(_status_payload(payload, status, reason), session, *origin)
-            return identity or request
+            request = G2PRegisterChangeRequest
+            waiting = await session.scalar(select(request).where(
+                request.internal_record_id == payload.internal_record_id, request.section_id == STATUS_SECTION_ID,
+                request.approval_status == ApprovalStatusEnum.PENDING.value).limit(1))
+            if not waiting:
+                change = ChangePayload(edit_action="UPDATE", internal_record_id=payload.internal_record_id, **status)
+                waiting = await self._raise(payload.model_copy(update={
+                    "tab_id": "livestock_farmer_tab", "section_id": STATUS_SECTION_ID,
+                    "change_payload": [change]}), session, *origin)
+            return identity or waiting
 
         async def _raise(self, payload, session, source_partner_id, created_by, change_request_source):
             change_request = await super().create_change_request(

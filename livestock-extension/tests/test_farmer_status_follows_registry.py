@@ -1,6 +1,8 @@
 """A farmer's Active or Inactive status follows the Farmer Registry, and an inactive farmer gets nothing new."""
 import asyncio
+import importlib
 import sys
+from datetime import datetime
 from types import ModuleType, SimpleNamespace
 
 import pytest
@@ -56,8 +58,8 @@ class Session:
     async def get(self, model, key):
         return self.farmer
 
-    async def execute(self, statement):
-        return SimpleNamespace(scalars=lambda: SimpleNamespace(first=lambda: self.pending))
+    async def scalar(self, statement):
+        return self.pending
 
 
 def local_farmer_row(status):
@@ -161,28 +163,27 @@ def test_the_status_section_has_the_identity_sections_approval_policy_and_its_ta
 
 # ── A farmer who is not here ────────────────────────────────────────────────
 
-class Farmers:
-    def __init__(self, here):
-        self.here = here
-
-    def execute(self, statement):
-        return SimpleNamespace(first=lambda: ("f-1",) if self.here else None)
+def test_a_notice_for_an_inactive_farmer_who_is_not_here_goes_on_to_be_added():
+    data = {"farmer_id": FARMER, "farmer_reference": {"farmer_id": FARMER, "record_status": "INACTIVE"}}
+    assert search.G2PFarmerEnricherService().enrich(data, None) == data
 
 
-def enrich(status, here, monkeypatch):
-    data = {"farmer_id": FARMER, "farmer_reference": {"farmer_id": FARMER, "record_status": status}}
-    return search.G2PFarmerEnricherService().enrich(data, Farmers(here))
+def test_the_platform_adds_that_farmer_as_inactive(monkeypatch):
+    """The template's record_status goes through the platform's intake save and its copy to the register."""
+    monkeypatch.setitem(sys.modules, "openg2p_registry_extensions",
+                        importlib.import_module("openg2p_registry_livestock_extension"))
+    ingest = pytest.importorskip("openg2p_registry_celery_worker.tasks.intake_form_register_ingest_worker")
+    from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
 
+    from openg2p_registry_livestock_extension.register_domain.models import G2PIntakeFormFarmer, G2PRegisterFarmer
 
-def test_an_inactive_farmer_who_is_not_here_is_not_added(monkeypatch):
-    with pytest.raises(search.FarmerSearchError, match="inactive") as refused:
-        enrich("INACTIVE", False, monkeypatch)
-    assert FARMER not in str(refused.value)
-
-
-@pytest.mark.parametrize("status,here", [("INACTIVE", True), ("ACTIVE", False), ("ACTIVE", True)])
-def test_other_notices_go_on(status, here, monkeypatch):
-    assert enrich(status, here, monkeypatch)["farmer_reference"]["record_status"] == status
+    submission = SimpleNamespace(
+        submission_id="s", application_reference="a", created_by="system", first_created_at=datetime(2026, 1, 1),
+        last_updated_at=datetime(2026, 1, 1), approved_by="system", approved_at=datetime(2026, 1, 1))
+    saved = object.__new__(G2PIntakeFormDataService)._build_intake_row_data(
+        {"farmer_id": FARMER, "record_status": "INACTIVE"}, G2PIntakeFormFarmer, submission, "system")
+    added = ingest._build_register_row_data(submission, G2PIntakeFormFarmer(**saved), G2PRegisterFarmer)
+    assert added["record_status"] == "INACTIVE"
 
 
 # ── Submit ──────────────────────────────────────────────────────────────────
@@ -251,6 +252,20 @@ def test_approval_is_refused_for_an_inactive_farmer(monkeypatch):
         return "", "", "INACTIVE"
 
     monkeypatch.setattr(awe_proxy, "local_farmer", local_farmer)
+    assert "inactive in the Farmer Registry" in run(awe_proxy.farmer_gate(None, FARMER))
+
+
+def test_approval_is_refused_for_a_farmer_not_here_and_inactive_in_the_farmer_registry(monkeypatch):
+    async def local_farmer(session, farmer_id):
+        return None
+
+    async def asked(farmer_id):
+        raise AssertionError("an inactive farmer is not asked for")
+
+    monkeypatch.setattr(awe_proxy, "local_farmer", local_farmer)
+    monkeypatch.setattr(awe_proxy, "search_farmer", lambda farmer_id: {"record_status": "INACTIVE"})
+    monkeypatch.setattr(awe_proxy, "send_farmer_notice", asked)
+    monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_DCI_URL", "http://farmer-registry/search")
     assert "inactive in the Farmer Registry" in run(awe_proxy.farmer_gate(None, FARMER))
 
 
