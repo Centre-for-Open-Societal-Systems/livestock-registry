@@ -19,7 +19,6 @@ from .animal_sex import OFFSPRING_SEX_VALUES, SEX_FEMALE, normalize_sex, sex_cod
 from .domain_validation_utils import (
     field_label,
     normalize_event_ear_tag,
-    validate_known_code,
     animal_identified_by,
     _animal_models,
     as_float,
@@ -91,7 +90,6 @@ class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, 
             normalize_disease_type(record)
             self._validate_required_fields(record)
             self._validate_disease_type(record)
-            await validate_known_code(record, "disease_type", "LIVESTOCK_DISEASE", "Disease")
             await validate_species_matches(record)
             self._validate_not_in_future(record, "event_date")
             self._validate_not_in_future(record, "date_onset")
@@ -161,7 +159,6 @@ class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, 
         if weight is not None and weight <= 0:
             validation_error("Birth weight must be greater than zero.")
         if not is_blank(breed):
-            await validate_known_code(record, "offspring_breed", "LIVESTOCK_BREED", "Breed of offspring")
             await validate_belongs_to_species(breed, record.get("species"), "Breed of offspring", "LIVESTOCK_BREED")
 
     def _validate_offspring_count(self, record: dict) -> None:

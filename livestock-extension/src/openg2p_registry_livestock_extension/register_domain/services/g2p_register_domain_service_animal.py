@@ -17,7 +17,6 @@ from .domain_validation_utils import (
     first_application_reference,
     format_age,
     get_species_config,
-    validate_species_known,
     is_blank,
     parse_date,
     secondary_identifier_used_by_other_animal,
@@ -27,7 +26,6 @@ from .domain_validation_utils import (
     intake_rows_as_records,
     tables_for,
     submission_ids_of,
-    attribute_value_known,
     live_rows,
     refresh_total_animals,
 )
@@ -134,12 +132,10 @@ class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainServic
             if is_blank(record.get("vaccination_status")):
                 record["vaccination_status"] = "NONE"
             self._validate_required_fields(record)
-            await validate_species_known(record)
             requires_ear_tag, is_flock_species = await get_species_config(record.get("species"))
             # Breed is a plain (unfiltered) list in the dialog; keep a goat breed
             # off a cattle record here, server-side.
             await validate_belongs_to_species(record.get("breed"), record.get("species"), "Breed", "LIVESTOCK_BREED")
-            await self._validate_breed_known(record)
             self._validate_identifier_required(record, requires_ear_tag)
             self._validate_gender_for_species(record, requires_ear_tag)
             self._validate_ear_tag_id(record)
@@ -205,14 +201,6 @@ class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainServic
                 "hive number, etc.) before saving the record — this species "
                 "has no ear to attach an ear tag to."
             )
-
-    async def _validate_breed_known(self, record: dict) -> None:
-        """The breed must be a value of the Breed list. The dialog only offers
-        those; ODK, File Import and API rows can carry anything, and an
-        unknown breed was stored as typed."""
-        breed = record.get("breed")
-        if not is_blank(breed) and not await attribute_value_known(breed, "LIVESTOCK_BREED"):
-            validation_error(f"Breed '{breed}' is not in the breed list.")
 
     def _validate_gender_for_species(self, record: dict, requires_ear_tag: bool) -> None:
         """Sex is Male or Female; "Mixed / Not Applicable" (SEX_MIXED) only for

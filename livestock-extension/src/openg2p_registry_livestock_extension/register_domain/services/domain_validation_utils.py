@@ -489,21 +489,6 @@ async def get_species_config(species_value_id: str | None) -> tuple[bool, bool]:
     return requires_ear_tag, is_flock_species
 
 
-async def validate_species_known(record: dict) -> None:
-    """The species must be an active value of the Master Data LIVESTOCK_SPECIES
-    list (the country pack's CATTLE, GOATS, SHEEP, ...). Skipped when Master
-    Data cannot be read: an unreadable list must not block every save."""
-    species = record.get("species")
-    if is_blank(species):
-        return
-    from ... import master_data_lists
-
-    values = await master_data_lists.get_list("LIVESTOCK_SPECIES")
-    if values and str(species).strip() not in values:
-        shown = await humanize_attribute_value(species)
-        validation_error(f"Species '{shown}' is not in the species list. Choose a species from the list.")
-
-
 async def validate_species_matches(record: dict) -> None:
     """If both ear_tag_id and species are filled in on this record, species
     must match what's already recorded for that ear tag under Livestock
@@ -794,43 +779,6 @@ def live_rows(records: list[dict]) -> list[dict]:
     as an event "already recorded" (G2R-229 points 9 and 27, G2R-232 point 3).
     """
     return [r for r in records if str(r.get("edit_action") or "").strip().upper() != "DELETE"]
-
-
-async def attribute_value_known(value_id, attribute_id: str) -> bool:
-    """True when value_id is a value of the code list attribute_id in Master
-    Data, or when that list cannot be read or is empty: an unreadable list
-    must not block every save, it only means this check cannot be made. (The
-    platform's own coded-value validation, registry_*_validate_attribute_values,
-    rejects unknown values too; this check names the field in the message.)"""
-    if is_blank(value_id):
-        return True
-    try:
-        from ... import master_data_lists
-
-        values = await master_data_lists.get_values(attribute_id)
-        if not values:
-            return True
-        wanted = str(value_id).strip()
-        return any(v.get("value_id") == wanted for v in values)
-    except Exception:
-        return True
-
-
-async def validate_known_code(record: dict, field: str, attribute_id: str, label: str) -> None:
-    """The value in `field` must be a value of the Master Data code list
-    `attribute_id`. The platform's coded-value validation is switched off
-    (it reloads every attribute value of the shared Master Data on each save),
-    so the lists that ODK, File Import or API rows can carry free text into
-    are checked here, one list at a time. Blank is left to the required-field
-    checks."""
-    value = record.get(field)
-    if is_blank(value):
-        return
-    # A multi-select field holds a list of codes: each must be on the list.
-    for code in (value if isinstance(value, (list, tuple)) else [value]):
-        if not await attribute_value_known(code, attribute_id):
-            shown = await humanize_attribute_value(code)
-            validation_error(f"{label} '{shown}' is not in the {label.lower()} list. Choose one from the list.")
 
 
 async def attribute_value_parent(value_id, list_code: str | None = None) -> str | None:
