@@ -1,4 +1,4 @@
-"""The Farmer lookup box shows the saved Fayda ID and a re-save keeps it."""
+"""The Farmer lookup box shows the saved Fayda Alias Number and a re-save keeps it."""
 import importlib
 import unittest
 from types import SimpleNamespace
@@ -59,7 +59,7 @@ class SaveTests(unittest.IsolatedAsyncioTestCase):
         service._resolve_intake_form_class = AsyncMock(return_value=Row)
         service._get_intake_rows = AsyncMock(return_value=stored_rows)
         # The required-field check and the post-save domain hook have their own tests;
-        # here only the Fayda ID handling is under test.
+        # here only the Fayda Alias Number handling is under test.
         service._required_on_save = AsyncMock(return_value=[])
         service._run_post_intake_upsert = AsyncMock()
         platform = AsyncMock(return_value="submission")

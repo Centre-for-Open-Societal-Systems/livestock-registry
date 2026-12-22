@@ -69,7 +69,7 @@ async def local_farmer(session, farmer_id: str):
 
 
 async def farmer_gate(session, farmer_id: str, fan: str | None = None, fin: str | None = None) -> str | None:
-    """The sentence that stops approval, or None when the Farmer is here and its Fayda ID is not another's.
+    """The sentence that stops approval, or None when the Farmer is here and its Fayda Alias Number is not another's.
 
     A Farmer not here is asked for, when the Farmer Registry connection is configured."""
     local = await local_farmer(session, farmer_id)
@@ -82,7 +82,7 @@ async def farmer_gate(session, farmer_id: str, fan: str | None = None, fin: str 
     for declared, stored in zip((fan, fin), local):
         declared, stored = ("".join(str(value or "").split()) for value in (declared, stored))
         if declared and stored and declared != stored:
-            return f"The Fayda ID entered does not belong to farmer {farmer_id}"
+            return f"The Fayda Alias Number entered does not belong to farmer {farmer_id}"
     return None
 
 

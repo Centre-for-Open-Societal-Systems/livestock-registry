@@ -154,7 +154,7 @@ def test_a_person_is_identified_by_the_fayda_number_with_birth_date_and_gender_a
 @pytest.mark.parametrize("change, message", [
     ({"herds": [{**HERDS[1], "individual_id": "ETH-IND-0099"}]}, "not a sample person"),
     ({"herds": [{**HERDS[1], "animals": []}]}, "no animals"),
-    ({"people": [PEOPLE[0], {**PEOPLE[1], "national_id": None}]}, "no Fayda ID"),
+    ({"people": [PEOPLE[0], {**PEOPLE[1], "national_id": None}]}, "no Fayda Alias Number"),
     ({"people": [PEOPLE[0], {**PEOPLE[1], "geo_pcode": "ET99"}]}, "pack's geography"),
 ])
 def test_bad_samples_fail(loader, change, message):

@@ -37,7 +37,7 @@ Submit (Livestock)                  Livestock pipeline                          
   and Submit sends the notice when `REGISTRY_FARMER_REFERENCE_DCI_URL` is set. The approval is refused until the
   Farmer has been added: the decision call is stopped before the workflow engine records it, and each attempt sends
   the notice again (`awe_proxy.py`). Rejecting never waits. With the setting unset, such a record can be submitted
-  but not approved. A Fayda ID that is not the Farmer's own is refused at Submit, or at approval when the Farmer
+  but not approved. A Fayda Alias Number that is not the Farmer's own is refused at Submit, or at approval when the Farmer
   arrives later. A Farmer ID the Farmer Registry has no approved farmer for never arrives (the ingestion row says
   why), so the approver rejects it.
 * **Intake auto-approve (accepted tradeoff).** The pipeline-only Farmer intake form is bound to a policy that

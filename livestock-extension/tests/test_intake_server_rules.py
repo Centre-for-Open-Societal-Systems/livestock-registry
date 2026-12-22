@@ -168,9 +168,9 @@ def test_three_fields_read_as_a_list_and_capitals_in_a_section_title_stay():
 
 def test_the_refusal_is_one_sentence_per_item():
     joined = required_fields.join_sentences(
-        ["Farmer ID: enter the ID.", "Fayda ID: enter the FAN", "Farmer ID: enter the ID."]
+        ["Farmer ID: enter the ID.", "Fayda Alias Number: enter the FAN", "Farmer ID: enter the ID."]
     )
-    assert joined == "Farmer ID: enter the ID. Fayda ID: enter the FAN."
+    assert joined == "Farmer ID: enter the ID. Fayda Alias Number: enter the FAN."
     with patch.object(rules, "_translations", AsyncMock(return_value={})):
         with pytest.raises(G2PRegistryException) as caught:
             run(rules.validate_record_fields([{"farmer_id": "", "fayda_id": ""}]))

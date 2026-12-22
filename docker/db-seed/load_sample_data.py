@@ -257,7 +257,7 @@ def plan(people: list[dict], herds: list[dict], places: dict,
         if person is None:
             raise RuntimeError(f"livestock.json names {who}, who is not a sample person")
         if not person.get("national_id"):
-            raise RuntimeError(f"{who} has no Fayda ID")
+            raise RuntimeError(f"{who} has no Fayda Alias Number")
         stages = []
         for form, personnel_section, lists in STAGES:
             if not sample.get(lists[0][1]):

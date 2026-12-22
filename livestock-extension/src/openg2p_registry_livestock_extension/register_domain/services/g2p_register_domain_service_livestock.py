@@ -105,7 +105,7 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
             return
         normalized = normalize_uid(value)
         if not normalized:
-            validation_error("Fayda ID (FAN): enter exactly 16 digits, optionally spaced in four groups. Use the FIN field for a 12-digit FIN")
+            validation_error("Fayda Alias Number (FAN): enter exactly 16 digits, optionally spaced in four groups. Use the FIN field for a 12-digit FIN")
         record["fayda_fan_id"] = normalized
 
     def _validate_mobile_number(self, record: dict, field: str) -> None:

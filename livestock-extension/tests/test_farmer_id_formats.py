@@ -1,4 +1,4 @@
-"""Farmer ID and Fayda ID formats; the Farmer ID links, a Fayda ID is optional."""
+"""Farmer ID and Fayda Alias Number formats; the Farmer ID links, a Fayda Alias Number is optional."""
 import importlib
 import os
 
