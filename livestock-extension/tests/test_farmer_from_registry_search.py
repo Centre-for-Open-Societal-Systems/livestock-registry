@@ -122,4 +122,4 @@ def test_a_notice_that_cannot_be_sent_never_stops_submit(awe_proxy, monkeypatch,
     monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_SIGNING_KEY_FILE", raising=False)
     with caplog.at_level("WARNING"):
         asyncio.run(awe_proxy.send_farmer_notice("FR-0123456789"))
-    assert "Farmer notice for FR-0123456789 was not sent: FarmerSearchError" in caplog.text
+    assert "Farmer notice was not sent: FarmerSearchError" in caplog.text and "FR-0123456789" not in caplog.text

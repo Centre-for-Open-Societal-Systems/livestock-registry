@@ -34,7 +34,7 @@ MAX_AGE_SECONDS, CLOCK_SKEW_SECONDS, TIMEOUT_SECONDS = 300, 30, 8.0
 class FarmerSearchError(ValueError):
     """Why the search gave no farmer. ``absent``: the Farmer Registry has no approved farmer to give.
 
-    The text is stored on the ingestion row and logged: it never holds a Fayda number, a key or a token.
+    The text is stored on the ingestion row and logged: it never holds a Farmer or Fayda number, a key or a token.
     """
 
     def __init__(self, message, absent=False):
@@ -173,7 +173,7 @@ def search_farmer(farmer_id=None, fin=None) -> dict:
     if (parsed.username or parsed.password or parsed.query or parsed.fragment or not parsed.hostname
             or parsed.scheme not in ("https", "http")):
         raise FarmerSearchError("REGISTRY_FARMER_REFERENCE_DCI_URL is not a service URL")
-    subject = f"Farmer ID {farmer_id}" if farmer_id else "this FIN"
+    subject = "this Farmer ID" if farmer_id else "this FIN"  # the platform logs these errors
     try:
         request = build_request(farmer_id, fin)
         # Redirects may leak the signed identity and consent to another endpoint.

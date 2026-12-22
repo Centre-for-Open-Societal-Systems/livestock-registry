@@ -58,7 +58,7 @@ async def send_farmer_notice(farmer_id: str) -> None:
         await service.ingest_data("FARMER_REGISTRY_FARMER_PROFILE_V1",
                                   {"body": {"header": header, "message": {"payload": payload}}})
     except Exception as error:  # noqa: BLE001
-        _logger.warning("Farmer notice for %s was not sent: %s", farmer_id, type(error).__name__)
+        _logger.warning("Farmer notice was not sent: %s", type(error).__name__)
 
 
 async def local_farmer(session, farmer_id: str):

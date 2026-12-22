@@ -129,9 +129,9 @@ def test_a_malformed_farmer_id_is_never_searched(farmer_registry, farmer_id):
 
 def test_an_unknown_or_inactive_farmer_is_absent_and_says_so(farmer_registry):
     farmer_registry["reply"] = lambda request: signed(request, records=[])
-    with pytest.raises(search.FarmerSearchError, match="No approved farmer with Farmer ID FR-0000000001") as error:
+    with pytest.raises(search.FarmerSearchError, match="No approved farmer with this Farmer ID") as error:
         search.search_farmer(FARMER)
-    assert error.value.absent
+    assert error.value.absent and FARMER not in str(error.value)
     farmer_registry["reply"] = lambda request: signed(request, record_status="INACTIVE")
     with pytest.raises(search.FarmerSearchError, match="is not approved") as error:
         search.search_farmer(FARMER)
