@@ -17,7 +17,7 @@ The Livestock registry takes intakes from a CSV or Excel file through the staff 
 - A blank cell means "not given". Required columns are checked when the intake is saved and submitted.
 - Numbers use a decimal point and no thousands separator. Dates are `YYYY-MM-DD` (a time after the date is dropped, as Excel writes it).
 - A row with a value the register cannot take (for example a letter in a number column) fails on its own, with the column named in the error; the other rows of the file continue. Check the row errors of the upload when the count of imported rows is lower than the count in the file.
-- The farmer is named by the Farmer ID and one Fayda ID (FIN or FAN). Nothing else about the farmer is imported; the Farmer registry owns it.
+- The farmer is named by the Farmer ID and one Fayda Alias Number (FIN or FAN). Nothing else about the farmer is imported; the Farmer registry owns it.
 
 ## Livestock intake (`livestock_intake_import_template.csv`)
 
@@ -26,7 +26,7 @@ Import configuration: shown as **Livestock intake** under Import from file (data
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`livestock_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
-| `fayda_id` | Farmer lookup (`livestock_farmer_lookup`) | No | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped); leave blank when the farmer has no Fayda ID |
+| `fayda_id` | Farmer lookup (`livestock_farmer_lookup`) | No | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped); leave blank when the farmer has no Fayda Alias Number |
 | `surveyor_name` | Survey personnel (`ls_survey_personnel`), shown as "DA name" | No | Text |
 | `surveyor_mobile_number` | Survey personnel (`ls_survey_personnel`), shown as "DA mobile number" | No | Text |
 | `supervisor_name` | Survey personnel (`ls_survey_personnel`) | No | Text |

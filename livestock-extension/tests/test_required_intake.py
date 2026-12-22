@@ -51,7 +51,7 @@ def section(section_id, register_id, is_list, schema):
 
 SECTIONS = [
     section("lookup", ROOT, False, {"section-title": "Farmer lookup", "panels": [{"widgets": [
-        widget("farmer_id", "Farmer ID", required=True), widget("fayda_id", "Fayda ID", required=True)]}]}),
+        widget("farmer_id", "Farmer ID", required=True), widget("fayda_id", "Fayda Alias Number", required=True)]}]}),
     section("location", ROOT, False, {"section-title": "Livestock Location", "panels": [{"widgets": [
         widget("kebele", "Kebele", required=True),
         widget("water_source", "Water Source", kind="select"),
@@ -226,7 +226,7 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
         await self.save("animals", [{"species": "CATTLE", "breed": "BORAN"}])
         message = await self.refused(self.service.finalize_submission_with_session("s1", None, "tester"))
         self.assertIn("Farmer ID: enter", message)
-        # Many farmers have no Fayda ID yet: it is never what blocks a form.
+        # Many farmers have no Fayda Alias Number yet: it is never what blocks a form.
         self.assertNotIn("Fayda", message)
         self.assertEqual(self.service.finalized, [])
 

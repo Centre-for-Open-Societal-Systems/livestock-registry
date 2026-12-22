@@ -112,7 +112,7 @@ def widget_fields(node):
 
 # Widget fields that are deliberately not columns. Each is handled in Python before the row is written.
 VIRTUAL_FIELDS = {
-    # The Farmer lookup's one Fayda ID box: field_rules.split_fayda_id stores it as fayda_fan_id or fayda_fin by
+    # The Farmer lookup's one Fayda Alias Number box: field_rules.split_fayda_id stores it as fayda_fan_id or fayda_fin by
     # length, and fayda_id_view.py adds it back to the response.
     ("Livestock", "fayda_id"),
     # Filled from the chosen species so the dialog can apply its rules; not stored.

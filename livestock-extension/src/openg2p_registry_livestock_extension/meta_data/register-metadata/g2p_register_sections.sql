@@ -725,7 +725,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget": "text",
        "widget-id": "fayda_id",
        "widget-type": "input",
-       "widget-label": "Fayda ID (FAN or FIN)",
+       "widget-label": "Fayda Alias Number (FAN or FIN)",
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "997676d3-7008-59f9-b23e-613ad79bbb08.fayda_id",

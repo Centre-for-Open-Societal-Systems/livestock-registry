@@ -148,7 +148,7 @@ def test_submit_goes_through_while_the_farmer_is_still_to_be_added(validate, mon
 
 def test_submit_stops_on_a_fayda_id_that_is_not_the_farmers(validate, monkeypatch):
     with pytest.raises(_Registry) as refused:
-        submitted(validate, monkeypatch, [good()], "The Fayda ID entered does not belong", session())
+        submitted(validate, monkeypatch, [good()], "The Fayda Alias Number entered does not belong", session())
     assert "does not belong" in refused.value.message and refused.value.code == "INVALID_REQUEST"
     assert _Base.calls == []
 

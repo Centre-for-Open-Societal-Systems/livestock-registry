@@ -244,7 +244,7 @@ def test_farmer_lookup_refuses_a_fayda_id_that_is_neither_fan_nor_fin(typed):
     problems = rules.clean_records([record])
     assert [problem.key for problem in problems] == ["validation_rule_fayda_id_format"]
     message = rules.explain(problems[0])
-    assert message == "Fayda ID (FAN or FIN): enter the 16-digit FAN or the 12-digit FIN, digits only."
+    assert message == "Fayda Alias Number (FAN or FIN): enter the 16-digit FAN or the 12-digit FIN, digits only."
     assert "fayda_fan_id" not in record and "fayda_fin" not in record
 
 
@@ -254,7 +254,7 @@ def test_farmer_lookup_takes_a_farmer_id_without_a_fayda_id(typed):
         record = {prefix + "farmer_id": "FR-0000000001", prefix + "fayda_id": typed}
         assert rules.clean_records([record]) == []
         assert prefix + "fayda_id" not in record
-        # A cleared Fayda ID clears both stored fields.
+        # A cleared Fayda Alias Number clears both stored fields.
         assert record[prefix + "fayda_fan_id"] is None and record[prefix + "fayda_fin"] is None
 
 

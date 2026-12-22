@@ -13,7 +13,7 @@ The rules follow the staff UI (ui-widgets `evaluateWidgetConditions`):
 - a list (table) section needs at least one row only when the table widget
   itself is `widget-required`; each row must carry its required columns.
 
-The Farmer lookup section (Farmer ID and one Fayda ID) keeps its own
+The Farmer lookup section (Farmer ID and one Fayda Alias Number) keeps its own
 validation (field_rules.py and the finalize check in farmer_reference/validate.py),
 so the identity fields are left to it, and the Farmer reference status is
 never asked of anyone.
@@ -28,7 +28,7 @@ MESSAGES = {
     "required_fill_in_row": "{section}, row {row}: fill in {fields}",
     "required_add_row": "{section}: add at least one row",
     "required_farmer_id": "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 digits)",
-    "required_fayda_id": "Fayda ID: enter the 16-digit FAN or the 12-digit FIN",
+    "required_fayda_id": "Fayda Alias Number: enter the 16-digit FAN or the 12-digit FIN",
 }
 
 # Widgets whose value is not a field of the section's record, or that other
@@ -305,12 +305,12 @@ def section_problems(
 
 
 def identity_problems(records: list[dict], messages: dict | None = None) -> list[str]:
-    """The Farmer ID of the form's root record; a Fayda ID is optional.
+    """The Farmer ID of the form's root record; a Fayda Alias Number is optional.
 
     The Farmer lookup section is skipped by `section_problems` (it validates
     what is typed); this is the completeness half, run when the form is
     submitted so a form without a Farmer ID never starts an approval. Many
-    farmers have no Fayda ID yet, so the stored `fayda_fan_id` / `fayda_fin`
+    farmers have no Fayda Alias Number yet, so the stored `fayda_fan_id` / `fayda_fin`
     may both be empty. Forms whose records carry none of the identity fields
     are not asked.
     """

@@ -190,7 +190,7 @@ def test_authenticated_no_match_is_distinct_from_a_trusted_reference(client):
 
 
 def test_farmer_id_alone_is_the_query_and_the_consent_subject(client):
-    # A farmer without a Fayda ID is looked up by the Farmer ID only.
+    # A farmer without a Fayda Alias Number is looked up by the Farmer ID only.
     request = client.build_request(FARMER, now=NOW)
     criteria = request["message"]["search_request"][0]["search_criteria"]
     query = criteria["query"]["value"]["expression"]["query"]

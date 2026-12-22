@@ -97,7 +97,7 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
             return
         if not _FAYDA_FAN_ID_PATTERN.match(str(value).strip()):
             validation_error(
-                "Fayda ID (FAN): enter exactly 16 digits, for example 1234567890123456"
+                "Fayda Alias Number (FAN): enter exactly 16 digits, for example 1234567890123456"
             )
 
     def _validate_mobile_number(self, record: dict, field: str) -> None:

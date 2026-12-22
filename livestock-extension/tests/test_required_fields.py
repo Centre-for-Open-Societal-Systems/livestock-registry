@@ -113,7 +113,7 @@ def test_farmer_lookup_fields_keep_their_own_validation():
     schema = single(
         "Farmer lookup",
         widget("farmer_id", "Farmer ID", required=True),
-        widget("fayda_id", "Fayda ID (FAN or FIN)", required=True),
+        widget("fayda_id", "Fayda Alias Number (FAN or FIN)", required=True),
         widget("farmer_reference_status", "Farmer reference status", required=True),
     )
     assert rf.section_problems(schema, False, [{}], {REGISTER: {}}) == []

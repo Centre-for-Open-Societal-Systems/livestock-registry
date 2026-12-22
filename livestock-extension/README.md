@@ -48,7 +48,7 @@ the Farmer and Livestock register services, e.g. `FR-1234567890`.
 
 The livestock registry only (a) checks that the farmer exists and is approved in the Farmer
 Registry and (b) links the record to that farmer by Farmer ID (`FR-` plus 10 digits); a
-Fayda ID (FIN 12 or FAN 16 digits) is optional. Validate runs the check read only; Submit runs
+Fayda Alias Number (FIN 12 or FAN 16 digits) is optional. Validate runs the check read only; Submit runs
 it again and stores the normalised IDs (`farmer_reference/validate.py`). The lookup is a
 signed, consent-carrying `POST /dci/registry/sync/search` to the Farmer Registry Partner API
 (`farmer_reference/lookup.py`); the response signature is verified against the pinned source key.

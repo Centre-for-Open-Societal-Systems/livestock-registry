@@ -1,10 +1,10 @@
 """Check the farmer named on a Livestock intake, and link the intake to it.
 
-The livestock registry (a) links the intake to its farmer by Farmer ID (the Fayda ID is optional),
+The livestock registry (a) links the intake to its farmer by Farmer ID (the Fayda Alias Number is optional),
 storing the normalized IDs at Submit, and (b) when that farmer is not in this registry's Farmer
 register yet, asks the Farmer Registry for it (request.py) and stops Submit until the answer has
 added the farmer through the platform's pipeline (docs/farmer-from-registry-search.md); with that switched
-off a farmer that is not in the register is refused, and a Fayda ID that is not the farmer's own is refused.
+off a farmer that is not in the register is refused, and a Fayda Alias Number that is not the farmer's own is refused.
 """
 from importlib import import_module
 

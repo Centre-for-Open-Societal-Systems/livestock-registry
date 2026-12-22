@@ -1,9 +1,9 @@
-"""The Livestock intake form starts with Farmer lookup: Farmer ID and an optional Fayda ID.
+"""The Livestock intake form starts with Farmer lookup: Farmer ID and an optional Fayda Alias Number.
 
 The seeded register metadata must
 leave exactly two widgets on the first section of the intake form,
 not bind the old Farmer Identity section, and stay identical on a second replay.
-Saving the section through the native intake service stores the typed Fayda ID in
+Saving the section through the native intake service stores the typed Fayda Alias Number in
 the FAN or FIN field by its length.
 """
 
@@ -89,9 +89,9 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
             fields = [w for w in widgets(section.section_ui_schema)]
             self.assertEqual([w["widget-id"] for w in fields], ["farmer_id", "fayda_id"])
             self.assertTrue(all(w["widget"] == "text" for w in fields))
-            # The Farmer ID is required; the Fayda ID is optional.
+            # The Farmer ID is required; the Fayda Alias Number is optional.
             self.assertEqual([w["widget-required"] for w in fields], [True, False])
-            self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda ID (FAN or FIN)"])
+            self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda Alias Number (FAN or FIN)"])
             self.assertNotIn("identity_verification", str(section.section_ui_schema))
 
             tab = await session.get(G2PIntakeFormUITab, "0ebdc221-187d-5df6-9dc3-c6f4c4ee160e")

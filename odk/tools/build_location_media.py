@@ -36,7 +36,7 @@ import openpyxl
 REPO = Path(__file__).resolve().parents[2]
 FORM = REPO / "odk/livestock_registry.xlsx"
 MEDIA = REPO / "odk/media"
-VERSION = "v14"
+VERSION = "v15"
 LEVELS = {"l1": "region", "l2": "zone", "l3": "woreda", "l4": "kebele"}
 PARENT = {"region": None, "zone": "region", "woreda": "zone", "kebele": "woreda"}
 LISTS = {"region": "region_odk.csv", "zone": "zone_odk.csv", "woreda": "woreda_odk.csv", "kebele": "kebele_odk.csv"}

@@ -22,7 +22,7 @@ def test_date_messages_use_the_form_date_format():
 def test_fayda_and_veterinarian_messages_name_the_labelled_field():
     shown = translations()
     assert shown["validation_fayda_fan_id"].startswith("Fayda FAN:")
-    assert "Fayda ID (FAN)" not in shown["validation_fayda_fan_id"]
+    assert "Fayda Alias Number (FAN)" not in shown["validation_fayda_fan_id"]
     assert shown["validation_veterinarian_name"].startswith("Veterinarian:")
 
 

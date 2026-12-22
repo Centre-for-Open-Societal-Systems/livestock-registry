@@ -9,7 +9,7 @@ finalize through this service.
 - save: the section being saved, merged with what the submission already
   stores for it, must have every required field. "Next" on an empty required
   section is refused, naming the fields;
-- finalize: the Farmer ID and one Fayda ID must be stored, and every section of the form must be complete, including sections
+- finalize: the Farmer ID and one Fayda Alias Number must be stored, and every section of the form must be complete, including sections
   never opened, so an incomplete submission never starts an approval.
 
 An incomplete ingestion is refused with the same readable sentence. The

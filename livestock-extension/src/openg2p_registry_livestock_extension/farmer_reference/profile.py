@@ -1,7 +1,7 @@
-"""The Farmer and Fayda ID formats the livestock registry accepts.
+"""The Farmer and Fayda Alias Number formats the livestock registry accepts.
 
 The Farmer ID (FR- plus 10 digits) links a record to its farmer. A
-Fayda ID is optional: a 12-digit FIN or a 16-digit FAN, kept apart and never converted.
+Fayda Alias Number is optional: a 12-digit FIN or a 16-digit FAN, kept apart and never converted.
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def normalize_uid(value: object) -> str:
 
 def normalize_fin(value: object) -> str:
     if not isinstance(value, str) or not re.fullmatch(r"[0-9]{12}", value.strip()):
-        raise FarmerReferenceError("FIN (Fayda ID): enter exactly 12 digits. Use the FAN field for a 16-digit FAN")
+        raise FarmerReferenceError("FIN (Fayda Alias Number): enter exactly 12 digits. Use the FAN field for a 16-digit FAN")
     return value.strip()
 
 
