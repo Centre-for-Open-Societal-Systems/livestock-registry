@@ -1876,29 +1876,62 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "registry.change_request.livestock.default": "Livestock change",
  "validation_pregnancy_confirmation_date_min": "Pregnancy confirmation date: the date is before 1900. Enter a date on or after 01/01/1900.",
  "registry.change_request.livestock-farmer.default": "Farmer reference change",
- "registry.change_request.livestock-farmer.verified-update-skips-review": "Farmer reference change (verified)"
+ "registry.change_request.livestock-farmer.verified-update-skips-review": "Farmer reference change (verified)",
+ "livestock_farmer_livestock_records_tab": "Livestock records",
+ "ls_farmer_livestock_records": "Livestock records",
+ "Record number": "Record number",
+ "Record status": "Record status",
+ "Registration date": "Registration date",
+ "Total animals": "Total animals",
+ "Active": "Active",
+ "Inactive": "Inactive",
+ "Archived": "Archived"
 }')
 ON CONFLICT ("language_id") DO UPDATE SET "language_code" = EXCLUDED."language_code", "language_label" = EXCLUDED."language_label", "language_flag_base64" = EXCLUDED."language_flag_base64", "is_default" = EXCLUDED."is_default", "core_translation" = EXCLUDED."core_translation", "domain_translation" = EXCLUDED."domain_translation"
 RETURNING core_translation, domain_translation
-), localized (language_id, language_code, language_label, record_header) AS (
+), localized (language_id, language_code, language_label, record_header,
+        records_title, record_number, registration_date, total_animals, active, inactive, archived) AS (
     VALUES
-        ('4f4ffb6a-75d1-5e85-9c7f-132977b48777', 'am', 'አማርኛ', 'የመዝገብ ሁኔታ'),
-        ('7765640b-61de-5102-a0cf-bbf906100aa9', 'om', 'Afaan Oromoo', 'Haala galmee'),
-        ('c3786ced-fb5e-5081-bd19-7ddf2fe7978f', 'ti', 'ትግርኛ', 'ኩነት መዝገብ')
+        ('4f4ffb6a-75d1-5e85-9c7f-132977b48777', 'am', 'አማርኛ', 'የመዝገብ ሁኔታ',
+            'የእንስሳት መዝገቦች', 'የመዝገብ ቁጥር', 'የምዝገባ ቀን', 'ጠቅላላ እንስሳት', 'ንቁ', 'ንቁ ያልሆነ', 'በማህደር የተቀመጠ'),
+        ('7765640b-61de-5102-a0cf-bbf906100aa9', 'om', 'Afaan Oromoo', 'Haala galmee',
+            'Galmeewwan beeyladaa', 'Lakkoofsa galmee', 'Guyyaa galmee', 'Baayʼina beeyladaa waliigalaa', 'Hojiirra kan jiru', 'Hojiirra kan hin jirre', 'Kuufame'),
+        ('c3786ced-fb5e-5081-bd19-7ddf2fe7978f', 'ti', 'ትግርኛ', 'ኩነት መዝገብ',
+            'መዝገባት እንስሳ', 'ቁጽሪ መዝገብ', 'ዕለት ምዝገባ', 'ጠቕላላ እንስሳ', 'ንጡፍ', 'ዘይንጡፍ', 'ዝተዓቀበ')
 )
--- New locales inherit English for messages outside these two headers.
--- Existing locales retain their translations and receive the two localized headers.
+-- New locales inherit English for messages not localized here.
+-- Existing locales retain their translations and receive the localized messages.
 INSERT INTO "public"."registry_languages" AS existing
     (language_id, language_code, language_label, is_default, core_translation, domain_translation)
 SELECT localized.language_id, localized.language_code, localized.language_label, FALSE,
        english.core_translation,
        english.domain_translation::jsonb || jsonb_build_object(
            'ls_farmer_record_header', localized.record_header,
-           'ls_record_header', localized.record_header
+           'ls_record_header', localized.record_header,
+           'livestock_farmer_livestock_records_tab', localized.records_title,
+           'ls_farmer_livestock_records', localized.records_title,
+           'Livestock records', localized.records_title,
+           'Record number', localized.record_number,
+           'Record status', localized.record_header,
+           'Registration date', localized.registration_date,
+           'Total animals', localized.total_animals,
+           'Active', localized.active,
+           'Inactive', localized.inactive,
+           'Archived', localized.archived
        )
 FROM english CROSS JOIN localized
 ON CONFLICT (language_code) DO UPDATE SET domain_translation =
     COALESCE(existing.domain_translation::jsonb, '{}'::jsonb) || jsonb_build_object(
         'ls_farmer_record_header', EXCLUDED.domain_translation ->> 'ls_farmer_record_header',
-        'ls_record_header', EXCLUDED.domain_translation ->> 'ls_record_header'
+        'ls_record_header', EXCLUDED.domain_translation ->> 'ls_record_header',
+        'livestock_farmer_livestock_records_tab', EXCLUDED.domain_translation ->> 'livestock_farmer_livestock_records_tab',
+        'ls_farmer_livestock_records', EXCLUDED.domain_translation ->> 'ls_farmer_livestock_records',
+        'Livestock records', EXCLUDED.domain_translation ->> 'Livestock records',
+        'Record number', EXCLUDED.domain_translation ->> 'Record number',
+        'Record status', EXCLUDED.domain_translation ->> 'Record status',
+        'Registration date', EXCLUDED.domain_translation ->> 'Registration date',
+        'Total animals', EXCLUDED.domain_translation ->> 'Total animals',
+        'Active', EXCLUDED.domain_translation ->> 'Active',
+        'Inactive', EXCLUDED.domain_translation ->> 'Inactive',
+        'Archived', EXCLUDED.domain_translation ->> 'Archived'
     );
