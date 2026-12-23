@@ -4,7 +4,7 @@ The Location sections use the native geo-hierarchy widget, which writes the
 register's geo_lowest_level_value_id and geo_code_hierarchy_json (Master Data
 geo unit ids, P-codes). geo_hierarchy.apply_hierarchy copies the chain into
 region_id / zone_id / woreda_id / kebele_id first; everything else (approver
-routing, outbreak alerts, reminders, reports, ODK) reads the names in region /
+routing, reports, ODK) reads the names in region /
 zone / woreda / kebele. sync_admin_area then fills one side from the other:
 
 - a row that carries ids (portal entry, ODK v5 forms): the names follow the ids,

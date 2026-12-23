@@ -33,8 +33,8 @@ class G2PAdminArea:
     # not nest). The Location sections' geo-hierarchy widget
     # writes the register's geo_lowest_level_value_id / geo_code_hierarchy_json;
     # these are filled from that document on save (admin_area_sync), the names
-    # above from Master Data, and the names stay what approver routing, alerts,
-    # reminders and reports read. A record whose place Master Data does not know
+    # above from Master Data, and the names stay what approver routing
+    # and reports read. A record whose place Master Data does not know
     # keeps its names with no id.
     region_id: Mapped[str] = mapped_column(String, nullable=True)
     zone_id: Mapped[str] = mapped_column(String, nullable=True)
