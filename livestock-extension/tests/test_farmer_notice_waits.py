@@ -32,6 +32,7 @@ def registry(monkeypatch, tmp_path):
                         importlib.import_module("openg2p_registry_livestock_extension"))
     from openg2p_registry_core import models as core
     from openg2p_registry_core import services as core_services
+    from openg2p_registry_core.cache import init_cache
     from openg2p_registry_core.helpers.notification import NotificationHelper
     from openg2p_registry_core.services import G2PAweIntegrationService
     from sqlalchemy import create_engine, make_url, select, text
@@ -49,6 +50,7 @@ def registry(monkeypatch, tmp_path):
     factory = importlib.import_module("openg2p_registry_core.interfaces").G2PRegisterDomainFactory
     if factory.get_component() is None:
         factory()
+    init_cache()  # as the worker's start-up does: ingest reads cached register lookups
     assert pipeline.install()
     worker = importlib.import_module("openg2p_registry_celery_worker.tasks.change_request_ingest_worker")
     monkeypatch.setattr(worker, "_process_change_request_ingest_async", worker._process_change_request_ingest_async)
