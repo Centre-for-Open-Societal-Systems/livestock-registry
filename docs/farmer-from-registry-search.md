@@ -68,9 +68,10 @@ The Farmer's profile notice (and the search answer) carry `record_status`.
   approval waits.
 * **Limit.** The status follows notices only. The Farmer Registry publishes the profile notice only when that topic
   is switched on, and sends it again only when the farmer is next approved there.
-* **Limit.** While an identity change request for the farmer is waiting, a notice is refused. The worker tries it
-  six times (about two minutes), marks it failed and does not try again, also after that request is approved or
-  rejected. The status then stays until the next notice about the farmer.
+* **Waiting.** While a change request on the farmer's identity section is pending, a notice for that farmer stays
+  `PENDING` without using up a try, and is applied after the request is approved or rejected. Only the newest notice
+  is applied; an older one is marked `FAILED` with `Replaced by a newer notice`. A newer notice without a status
+  takes the status of an older one that was never applied. Only `ACTIVE` and `INACTIVE` are taken from a notice.
 
 ## Deployed by
 

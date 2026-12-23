@@ -25,6 +25,9 @@ _logger = logging.getLogger("livestock-pipeline-change-request")
 # whatever a client put under these names in a payload is discarded.
 FARMER_REGISTRY_PARTNER = "PARTNER_FARMER_REGISTRY"
 FARMER_REGISTRY_SOURCE = "farmer-registry"
+# Only Farmer notices are classified to this section.
+IDENTITY_SECTION_ID = "livestock_farmer_identity_section_01"
+REPLACED, WAITING = "Replaced by a newer notice", "Waiting for a pending change request"
 
 
 def _take(item, key) -> None:
@@ -82,7 +85,7 @@ def _extensions():
         async def create_change_request(self, payload, session, source_partner_id=None, created_by=None,
                                         change_request_source=None):
             farmer = None
-            if getattr(payload, "section_id", None) == "livestock_farmer_identity_section_01":
+            if getattr(payload, "section_id", None) == IDENTITY_SECTION_ID:
                 models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
                 farmer = await session.get(models.G2PRegisterFarmer, payload.internal_record_id)
             for item in payload.change_payload or []:
@@ -175,6 +178,57 @@ def install_farmer_ingest() -> None:
             return match
 
     _use_in_place_of(FarmerIngestService(), G2PIngestService)
+
+
+def hold_farmer_notices() -> None:
+    """A Farmer notice waits while a change request for the farmer is pending, and only the newest one is applied.
+
+    The platform counts a refused notice as a failed try and gives it up after a few, and it has no hook before
+    a notice is worked. Remove this when the platform keeps a refused notice and applies notices in order."""
+    from openg2p_registry_core import models as core
+    from sqlalchemy import select
+
+    # By name: the tasks package exports the Celery task under the module's name.
+    worker = importlib.import_module("openg2p_registry_celery_worker.tasks.change_request_ingest_worker")
+    process = worker._process_change_request_ingest_async
+    Notice, Raw, Request = core.IncomingClassifiedData, core.IncomingRawData, core.G2PRegisterChangeRequest
+
+    async def held(ingest_id):
+        async with worker._session_maker() as session, session.begin():
+            notice = await session.get(Notice, ingest_id)
+            if notice and notice.section_id == IDENTITY_SECTION_ID:
+                received = (await session.get(Raw, ingest_id)).receipt_date_time
+                same = select(Notice).join(Raw, Raw.ingest_id == Notice.ingest_id).where(
+                    Notice.internal_record_id == notice.internal_record_id, Notice.section_id == notice.section_id)
+                if await session.scalar(same.where(Raw.receipt_date_time > received, Notice.ingestion_status != "FAILED",
+                                                   Notice.transformation_status != "FAILED").limit(1)):
+                    notice.ingestion_status, notice.ingestion_latest_error_code = "FAILED", REPLACED
+                    return
+                if await session.scalar(select(Request.change_request_id).where(
+                        Request.internal_record_id == notice.internal_record_id,
+                        Request.section_id == notice.section_id, Request.approval_status == "PENDING").limit(1)):
+                    if notice.ingestion_latest_error_code != WAITING:
+                        _logger.info("Notice %s waits for the pending change request", ingest_id)
+                    notice.ingestion_status, notice.ingestion_latest_error_code = "PENDING", WAITING
+                    return
+                data = await session.get(core.IncomingEnrichedTransformedData, ingest_id)
+                row = data.transformed_data_json["ls_farmer_identity"][0]
+                # A notice without a status takes it from an older one that was never applied.
+                older = same.where(Raw.receipt_date_time < received, Notice.transformation_status == "PROCESSED")
+                for earlier in [] if "record_status" in row else await session.scalars(
+                        older.order_by(Raw.receipt_date_time.desc())):
+                    if earlier.ingestion_status == "PROCESSED":
+                        break
+                    found = await session.get(core.IncomingEnrichedTransformedData, earlier.ingest_id)
+                    status = {key: value for key, value in found.transformed_data_json["ls_farmer_identity"][0].items()
+                              if key.startswith("record_status")}
+                    if status:
+                        data.transformed_data_json = {**data.transformed_data_json,
+                                                      "ls_farmer_identity": [{**row, **status}]}
+                        break
+        await process(ingest_id)
+
+    worker._process_change_request_ingest_async = held
 
 
 def protect_approval_facts() -> bool:

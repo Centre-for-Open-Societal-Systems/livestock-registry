@@ -178,34 +178,10 @@ def test_only_the_identity_section_is_bound_to_a_policy():
     assert [r["section_id"] for r in rows("g2p_registry_awe_policy_configurations") if r["section_id"]] == [IDENTITY]
 
 
-def test_a_notice_refused_while_a_change_is_pending_is_given_up(monkeypatch):
-    """The platform's own failure handling: the notice is not held until the pending change is decided."""
-    monkeypatch.setitem(sys.modules, "openg2p_registry_extensions",
-                        importlib.import_module("openg2p_registry_livestock_extension"))
-    ingest = pytest.importorskip("openg2p_registry_celery_worker.tasks.change_request_ingest_worker")
-    row = SimpleNamespace(ingestion_number_of_attempts=0, ingestion_status="PROCESSING")
-
-    class Failing:
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            return None
-
-        async def get(self, model, key):
-            return row
-
-        def add(self, item):
-            pass
-
-        async def commit(self):
-            pass
-
-    tries = 0
-    while row.ingestion_status != "FAILED":
-        run(ingest._mark_change_request_ingest_failure("i", "A pending change request already exists", Failing))
-        tries += 1
-    assert tries == 6  # the beat takes only PENDING rows, so nothing tries it again
+@pytest.mark.parametrize("status", ["ARCHIVED", "DECEASED", None])
+def test_the_notice_template_sends_only_active_and_inactive(status):
+    row = render(record_status=status, record_status_reason="Gone")
+    assert "record_status" not in row and "record_status_reason" not in row
 
 
 # ── A farmer who is not here ────────────────────────────────────────────────

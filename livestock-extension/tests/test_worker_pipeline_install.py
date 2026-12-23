@@ -9,7 +9,7 @@ pytest.importorskip("openg2p_registry_core")
 
 PACKAGE = "openg2p_registry_livestock_extension"
 SCRIPT = f"""
-import importlib, sys
+import importlib.util, sys
 sys.modules['openg2p_registry_extensions'] = importlib.import_module('{PACKAGE}')
 importlib.import_module('{PACKAGE}.intake_worker')
 from openg2p_registry_core.services import G2PChangeRequestSectionPayloadService
@@ -18,6 +18,9 @@ assert type(G2PChangeRequestWorkerService.get_component()).__name__ == 'Pipeline
 assert G2PChangeRequestSectionPayloadService.get_component() is not None
 from openg2p_registry_core.services import G2PIngestService
 assert type(G2PIngestService.get_component()).__name__ == 'FarmerIngestService'
+if importlib.util.find_spec('openg2p_registry_celery_worker'):
+    worker = importlib.import_module('openg2p_registry_celery_worker.tasks.change_request_ingest_worker')
+    assert worker._process_change_request_ingest_async.__name__ == 'held'
 """
 
 
