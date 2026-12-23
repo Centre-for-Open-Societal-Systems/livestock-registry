@@ -86,7 +86,7 @@ with `code_challenge_method=S256`.
 
 ## Known gaps on dev, not addressed here
 
-* **MinIO is not reachable from a browser.** `global.minioHost` points at the
+* **MinIO is not reachable from a browser.** `global.s3ServiceName` points at the
   in-cluster Service so that db-seed can upload at all; the external host
   presents the box's self-signed CA, which the seed's S3 client rejects. The
   registry hands out pre-signed URLs built from that host, so document and

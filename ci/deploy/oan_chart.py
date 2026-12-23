@@ -72,13 +72,15 @@ def verify(path, pin):
         info = read("Chart.yaml")
         if info["name"] != pin["name"] or info["version"] != pin["version"]:
             raise ValueError("Wrong central chart name/version")
-        if pin.get("platformVersion"):
+        # The pinned archive may trail the platform being built: its chart is published only after that build.
+        platform = pin.get("archivePlatformVersion") or pin.get("platformVersion")
+        if platform:
             dependency = {"alias":"registry","name":"openg2p-registry", "repository":"https://openg2p.github.io/openg2p-helm",
-                          "version":pin["platformVersion"]}
-            if info.get("dependencies") != [dependency] or info.get("appVersion") != pin["platformVersion"]:
+                          "version":platform}
+            if info.get("dependencies") != [dependency] or info.get("appVersion") != platform:
                 raise ValueError("Central chart/platform pin mismatch")
             child = read("charts/openg2p-registry/Chart.yaml")
-            if child["name"] != dependency["name"] or child["version"] != pin["platformVersion"]:
+            if child["name"] != dependency["name"] or child["version"] != platform:
                 raise ValueError("Wrong packaged native platform")
             if not pin["promotionReady"]:
                 member = archive.extractfile(pin["name"] + "/templates/refactor-promotion-gate.yaml")
@@ -275,7 +277,10 @@ def main():
         pin = validate_pin(profiles()[args.role])
     if args.action=="url": print(url(pin))
     elif args.action=="verify": verify(args.argument,pin); print("PASS: central chart checksum, identity and native platform")
-    elif args.action=="fetch": print(fetch(pin,args.argument))
+    elif args.action=="fetch":
+        if pin.get("archivePlatformVersion"):
+            raise ValueError("The pinned central chart is still on platform %s: deploy the chart this build packaged, or move the pin" % pin["archivePlatformVersion"])
+        print(fetch(pin,args.argument))
     elif args.action=="values": print(fetch_values(pin,args.argument))
     elif args.action=="prefetch":
         fetch(pin,CENTRAL_CACHE / pin['sha256'])

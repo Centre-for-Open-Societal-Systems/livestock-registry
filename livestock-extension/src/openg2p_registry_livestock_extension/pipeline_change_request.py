@@ -1,6 +1,6 @@
 """Make a change request raised by the ingestion pipeline go through approval.
 
-The platform's Celery worker (registry-platform 1.2.2-rc.625), when it turns an UPDATE from the pipeline into
+The platform's Celery worker (registry-platform 1.3.2), when it turns an UPDATE from the pipeline into
 a change request, has two gaps that this module closes for the Celery worker only:
 
 * it never creates the section payload validator that creating the request calls, so every pipeline
@@ -61,7 +61,7 @@ def _use_in_place_of(extension, base) -> None:
 
 
 def _extensions():
-    """The two component classes, built when the platform is there (a no-op on a platform without them)."""
+    """The two component classes, built when the platform is there (a no-op without them)."""
     from openg2p_registry_core.services import G2PAweIntegrationService
     from openg2p_registry_core.services.change_request_payload_utils import domain_fields_from_change_payload
     from openg2p_registry_core.services.g2p_change_request_worker_service import G2PChangeRequestWorkerService
@@ -113,7 +113,7 @@ def _extensions():
 
 
 def install_farmer_ingest() -> None:
-    """A Farmer notice delivered again is stored once: the platform indexes the message ID and never looks it up."""
+    """A repeated Farmer notice is stored once: the platform indexes the message ID and never looks it up."""
     from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
     from openg2p_registry_core.models import DataModel, IncomingRawData, IncomingRawDataPayload
     from openg2p_registry_core.services import G2PIngestService
@@ -131,15 +131,17 @@ def install_farmer_ingest() -> None:
 
     class FarmerIngestService(G2PIngestService):
         async def ingest_data(self, *args, **kwargs):
+            # As on 1.2.2: a signature is required here but not verified. The one platform switch also verifies the
+            # DCI search, which stays on. Remove this line to verify partner messages too.
+            kwargs["verify_signature"] = False
             try:
                 return await super().ingest_data(*args, **kwargs)
             except RepeatedDelivery as delivery:
                 return delivery.result
 
-        # Overrides a private platform method because the platform has no hook between receiving a
-        # message and storing it. Remove this when the platform ignores a repeated message ID itself.
-        async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
-            match = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
+        # A private method: the platform has no hook here. Remove when it ignores a repeated message ID itself.
+        async def _match_model_signature_pattern(self, data_model_id, ingest_data, session, **_):
+            match = await super()._match_model_signature_pattern(data_model_id, ingest_data, session, require_signature=True)
             model = await session.get(DataModel, data_model_id)
             partner, _, notice, key_path = match
             if model.data_model_mnemonic != "FARMER_REGISTRY_FARMER_PROFILE_V1" or key_path.is_list:
@@ -154,8 +156,7 @@ def install_farmer_ingest() -> None:
             if len(set(named)) != 1 or not isinstance(message_id, str) or not message_id.strip():
                 refuse("The Farmer notice must have an event ID and matching Farmer IDs.")
 
-            # The platform uses this same transaction to insert and commit the raw row.
-            # Concurrent deliveries wait here, then see the committed original.
+            # The raw row is inserted in this transaction: concurrent deliveries wait here, then see the original.
             lock_key = f"farmer-ingest:{partner.partner_id}:{data_model_id}:{message_id}"
             await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0))))
             earlier = await session.scalar(
@@ -173,10 +174,9 @@ def install_farmer_ingest() -> None:
                 .limit(1)
             )
             if earlier is not None:
-                template_store_id = None
-                if model.response_template_document_id:
-                    template_store_id = await G2PTemplateService.get_component().resolve_template_store_id(
-                        session, model.response_template_document_id)
+                document_id, template_store_id = model.response_template_document_id, None
+                if document_id:
+                    template_store_id = await G2PTemplateService.get_component().resolve_template_store_id(session, document_id)
                 raise RepeatedDelivery(earlier, template_store_id)
             return match
 

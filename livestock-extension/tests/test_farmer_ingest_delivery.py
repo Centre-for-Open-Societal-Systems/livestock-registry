@@ -39,7 +39,7 @@ def service_and_session(monkeypatch, model=PROFILE, previous=None):
     component_registry[:] = saved
     partner = SimpleNamespace(partner_id="registered-sender")
     match = partner, "signature", {}, SimpleNamespace(is_list=False)
-    async def match_signature(self, model_id, raw, session):
+    async def match_signature(self, model_id, raw, session, require_signature=True):
         if model == PROFILE:
             return partner, "signature", raw["body"]["message"]["payload"], match[3]
         return match
@@ -60,7 +60,7 @@ def test_profile_redelivery_uses_event_id_and_returns_original_receipt(monkeypat
     service, session, _ = service_and_session(monkeypatch, previous="original-correlation")
     raw = delivery("approval-1", envelope_id="replacement-envelope")
 
-    async def platform_ingest(self, *args):
+    async def platform_ingest(self, *args, **kwargs):
         await self._match_model_signature_pattern("profile-model", raw, session)
         pytest.fail("A replay may not reach the platform insert")
 

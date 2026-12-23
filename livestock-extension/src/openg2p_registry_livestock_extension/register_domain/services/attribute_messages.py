@@ -87,12 +87,8 @@ async def _lists_for(message: str) -> dict[str, dict[str, str]]:
         attribute = match.group(3)
         if attribute in lists:
             continue
-        rows = await master_data_lists.get_values(attribute)
-        lists[attribute] = {
-            str(r.get("value_id") or r.get("value_code")): str(r.get("value_display") or "")
-            for r in rows
-            if r.get("value_display")
-        }
+        values = await master_data_lists.get_list(attribute) or {}
+        lists[attribute] = {code: str(value["display"]) for code, value in values.items() if value.get("display")}
     return lists
 
 

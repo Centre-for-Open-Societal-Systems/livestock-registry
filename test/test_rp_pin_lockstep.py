@@ -20,7 +20,8 @@ def test_rp_pin_is_in_lockstep():
 # The files that name the platform version outside the chart: what CI runs (the pipelines, the test image, the
 # refactor checks and probes) and the images. scripts/bump-rp-version.sh moves every copy in these files.
 PLATFORM_FILES=('Jenkinsfile','ci/pipelines/*.groovy','ci/refactor/*','docker/*/Dockerfile')
-VERSION=re.compile(r'\b\d+\.\d+\.\d+-rc\.\d+\b')
+# A release (1.3.2) or a candidate, wherever these files name the platform.
+VERSION=re.compile(r'''(?:RP_VERSION\s*=\s*'?|openg2p-registry-[a-z-]+:|native_platform":"|pins != \{")(\d+\.\d+\.\d+(?:-rc\.\d+)?)''')
 
 def platform_copies(root):
     """{file: platform versions it names} for every file in PLATFORM_FILES."""
@@ -44,9 +45,9 @@ def test_bump_moves_every_copy_to_the_pin(tmp_path):
         shutil.copy(ROOT/name,tmp_path/name)
     profile=tmp_path/'ci/deploy/oan-chart.json'
     pins=json.loads(profile.read_text())
-    pins['registry']['platformVersion']='1.2.2-rc.700'
+    pins['registry']['platformVersion']='1.9.0'
     profile.write_text(json.dumps(pins))
     subprocess.run(['bash','scripts/bump-rp-version.sh'],cwd=tmp_path,check=True,capture_output=True)
     copies=platform_copies(tmp_path)
-    assert {name:sorted(versions) for name,versions in copies.items() if versions-{'1.2.2-rc.700'}}=={}
-    assert copies['ci/pipelines/dev.groovy']=={'1.2.2-rc.700'}
+    assert {name:sorted(versions) for name,versions in copies.items() if versions-{'1.9.0'}}=={}
+    assert copies['ci/pipelines/dev.groovy']=={'1.9.0'}

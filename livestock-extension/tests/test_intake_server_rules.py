@@ -110,9 +110,9 @@ def test_the_installed_validator_rewords_what_core_refuses(monkeypatch):
     )
 
     async def values(attribute):
-        return [{"value_id": code, "value_display": label} for code, label in SPECIES.items()]
+        return {code: {"value_code": code, "display": label} for code, label in SPECIES.items()}
 
-    monkeypatch.setattr(master_data_lists, "get_values", values)
+    monkeypatch.setattr(master_data_lists, "get_list", values)
     monkeypatch.setattr(rules, "_translations", AsyncMock(return_value={}))
     validator = messages.install_attribute_messages()
     field_map = {"species": "LIVESTOCK_SPECIES"}

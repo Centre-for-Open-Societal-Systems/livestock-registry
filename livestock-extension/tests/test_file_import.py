@@ -59,30 +59,19 @@ def render(row, template=TEMPLATE, undefined=Undefined):
 
 
 def test_lekatit_import_validates_against_current_master_data(monkeypatch):
-    lists = importlib.import_module(PACKAGE + '.master_data_lists')
     services = importlib.import_module(PACKAGE + '.register_domain.services')
     location = importlib.import_module(PACKAGE + '.register_domain.services.admin_area_sync')
     validation = importlib.import_module(PACKAGE + '.register_domain.services.domain_validation_utils')
 
-    class MasterData:
-        async def _load_geo_index(self):
-            return {
-                '10107101005': {
-                    'level_value_id': '10107101005',
-                    'level_mnemonic': 'kebele',
-                    'level_value_mnemonic': 'Lekatit',
-                    'parent_level_value_id': 'ET010108',
-                },
-                'ET010108': {'level_value_id': 'ET010108', 'level_mnemonic': 'woreda'},
-            }
+    from catalogue_master_data import master_data
 
-    monkeypatch.setattr(lists, '_client', MasterData)
+    master_data(monkeypatch, geography={'ET010108': ('woreda', 'Woreda', None),
+                                        '10107101005': ('kebele', 'Lekatit', 'ET010108')})
     service = services.G2PRegisterDomainServiceLivestock()
     source = {**BASE, 'region': 'ET01', 'zone': 'ET0101', 'woreda': 'ET010108'}
     current = render({**source, 'kebele': '10107101005'})['ls_livestock_location']
     assert current[0]['geo_lowest_level_value_id'] == '10107101005'
     asyncio.run(service.validate_domain_attributes(current))
-    monkeypatch.setattr(lists, '_geo_label_cache', {})
     row = SimpleNamespace(region=None, zone=None, woreda=None, kebele=None, **current[0])
     asyncio.run(location.sync_admin_area(row))
     assert row.kebele == 'Lekatit'

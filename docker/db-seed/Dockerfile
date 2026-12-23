@@ -1,5 +1,5 @@
 # Native seeding machinery; no database imports, worker or bundle patches.
-ARG RP_VERSION=1.2.2-rc.625
+ARG RP_VERSION=1.3.2
 FROM openg2p/openg2p-registry-db-seed:${RP_VERSION}
 RUN rm -rf /seed/meta_data/* /seed/awe_meta_data/* /seed/templates/* /seed/seed-data/*
 COPY livestock-extension/src/openg2p_registry_livestock_extension/meta_data/ /seed/meta_data/
@@ -42,4 +42,7 @@ COPY livestock-extension/src/openg2p_registry_livestock_extension/ingestion_pipe
 # which inserts the row with the factory theme) and points that row at oan_theme;
 # the factory theme row stays as seeded (DO NOTHING).
 RUN mkdir -p /seed/meta_data/registry-configurations  && python3 /openg2p-data/scripts/themes/build_theme_sql.py livestock > /seed/meta_data/registry-configurations/registry_themes_oan.sql
+# Seed the registry's approval policies on every run, sample data or not: the platform otherwise
+# loads them only with LOAD_SAMPLE_DATA.
+ENV LOAD_AWE_POLICIES=true
 ENTRYPOINT ["/seed/entrypoint.sh"]

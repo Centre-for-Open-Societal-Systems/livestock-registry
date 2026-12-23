@@ -15,6 +15,7 @@ python3 - "$version" <<'PY'
 from pathlib import Path
 import re,sys
 version=sys.argv[1]
+old=re.search(r'^ARG RP_VERSION=(\S+)',Path('docker/staff-api/Dockerfile').read_text(encoding='utf-8'),re.M)[1]
 # Every platform version these files name: the Dockerfiles' ARG RP_VERSION, the RP_VERSION in dev.groovy, the
 # openg2p/openg2p-registry-* image tags the pipeline and the test image run, and the refactor checks and probes.
 # test/test_rp_pin_lockstep.py (PLATFORM_FILES) checks the same files.
@@ -22,6 +23,6 @@ for pattern in ('Jenkinsfile','ci/pipelines/*.groovy','ci/refactor/*','docker/*/
     for path in sorted(Path('.').glob(pattern)):
         if path.is_file():
             body=path.read_text(encoding='utf-8')
-            path.write_text(re.sub(r'\b\d+\.\d+\.\d+-rc\.\d+\b',version,body),encoding='utf-8')
+            path.write_text(re.sub(r'(?<![\w.-])'+re.escape(old)+r'(?!\.?\w|-)',version,body),encoding='utf-8')
 PY
 echo "Images aligned to central platform $version; review the diff before committing."
