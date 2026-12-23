@@ -16,6 +16,8 @@
     {%- if name == "mobile_number" and value is string and value|length == 9 and value[0] in "79" and value.isdigit() -%}{%- set value = "0" ~ value -%}{%- endif -%}
     {%- if value is defined and value is not none and value != "" and value != [] -%}{%- set _ = row.update({name: value}) -%}{%- endif -%}
   {%- endfor -%}
+  {#- With a status, an absent reason is sent empty, so that reactivation clears the old one. -#}
+  {%- if "record_status" in row -%}{%- set _ = row.update({"record_status_reason": r.record_status_reason or none}) -%}{%- endif -%}
   {%- set _ = out.update({section: [row]}) -%}
 {%- endfor -%}
 {{ out | tojson }}

@@ -65,9 +65,8 @@ def test_seeded_rows_name_the_template_the_form_the_policies_and_one_binding_per
     for key in ("registry.intake_form.livestock-farmer.auto-approve",
                 "registry.change_request.livestock-farmer.verified-update-skips-review"):
         assert key in keys and key in approvals
-    # Only the identity and record status sections have their own binding; the Farmer register's stays REGISTER-wide.
-    assert {r["section_id"] for r in bindings if r["policy_scope"] == "SECTION"} == {
-        "livestock_farmer_identity_section_01", "livestock_farmer_record_header"}
+    # Only the identity section has its own binding; the Farmer register's stays REGISTER-wide.
+    assert [r["section_id"] for r in bindings if r["policy_scope"] == "SECTION"] == ["livestock_farmer_identity_section_01"]
     assert "$.body.message.payload.farmer_id" in str(rows("incoming_model_register_semantic_patterns"))
     profile = [r for r in rows("incoming_model_semantic_patterns") if r["register_id"] == register]
     assert {r["raw_payload_enricher_class"] for r in profile} == {"G2PFarmerEnricherService"}

@@ -1,11 +1,14 @@
 """A farmer's Active or Inactive status follows the Farmer Registry, and an inactive farmer gets nothing new."""
 import asyncio
 import importlib
+import json
 import sys
 from datetime import datetime
+from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
+from jinja2 import Environment
 from seed_rows import rows
 from sqlalchemy import column, table
 
@@ -49,116 +52,160 @@ def models(monkeypatch):
     return module
 
 
-# ── The notice raises a change request on the record status section ─────────
+# ── The status goes in the identity change request ──────────────────────────
 
 class Session:
-    def __init__(self, farmer=None, pending=None):
-        self.farmer, self.pending = farmer, pending
+    def __init__(self, farmer):
+        self.farmer = farmer
 
     async def get(self, model, key):
         return self.farmer
 
-    async def scalar(self, statement):
-        return self.pending
 
-
-def local_farmer_row(status):
-    return SimpleNamespace(internal_record_id="f-1", record_status=status, farmer_id=FARMER, first_name="Abebe")
+def local_farmer_row(status, reason=None):
+    return SimpleNamespace(internal_record_id="f-1", record_status=status, record_status_reason=reason,
+                           farmer_id=FARMER, first_name="Abebe")
 
 
 @pytest.fixture
 def worker(monkeypatch):
     base_aware, _, base_worker, worker_class = pipeline._extensions()
-    made, started = [], []
+    made = []
 
     async def create(self, payload, session, source_partner_id=None, created_by=None, change_request_source=None):
         made.append(payload)
         return SimpleNamespace(change_request_id=payload.section_id, source_partner_id=source_partner_id)
 
-    async def start(change_request, *args, **kwargs):
-        started.append(args[0].change_request_id)
+    async def start(*args, **kwargs):
+        return None
 
     monkeypatch.setattr(base_worker, "create_change_request", create)
-    monkeypatch.setattr(base_aware, "get_component", classmethod(lambda cls: SimpleNamespace(
-        start_change_request_workflow=lambda session, cr, *a, **k: start(None, cr))))
-    return SimpleNamespace(service=object.__new__(worker_class), made=made, started=started)
+    monkeypatch.setattr(base_aware, "get_component",
+                        classmethod(lambda cls: SimpleNamespace(start_change_request_workflow=start)))
+    return SimpleNamespace(service=object.__new__(worker_class), made=made)
 
 
-def notice(status, first_name="Abebe"):
-    item = ChangePayload(edit_action="UPDATE", internal_record_id="f-1", functional_record_id=FARMER,
-                         farmer_id=FARMER, first_name=first_name, record_status=status,
-                         record_status_reason="Moved away" if status == "INACTIVE" else None)
-    return ChangeRequestRequestPayload(
+def render(**profile):
+    text = (Path(search.__file__).parents[2] / "templates" / "livestock_farmer_search_response_intake.j2").read_text(
+        encoding="utf-8")
+    out = Environment().from_string(text).render(
+        expanded={"farmer_reference": {"farmer_id": FARMER, "first_name": "Abebe", **profile}})
+    row, = json.loads(out)["ls_farmer_identity"]
+    return row
+
+
+def deliver(worker, farmer, **profile):
+    """The notice through the Farmer template and the worker; returns the identity change it asks approval for."""
+    item = ChangePayload(edit_action="UPDATE", internal_record_id="f-1", **render(**profile))
+    payload = ChangeRequestRequestPayload(
         register_id=FARMER_REGISTER, register_mnemonic="Farmer", tab_id="livestock_farmer_tab",
-        section_id=IDENTITY, section_register_id=FARMER_REGISTER, internal_record_id="f-1",
-        change_payload=[item])
+        section_id=IDENTITY, section_register_id=FARMER_REGISTER, internal_record_id="f-1", change_payload=[item])
+    run(worker.service.create_change_request(payload, Session(farmer), "PARTNER_FARMER_REGISTRY", "system"))
+    request = worker.made[-1]
+    assert request.section_id == IDENTITY
+    change, = request.change_payload
+    return change.model_dump(exclude_unset=True)
 
 
-def deliver(worker, payload, session):
-    return run(worker.service.create_change_request(payload, session, "PARTNER_FARMER_REGISTRY", "system"))
+def approve(farmer, change, monkeypatch):
+    """The platform's own copy of an approved change to the register row."""
+    from openg2p_registry_core.services import G2PRegisterChangeRequestService
+
+    monkeypatch.setitem(sys.modules, "openg2p_registry_extensions",
+                        importlib.import_module("openg2p_registry_livestock_extension"))
+    models = importlib.import_module("openg2p_registry_livestock_extension.register_domain.models")
+    object.__new__(G2PRegisterChangeRequestService)._update_existing_record(
+        farmer, dict(change), change, models.G2PRegisterFarmer)
 
 
-def fields(payload):
-    item, = payload.change_payload
-    return item.model_dump(exclude_none=True)
+def test_deactivate_then_reactivate_and_the_reason_is_cleared(worker, monkeypatch):
+    farmer = local_farmer_row("ACTIVE")
+    approve(farmer, deliver(worker, farmer, record_status="INACTIVE", record_status_reason="Moved away"), monkeypatch)
+    assert (farmer.record_status, farmer.record_status_reason) == ("INACTIVE", "Moved away")
+    approve(farmer, deliver(worker, farmer, record_status="ACTIVE"), monkeypatch)
+    assert (farmer.record_status, farmer.record_status_reason) == ("ACTIVE", None)
+    assert [r.section_id for r in worker.made] == [IDENTITY, IDENTITY]
 
 
-@pytest.mark.parametrize("before,after", [("ACTIVE", "INACTIVE"), ("INACTIVE", "ACTIVE")])
-def test_a_changed_status_is_asked_for_on_the_status_section_only(worker, before, after):
-    result = deliver(worker, notice(after), Session(local_farmer_row(before)))
-    request, = worker.made
-    assert (request.section_id, request.tab_id, request.internal_record_id) == (STATUS, "livestock_farmer_tab", "f-1")
-    assert fields(request)["record_status"] == after
-    assert result.change_request_id == STATUS and worker.started == [STATUS]
+def test_the_same_notice_twice_leaves_the_farmer_the_same(worker, monkeypatch):
+    farmer = local_farmer_row("ACTIVE")
+    for _ in range(2):
+        approve(farmer, deliver(worker, farmer, record_status="INACTIVE"), monkeypatch)
+        assert (farmer.record_status, farmer.record_status_reason) == ("INACTIVE", None)
 
 
-def test_the_reason_is_carried(worker):
-    deliver(worker, notice("INACTIVE"), Session(local_farmer_row("ACTIVE")))
-    assert fields(worker.made[0])["record_status_reason"] == "Moved away"
+@pytest.mark.parametrize("status", ["ACTIVE", "INACTIVE"])
+def test_an_archived_farmer_stays_archived(worker, monkeypatch, status):
+    farmer = local_farmer_row("ARCHIVED", "Left the programme")
+    change = deliver(worker, farmer, record_status=status)
+    assert "record_status" not in change and "record_status_reason" not in change
+    assert change["first_name"] == "Abebe"
+    approve(farmer, change, monkeypatch)
+    assert (farmer.record_status, farmer.record_status_reason) == ("ARCHIVED", "Left the programme")
 
 
-def test_a_change_of_status_and_identity_raises_both_and_identity_carries_no_status(worker):
-    result = deliver(worker, notice("INACTIVE", first_name="Abeba"), Session(local_farmer_row("ACTIVE")))
-    assert [r.section_id for r in worker.made] == [IDENTITY, STATUS]
-    assert "record_status" not in fields(worker.made[0]) and "record_status_reason" not in fields(worker.made[0])
-    assert result.change_request_id == IDENTITY and worker.started == [IDENTITY, STATUS]
+def test_a_notice_without_a_status_touches_neither_status_nor_reason(worker):
+    change = deliver(worker, local_farmer_row("ACTIVE"))
+    assert "record_status" not in change and "record_status_reason" not in change
 
 
-def test_the_same_status_again_raises_no_status_request(worker):
-    deliver(worker, notice("INACTIVE"), Session(local_farmer_row("INACTIVE")))
-    assert [r.section_id for r in worker.made] == [IDENTITY]
+def identity_widgets():
+    def walk(node):
+        if isinstance(node, list):
+            for child in node:
+                yield from walk(child)
+        elif isinstance(node, dict):
+            if "widget" in node:
+                yield node
+            for key in ("panels", "widgets"):
+                yield from walk(node.get(key, []))
+
+    section, = [r for r in rows("g2p_register_sections") if r["section_id"] == IDENTITY]
+    return {w["widget-data-path"].rsplit(".", 1)[-1]: w
+            for w in walk(json.loads(section["section_ui_schema"])["panels"])}
 
 
-def test_a_second_notice_while_the_status_request_waits_raises_nothing(worker):
-    pending = SimpleNamespace(change_request_id="waiting")
-    result = deliver(worker, notice("INACTIVE"), Session(local_farmer_row("ACTIVE"), pending))
-    assert worker.made == [] and result is pending
+@pytest.mark.parametrize("field", ["record_status", "record_status_reason"])
+def test_the_identity_section_shows_the_status_read_only_with_a_translated_label(field):
+    widget = identity_widgets()[field]
+    assert widget["widget-readonly"] is True
+    translations = (Path(search.__file__).parents[2] / "meta_data" / "registry-configurations"
+                    / "registry_languages.sql").read_text(encoding="utf-8")
+    assert f'"{widget["widget-label"]}":' in translations
 
 
-@pytest.mark.parametrize("farmer", [None, local_farmer_row("ARCHIVED")])
-def test_an_unknown_or_archived_farmer_gets_no_status_request(worker, farmer):
-    deliver(worker, notice("INACTIVE"), Session(farmer))
-    assert [r.section_id for r in worker.made] == [IDENTITY]
+def test_only_the_identity_section_is_bound_to_a_policy():
+    assert [r["section_id"] for r in rows("g2p_registry_awe_policy_configurations") if r["section_id"]] == [IDENTITY]
 
 
-def test_the_notice_template_carries_the_status():
-    from jinja2 import Environment
-    from pathlib import Path
-    import json
+def test_a_notice_refused_while_a_change_is_pending_is_given_up(monkeypatch):
+    """The platform's own failure handling: the notice is not held until the pending change is decided."""
+    monkeypatch.setitem(sys.modules, "openg2p_registry_extensions",
+                        importlib.import_module("openg2p_registry_livestock_extension"))
+    ingest = pytest.importorskip("openg2p_registry_celery_worker.tasks.change_request_ingest_worker")
+    row = SimpleNamespace(ingestion_number_of_attempts=0, ingestion_status="PROCESSING")
 
-    text = (Path(search.__file__).parents[2] / "templates" / "livestock_farmer_search_response_intake.j2").read_text()
-    out = json.loads(Environment().from_string(text).render(expanded={"farmer_reference": {
-        "farmer_id": FARMER, "record_status": "INACTIVE", "record_status_reason": "Moved away"}}))
-    row, = out["ls_farmer_identity"]
-    assert (row["record_status"], row["record_status_reason"]) == ("INACTIVE", "Moved away")
+    class Failing:
+        async def __aenter__(self):
+            return self
 
+        async def __aexit__(self, *args):
+            return None
 
-def test_the_status_section_has_the_identity_sections_approval_policy_and_its_tab():
-    bound = {r["section_id"]: r for r in rows("g2p_registry_awe_policy_configurations") if r["section_id"]}
-    assert bound[STATUS]["policy_key"] == bound[IDENTITY]["policy_key"]
-    assert bound[STATUS]["context_field_names"] == bound[IDENTITY]["context_field_names"]
-    assert [r["tab_id"] for r in rows("g2p_register_ui_tab_sections") if r["section_id"] == STATUS] \
-        == ["livestock_farmer_tab"]
+        async def get(self, model, key):
+            return row
+
+        def add(self, item):
+            pass
+
+        async def commit(self):
+            pass
+
+    tries = 0
+    while row.ingestion_status != "FAILED":
+        run(ingest._mark_change_request_ingest_failure("i", "A pending change request already exists", Failing))
+        tries += 1
+    assert tries == 6  # the beat takes only PENDING rows, so nothing tries it again
 
 
 # ── A farmer who is not here ────────────────────────────────────────────────
@@ -305,7 +352,8 @@ def test_other_changes_are_left_alone(monkeypatch, status, action, register):
     ("INACTIVE", None, "Farmer inactive in the Farmer Registry"),
     ("ACTIVE", "Farmer inactive in the Farmer Registry", None),
     ("ACTIVE", "Manual note", "Manual note")])
-def test_approving_the_status_marks_the_farmers_records(monkeypatch, status, before, after):
+@pytest.mark.parametrize("section_id", [IDENTITY, STATUS])
+def test_approving_the_status_marks_the_farmers_records(monkeypatch, section_id, status, before, after):
     from openg2p_registry_livestock_extension.register_domain.services import (
         g2p_register_domain_service_farmer as farmers,
     )
@@ -323,6 +371,6 @@ def test_approving_the_status_marks_the_farmers_records(monkeypatch, status, bef
         return None
 
     monkeypatch.setattr(farmers, "sync_admin_area", sync)
-    change = SimpleNamespace(section_register_id=FARMER_REGISTER, section_id=STATUS, internal_record_id="f-1")
+    change = SimpleNamespace(section_register_id=FARMER_REGISTER, section_id=section_id, internal_record_id="f-1")
     run(object.__new__(farmers.G2PRegisterDomainServiceFarmer).post_approve(change, SimpleNamespace(execute=execute)))
     assert record.record_status_reason == after

@@ -2080,6 +2080,24 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-required": false,
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.fayda_fin"
+      },
+      {
+       "widget": "display",
+       "widget-id": "farmer_record_status",
+       "widget-type": "display",
+       "widget-label": "Record Status",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.record_status"
+      },
+      {
+       "widget": "display",
+       "widget-id": "farmer_record_status_reason",
+       "widget-type": "display",
+       "widget-label": "Status Reason",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.record_status_reason"
       }
      ],
      "panel-id": "vertical_panel_ls_farmer_identity_1",

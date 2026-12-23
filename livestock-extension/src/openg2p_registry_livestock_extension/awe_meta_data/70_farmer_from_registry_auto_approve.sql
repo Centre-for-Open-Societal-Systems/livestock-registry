@@ -35,7 +35,7 @@ ON CONFLICT (id) DO NOTHING;
 -- approves the request itself ("all_stages_skipped") and sends the usual
 -- request_approved callback. An ADD, or anything unverified, is never skipped.
 --
--- The identity and record status sections' bindings name it. The pipeline
+-- The identity section's binding names it. The pipeline
 -- supplies change_type and source (pipeline_change_request.py): source is "farmer-registry" only for a message
 -- signed by the Farmer Registry's own key (partner PARTNER_FARMER_REGISTRY). A staff edit, or a notice the
 -- connector signed itself, has no such source and still goes to the two officer stages.

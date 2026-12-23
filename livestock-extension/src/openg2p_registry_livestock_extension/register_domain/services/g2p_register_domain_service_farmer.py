@@ -172,7 +172,8 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
             ).scalar_one_or_none()
             if farmer is not None:
                 await sync_admin_area(farmer)
-                if change_request.section_id == "livestock_farmer_record_header":
+                if change_request.section_id in ("livestock_farmer_record_header",
+                                                  "livestock_farmer_identity_section_01"):
                     # The farmer's active Livestock records say so, and stay readable.
                     from sqlalchemy import or_, select
 
