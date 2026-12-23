@@ -34,7 +34,7 @@ def registry(monkeypatch, tmp_path):
     from openg2p_registry_core import services as core_services
     from openg2p_registry_core.helpers.notification import NotificationHelper
     from openg2p_registry_core.services import G2PAweIntegrationService
-    from sqlalchemy import make_url, select, text
+    from sqlalchemy import create_engine, make_url, select, text
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
     from openg2p_registry_livestock_extension import pipeline_change_request as pipeline
@@ -52,6 +52,7 @@ def registry(monkeypatch, tmp_path):
     assert pipeline.install()
     worker = importlib.import_module("openg2p_registry_celery_worker.tasks.change_request_ingest_worker")
     monkeypatch.setattr(worker, "_process_change_request_ingest_async", worker._process_change_request_ingest_async)
+    importlib.import_module("openg2p_registry_celery_worker.app")
     pipeline.hold_farmer_notices()
 
     async def nothing(*args, **kwargs):
@@ -105,17 +106,19 @@ def registry(monkeypatch, tmp_path):
                     section_order=1))
             session.add(core.G2PRegisterUITab(
                 tab_id=TAB, register_id=FARMER_REGISTER, tab_label="farmer", tab_order=1, is_active=True))
-            session.add(G2PRegisterFarmer(
-                internal_record_id="f-1", functional_record_id="FR-0000000001", farmer_id="FR-0000000001",
-                first_name="Abebe", record_status="ACTIVE", record_name="Abebe", search_text="abebe",
-                created_by="test", created_at=now, last_approved_at=now, last_approved_by="test"))
+            for number in range(1, 7):
+                session.add(G2PRegisterFarmer(
+                    internal_record_id=f"f-{number}", functional_record_id=f"FR-000000000{number}",
+                    farmer_id=f"FR-000000000{number}", first_name="Abebe", record_status="ACTIVE",
+                    record_name="Abebe", search_text="abebe", created_by="test", created_at=now,
+                    last_approved_at=now, last_approved_by="test"))
 
     loop.run_until_complete(seed())
     start = datetime.now()
 
-    def notice(minute, status=None, name="Abebe", section_id=IDENTITY, transformed=True):
+    def notice(minute, status=None, name="Abebe", section_id=IDENTITY, transformed=True, farmer="f-1"):
         """A classified and transformed notice that arrived at this minute."""
-        ingest_id = f"notice-{minute}"
+        ingest_id = f"notice-{minute}-{farmer}"
         row = {"first_name": name}
         if status:
             row.update(record_status=status, record_status_reason=None)
@@ -130,7 +133,7 @@ def registry(monkeypatch, tmp_path):
                     core.IncomingClassifiedData(
                         ingest_id=ingest_id, data_model_id="model", partner_id="PARTNER_FARMER_REGISTRY",
                         register_id=FARMER_REGISTER, pipeline_action="UPDATE", section_id=section_id,
-                        internal_record_id="f-1", semantic_pattern_id="pattern", classified_date_time=start,
+                        internal_record_id=farmer, semantic_pattern_id="pattern", classified_date_time=start,
                         transformation_status="PROCESSED", ingestion_status="PENDING",
                         ingestion_number_of_attempts=0),
                     ]
@@ -158,18 +161,53 @@ def registry(monkeypatch, tmp_path):
 
         return loop.run_until_complete(turn())
 
-    def staff_edit(decision=None):
+    def staff_edit(decision=None, farmer="f-1"):
         """A staff edit of the identity section that waits, or decides it."""
         async def run():
             async with sessions() as session, session.begin():
                 if decision:
-                    request = await session.get(core.G2PRegisterChangeRequest, "staff-edit")
+                    request = await session.get(core.G2PRegisterChangeRequest, "staff-edit-" + farmer)
                     request.approval_status = decision
                     return
                 session.add(core.G2PRegisterChangeRequest(
-                    change_request_id="staff-edit", register_id=FARMER_REGISTER, tab_id=TAB, section_id=IDENTITY,
-                    section_register_id=FARMER_REGISTER, internal_record_id="f-1", created_at=datetime.now(),
+                    change_request_id="staff-edit-" + farmer, register_id=FARMER_REGISTER, tab_id=TAB, section_id=IDENTITY,
+                    section_register_id=FARMER_REGISTER, internal_record_id=farmer, created_at=datetime.now(),
                     created_by="officer", change_request_source="STAFF_PORTAL", source_partner_id="staff"))
+
+        loop.run_until_complete(run())
+
+    def release():
+        """The extension's scheduled task: waiting notices whose edit is decided are due again."""
+        driver = "postgresql+psycopg2" if server else "sqlite"
+        sync = create_engine(engine.url.set(drivername=driver))
+        monkeypatch.setattr(worker.Engine, "get_engine", lambda: sync)
+        importlib.import_module("openg2p_registry_livestock_extension.tasks").farmer_notice_release()
+        sync.dispose()
+
+    def beat():
+        """One turn of the platform's ingest beat (ingest_data_beat_producer): four PENDING rows, no order."""
+        async def pick():
+            async with sessions() as session, session.begin():
+                due = (await session.scalars(select(core.IncomingClassifiedData).where(
+                    core.IncomingClassifiedData.ingestion_status == "PENDING").limit(4))).all()
+                for row in due:
+                    row.ingestion_status = "PROCESSING"
+                return [row.ingest_id for row in due]
+
+        for ingest_id in loop.run_until_complete(pick()):
+            work(ingest_id)
+
+    def row(ingest_id):
+        async def read():
+            async with sessions() as session:
+                return await session.get(core.IncomingClassifiedData, ingest_id)
+
+        return loop.run_until_complete(read())
+
+    def drop_table(name):
+        async def run():
+            async with engine.begin() as connection:
+                await connection.execute(text("DROP TABLE " + name))
 
         loop.run_until_complete(run())
 
@@ -189,14 +227,14 @@ def registry(monkeypatch, tmp_path):
                 found = await session.execute(select(payload.c.change_payload)
                     .join(core.G2PRegisterChangeRequest,
                           core.G2PRegisterChangeRequest.change_request_id == payload.c.change_request_id)
-                    .where(core.G2PRegisterChangeRequest.change_request_id != "staff-edit")
+                    .where(core.G2PRegisterChangeRequest.change_request_id.not_like("staff-edit%"))
                     .order_by(core.G2PRegisterChangeRequest.created_at))
                 return [_json(value)[0].get("record_status") for value, in found]
 
         return loop.run_until_complete(read())
 
     yield SimpleNamespace(notice=notice, work=work, staff_edit=staff_edit, approve_all=approve_all,
-                          asked=asked)
+                          asked=asked, release=release, beat=beat, row=row, drop_table=drop_table)
 
     loop.run_until_complete(engine.dispose())
     if server:
@@ -210,53 +248,56 @@ def _json(value):
     return json.loads(value) if isinstance(value, str) else value
 
 
+WAITS = ("NOT_APPLICABLE", "Waiting for a pending change request")
+
+
+def state(row):
+    return row.ingestion_status, row.ingestion_latest_error_code
+
+
 @pytest.mark.parametrize("decision", ["APPROVED", "REJECTED"])
 def test_a_notice_waits_for_a_staff_edit_and_is_applied_after_it(registry, caplog, decision):
     registry.staff_edit()
     ingest_id = registry.notice(1, "INACTIVE")
     with caplog.at_level("INFO"):
         for _ in range(8):
-            row = registry.work(ingest_id)
-            assert (row.ingestion_status, row.ingestion_number_of_attempts) == ("PENDING", 0)
+            registry.beat()
+            registry.release()
+        row = registry.row(ingest_id)
+        assert (state(row), row.ingestion_number_of_attempts) == (WAITS, 0)
     assert [r for r in caplog.records if r.levelname == "ERROR"] == []
-    assert len([r for r in caplog.records if "waits for" in r.getMessage()]) == 1
     registry.staff_edit(decision)
-    row = registry.work(ingest_id)
-    assert (row.ingestion_status, row.ingestion_latest_error_code) == ("PROCESSED", None)
+    registry.release()
+    registry.beat()
+    assert state(registry.row(ingest_id)) == ("PROCESSED", None)
     assert registry.asked() == ["INACTIVE"]
+
+
+def test_five_waiting_notices_do_not_hold_back_another(registry):
+    waiting = []
+    for number in range(1, 6):
+        registry.staff_edit(farmer=f"f-{number}")
+        waiting.append(registry.notice(number, "INACTIVE", farmer=f"f-{number}"))
+    normal = registry.notice(9, "INACTIVE", farmer="f-6")
+    for _ in range(2):
+        registry.beat()
+    assert state(registry.row(normal)) == ("PROCESSED", None)
+    registry.release()
+    assert [state(registry.row(ingest_id)) for ingest_id in waiting] == [WAITS] * 5
 
 
 def test_the_older_of_two_notices_is_dropped_when_they_are_worked_in_the_wrong_order(registry):
     older, newer = registry.notice(1, "INACTIVE"), registry.notice(2, "ACTIVE")
     assert registry.work(newer).ingestion_status == "PROCESSED"
-    row = registry.work(older)
-    assert (row.ingestion_status, row.ingestion_latest_error_code) == ("FAILED", "Replaced by a newer notice")
+    assert state(registry.work(older)) == ("FAILED", "Replaced by a newer notice")
     assert registry.asked() == ["ACTIVE"]
 
 
-@pytest.mark.parametrize("newer_first", [False, True])
-def test_a_newer_notice_without_a_status_keeps_the_older_status(registry, newer_first):
-    registry.staff_edit()
-    older = registry.notice(1, "INACTIVE")
-    assert registry.work(older).ingestion_status == "PENDING"
-    newer = registry.notice(2, name="Abeba")
-    registry.staff_edit("REJECTED")
-    for ingest_id in (newer, older) if newer_first else (older, newer):
-        registry.work(ingest_id)
-    assert registry.asked() == ["INACTIVE"]
-
-
-def test_a_status_already_asked_for_is_not_asked_for_again(registry):
-    older = registry.notice(1, "INACTIVE")
-    assert registry.work(older).ingestion_status == "PROCESSED"
-    registry.approve_all()
-    assert registry.work(registry.notice(2, name="Abeba")).ingestion_status == "PROCESSED"
-    assert registry.asked() == ["INACTIVE", None]
-
-
-def test_an_older_notice_that_was_never_transformed_is_passed_over(registry):
-    registry.notice(1, "INACTIVE", transformed=False)
-    assert registry.work(registry.notice(2, name="Abeba")).ingestion_status == "PROCESSED"
+def test_a_database_error_does_not_leave_a_notice_processing(registry):
+    ingest_id = registry.notice(1, "INACTIVE")
+    registry.drop_table("incoming_raw_data")
+    row = registry.work(ingest_id)
+    assert (row.ingestion_status, row.ingestion_number_of_attempts) == ("PENDING", 1)
 
 
 def test_another_source_is_left_to_the_platform(registry):
@@ -266,4 +307,22 @@ def test_another_source_is_left_to_the_platform(registry):
     row = registry.work(first)
     assert row.ingestion_latest_error_code != "Replaced by a newer notice"
     assert row.ingestion_number_of_attempts == 1
-    assert registry.work(second).ingestion_status == "PENDING"
+    assert state(registry.work(second)) == WAITS
+
+
+def test_the_release_is_scheduled_on_the_worker_queue(registry):
+    tasks = importlib.import_module("openg2p_registry_livestock_extension.tasks")
+    assert tasks.DOMAIN_SCHEDULE["farmer_notice_release"] == 60.0
+    assert tasks.farmer_notice_release.queue == "registry_worker_queue"
+
+
+def test_nothing_is_installed_outside_a_worker(monkeypatch):
+    from openg2p_registry_livestock_extension import pipeline_change_request as pipeline
+
+    monkeypatch.delitem(sys.modules, "openg2p_registry_celery_worker.app", raising=False)
+
+    def refuse(name):
+        raise AssertionError("loaded " + name)
+
+    monkeypatch.setattr(pipeline.importlib, "import_module", refuse)
+    pipeline.hold_farmer_notices()

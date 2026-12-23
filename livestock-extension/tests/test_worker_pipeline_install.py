@@ -11,6 +11,8 @@ PACKAGE = "openg2p_registry_livestock_extension"
 SCRIPT = f"""
 import importlib.util, sys
 sys.modules['openg2p_registry_extensions'] = importlib.import_module('{PACKAGE}')
+if importlib.util.find_spec('openg2p_registry_celery_worker'):  # as the worker's main does, first
+    importlib.import_module('openg2p_registry_celery_worker.app')
 importlib.import_module('{PACKAGE}.intake_worker')
 from openg2p_registry_core.services import G2PChangeRequestSectionPayloadService
 from openg2p_registry_core.services.g2p_change_request_worker_service import G2PChangeRequestWorkerService

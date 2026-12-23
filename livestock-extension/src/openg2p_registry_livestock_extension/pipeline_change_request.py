@@ -16,6 +16,9 @@ Remove it when the platform does both itself.
 """
 import importlib
 import logging
+import sys
+
+from sqlalchemy import exists, select, update
 
 _logger = logging.getLogger("livestock-pipeline-change-request")
 
@@ -180,52 +183,55 @@ def install_farmer_ingest() -> None:
     _use_in_place_of(FarmerIngestService(), G2PIngestService)
 
 
+def _pending_request(record, section):
+    request = importlib.import_module("openg2p_registry_core.models").G2PRegisterChangeRequest
+    return exists().where(request.internal_record_id == record, request.section_id == section,
+                          request.approval_status == "PENDING")
+
+
+def release_waiting_notices(engine) -> None:
+    """A waiting Farmer notice is due again once no change request for it is pending."""
+    notice = importlib.import_module("openg2p_registry_core.models").IncomingClassifiedData
+    with engine.begin() as connection:
+        connection.execute(update(notice).values(ingestion_status="PENDING").where(
+            notice.ingestion_status == "NOT_APPLICABLE", notice.ingestion_latest_error_code == WAITING,
+            ~_pending_request(notice.internal_record_id, notice.section_id)))
+
+
 def hold_farmer_notices() -> None:
     """A Farmer notice waits while a change request for the farmer is pending, and only the newest one is applied.
 
     The platform counts a refused notice as a failed try and gives it up after a few, and it has no hook before
-    a notice is worked. Remove this when the platform keeps a refused notice and applies notices in order."""
-    from openg2p_registry_core import models as core
-    from sqlalchemy import select
-
+    a notice is worked. A waiting notice leaves PENDING, so the beat's small batch is not filled with it.
+    Remove this when the platform keeps a refused notice and applies notices in order."""
+    # The beat imports the extension's tasks too, where loading the worker's app would replace the beat's.
+    if "openg2p_registry_celery_worker.app" not in sys.modules:
+        return
+    core = importlib.import_module("openg2p_registry_core.models")
+    Notice, Raw = core.IncomingClassifiedData, core.IncomingRawData
     # By name: the tasks package exports the Celery task under the module's name.
     worker = importlib.import_module("openg2p_registry_celery_worker.tasks.change_request_ingest_worker")
     process = worker._process_change_request_ingest_async
-    Notice, Raw, Request = core.IncomingClassifiedData, core.IncomingRawData, core.G2PRegisterChangeRequest
 
     async def held(ingest_id):
-        async with worker._session_maker() as session, session.begin():
-            notice = await session.get(Notice, ingest_id)
-            if notice and notice.section_id == IDENTITY_SECTION_ID:
-                received = (await session.get(Raw, ingest_id)).receipt_date_time
-                same = select(Notice).join(Raw, Raw.ingest_id == Notice.ingest_id).where(
-                    Notice.internal_record_id == notice.internal_record_id, Notice.section_id == notice.section_id)
-                if await session.scalar(same.where(Raw.receipt_date_time > received, Notice.ingestion_status != "FAILED",
-                                                   Notice.transformation_status != "FAILED").limit(1)):
-                    notice.ingestion_status, notice.ingestion_latest_error_code = "FAILED", REPLACED
-                    return
-                if await session.scalar(select(Request.change_request_id).where(
-                        Request.internal_record_id == notice.internal_record_id,
-                        Request.section_id == notice.section_id, Request.approval_status == "PENDING").limit(1)):
-                    if notice.ingestion_latest_error_code != WAITING:
-                        _logger.info("Notice %s waits for the pending change request", ingest_id)
-                    notice.ingestion_status, notice.ingestion_latest_error_code = "PENDING", WAITING
-                    return
-                data = await session.get(core.IncomingEnrichedTransformedData, ingest_id)
-                row = data.transformed_data_json["ls_farmer_identity"][0]
-                # A notice without a status takes it from an older one that was never applied.
-                older = same.where(Raw.receipt_date_time < received, Notice.transformation_status == "PROCESSED")
-                for earlier in [] if "record_status" in row else await session.scalars(
-                        older.order_by(Raw.receipt_date_time.desc())):
-                    if earlier.ingestion_status == "PROCESSED":
-                        break
-                    found = await session.get(core.IncomingEnrichedTransformedData, earlier.ingest_id)
-                    status = {key: value for key, value in found.transformed_data_json["ls_farmer_identity"][0].items()
-                              if key.startswith("record_status")}
-                    if status:
-                        data.transformed_data_json = {**data.transformed_data_json,
-                                                      "ls_farmer_identity": [{**row, **status}]}
-                        break
+        try:
+            async with worker._session_maker() as session, session.begin():
+                notice = await session.get(Notice, ingest_id)
+                if notice and notice.section_id == IDENTITY_SECTION_ID:
+                    received = (await session.get(Raw, ingest_id)).receipt_date_time
+                    newer = select(Notice.ingest_id).join(Raw, Raw.ingest_id == Notice.ingest_id).where(
+                        Notice.internal_record_id == notice.internal_record_id,
+                        Notice.section_id == notice.section_id, Raw.receipt_date_time > received,
+                        Notice.ingestion_status != "FAILED", Notice.transformation_status != "FAILED")
+                    replaced, waits = (await session.execute(select(
+                        newer.exists(), _pending_request(notice.internal_record_id, notice.section_id)))).one()
+                    if replaced or waits:
+                        notice.ingestion_status, notice.ingestion_latest_error_code = (
+                            ("FAILED", REPLACED) if replaced else ("NOT_APPLICABLE", WAITING))
+                        return
+        except Exception as error:  # recorded as the platform records its own, or the row stays PROCESSING
+            await worker._mark_change_request_ingest_failure(ingest_id, str(error), worker._session_maker)
+            raise
         await process(ingest_id)
 
     worker._process_change_request_ingest_async = held
