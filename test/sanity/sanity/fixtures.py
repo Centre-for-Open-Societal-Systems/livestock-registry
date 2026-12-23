@@ -30,9 +30,9 @@ FARMER_FOUNDATIONAL_ID = "SANITY-UIN-0001"
 FARMER = {
     "farmer_name": "Sanity E2E Testfarmer",
     # FR- + exactly 10 digits, the format the livestock domain service validates.
-    "farmer_id": "FR-9000000001",
+    "farmer_id": "FR-0000000001",
     "fayda_fan_id": "SANITY-FAYDA-0001",
-    "oan_id": "FR-9000000001-SANITY-001",
+    "oan_id": "FR-0000000001-SANITY-001",
     "status": "VERIFIED",
     "state": "VERIFIED",
     "source_system": "MANUAL",

@@ -18,6 +18,7 @@ class G2PBreeding:
 
     ear_tag_id: Mapped[str] = mapped_column(String, nullable=True)
     species: Mapped[str] = mapped_column(String, nullable=True)  # Attribute lookup (LIVESTOCK_SPECIES)
+    age: Mapped[str] = mapped_column(String, nullable=True)  # Copied from the animal at Ear Tag autofill time (G2R-57)
     event_type: Mapped[BreedingEventTypeEnum] = mapped_column(String, nullable=True)  # BreedingEventTypeEnum
     breeding_date: Mapped[str] = mapped_column(Date, nullable=True)
     sire_or_semen_id: Mapped[str] = mapped_column(String, nullable=True)
@@ -57,17 +58,6 @@ class G2PRegisterHistoryBreeding(G2PRegisterHistory, G2PBreeding):
 # All Intake Form classes should have the prefix G2PIntakeForm
 class G2PIntakeFormBreeding(G2PIntakeForm, G2PRegister, G2PBreeding):
     __tablename__ = "g2p_intake_form_breedings"
-
-    async def get_link_internal_record_id(self, session):
-        from .livestock import G2PIntakeFormLivestock
-        result = await session.execute(
-            select(G2PIntakeFormLivestock).where(
-                G2PIntakeFormLivestock.submission_id == self.submission_id
-            )
-        )
-        livestock = result.scalars().first()
-        if livestock:
-            self.link_internal_record_id = livestock.internal_record_id
 
     def get_search_text_fields(self) -> str:
         """Return breeding fields used to build search_text."""

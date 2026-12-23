@@ -1,6 +1,7 @@
 from datetime import date
 from typing import Optional
 
+from .admin_area import G2PSchemaAdminArea
 from openg2p_registry_core.schemas import (
     G2PRegisterBaseSchema,
     G2PGeoSchema,
@@ -11,9 +12,14 @@ from openg2p_registry_core.schemas import (
 from ..models.enums import LivestockStateEnum, SourceSystemEnum, SyncStatusEnum
 
 
-class G2PSchemaLivestock:
+class G2PSchemaLivestock(G2PSchemaAdminArea):
+    fayda_fin: Optional[str] = None
+    identity_verification_id: Optional[str] = None
+    last_authentication_status: Optional[str] = None
+    last_authenticated_on: Optional[str] = None
+    authentication_expiry_date: Optional[str] = None
 
-    farmer_uuid: Optional[str] = None
+
     farmer_id: Optional[str] = None
     fayda_fan_id: Optional[str] = None
     farmer_name: Optional[str] = None
@@ -41,7 +47,7 @@ class G2PRegisterSchemaLivestock(G2PRegisterBaseSchema, G2PGeoSchema, G2PSchemaL
     """
 
 
-class G2PRegisterHistorySchemaLivestock(G2PRegisterHistorySchema, G2PGeoHistorySchema):
+class G2PRegisterHistorySchemaLivestock(G2PRegisterHistorySchema, G2PGeoHistorySchema, G2PSchemaLivestock):
     """
     Schema for Livestock history.
     Inherits fields from G2PRegisterHistorySchema, G2PGeoHistorySchema.

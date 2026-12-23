@@ -21,6 +21,8 @@ class G2PAuditLog:
 
     res_model: Mapped[str] = mapped_column(String, nullable=True)
     res_record_id: Mapped[int] = mapped_column(Integer, nullable=True)
+    # The ear tag / secondary identifier of the animal the change is about (E2E TC100).
+    animal_id: Mapped[str] = mapped_column(String, nullable=True)
     action_type: Mapped[AuditActionTypeEnum] = mapped_column(String, nullable=True)  # AuditActionTypeEnum
     user_name: Mapped[str] = mapped_column(String, nullable=True)
     user_role: Mapped[str] = mapped_column(String, nullable=True)
@@ -51,17 +53,6 @@ class G2PRegisterHistoryAuditLog(G2PRegisterHistory, G2PAuditLog):
 # All Intake Form classes should have the prefix G2PIntakeForm
 class G2PIntakeFormAuditLog(G2PIntakeForm, G2PRegister, G2PAuditLog):
     __tablename__ = "g2p_intake_form_audit_logs"
-
-    async def get_link_internal_record_id(self, session):
-        from .livestock import G2PIntakeFormLivestock
-        result = await session.execute(
-            select(G2PIntakeFormLivestock).where(
-                G2PIntakeFormLivestock.submission_id == self.submission_id
-            )
-        )
-        livestock = result.scalars().first()
-        if livestock:
-            self.link_internal_record_id = livestock.internal_record_id
 
     def get_search_text_fields(self) -> str:
         """Return audit log fields used to build search_text."""

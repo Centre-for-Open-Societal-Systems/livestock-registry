@@ -25,7 +25,6 @@ and `*_event_ids` one2many fields.
 | `VitalEvent` | Livestock | `g2p_register_vital_events` | `g2p.livestock.vital.event` |
 | `Breeding` | Livestock | `g2p_register_breedings` | `g2p.livestock.breeding` |
 | `VaccineSchedule` | Livestock | `g2p_register_vaccine_schedules` | `g2p.livestock.vaccine.schedule` |
-| `ImportBatch` | Livestock | `g2p_register_import_batches` | `g2p.livestock.import.batch` |
 | `AuditLog` | Livestock | `g2p_register_audit_logs` | `g2p.livestock.audit.log` |
 
 `live_stock_dashboard` is deliberately not ported: the staff portal renders its
@@ -38,19 +37,25 @@ here carries only the identity needed to attach livestock to a person — the
 externally issued `farmer_id` and `fayda_fan_id` alongside the internally
 generated functional ID, plus name, sex and contact.
 
-The livestock holding repeats those identifiers (`farmer_uuid`, `farmer_id`,
-`fayda_fan_id`, and a denormalised `farmer_name`) so a holding can be read
-without a join, and mirrors the Fayda FAN into the platform's
-`link_foundational_id` — the column that exists for "this record belongs to a
-person held elsewhere".
+The livestock holding names its farmer by `farmer_id` (and the optional
+`fayda_fan_id` / `fayda_fin`). The holding keeps a denormalised `farmer_name` column, filled from the
+local Farmer it is linked to.
 
-`farmer_id` is validated as `FR-` followed by exactly ten digits, matching
-`_check_farmer_id_format` in the Odoo module.
+`farmer_id` is validated as `FR-` followed by exactly ten digits in both
+the Farmer and Livestock register services, e.g. `FR-1234567890`.
+
+### Farmer check and link
+
+Submit stores the trimmed Farmer ID. A farmer this registry does not hold yet is asked for with a notice
+that names the farmer only; the pipeline's enricher fetches the details from the Farmer Registry by a signed,
+consented `POST /dci/registry/sync/search`, verifies the signed answer, and the Farmer intake form adds the
+Farmer. The record can be submitted meanwhile and is approved once the Farmer is here. See
+`docs/farmer-from-registry-search.md`. Configuration is `REGISTRY_FARMER_REFERENCE_*`.
 
 ### Two identifiers for a holding
 
 * **`oan_id`** is the OAN identifier built from the farmer code and first name,
-  e.g. `FR-1234567890-ABEBE-001`, with a running number per farmer — the format
+  e.g. `FR-3456789012-ABEBE-001`, with a running number per farmer — the format
   `_generate_oan_id` produces. It is what an operator reads and what
   `record_name` uses.
 * **`functional_record_id`** is allocated by the platform's id-generator with the
@@ -61,10 +66,10 @@ the uniqueness rule the module enforces as `ear_tag_species_owner_uniq`.
 
 ### Approval
 
-Kebele → Woreda → Zone → Region, each level gated on the previous one, as
-`_APPROVAL_LEVELS` / `_APPROVAL_REQUIRED_STATE` define it. The ladder appears in
-two places: as the `state` enum on the livestock holding, and as the four ordered
-stages of the seeded AWE policies in `awe_meta_data/`.
+Nothing reaches a register without approval. Every Livestock and Farmer change
+request and every Livestock intake goes through AWE using the default OpenG2P
+pattern: two sequential stages with fixed reviewers (`*.default` policies,
+`on_empty=block`). See `docs/refactor/DEFAULT_APPROVALS.md`.
 
 ### Catalogues and lookups
 
