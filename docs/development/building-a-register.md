@@ -140,7 +140,8 @@ Database columns are mostly nullable, so do not rely on `NOT NULL` for a require
 | `ingestion_pipeline/` | Enricher services for incoming records |
 | `required_fields.py, required_intake.py` | Required-field checks |
 | `tasks/` | Celery tasks of this extension |
-| `pipeline_change_request.py, intake_worker.py, awe_proxy.py, ...` | Platform extensions, installed from `app.py` |
+| `pipeline_change_request.py, awe_proxy.py, ...` | Platform extensions, installed from `app.py` |
+| `intake_worker.py` | Loaded by the Celery worker through `tasks/__init__.py`; installs there what ingested records need |
 
 ## 6. Mistakes that give no error
 
