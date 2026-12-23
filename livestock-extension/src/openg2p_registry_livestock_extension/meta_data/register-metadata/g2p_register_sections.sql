@@ -2234,5 +2234,93 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
   }
  ],
  "section-title": "Farmer location"
+}',FALSE,FALSE,FALSE,FALSE),
+('f9c6a359-9563-5a43-b0fe-6c7e452037a3','livestock_farmer_livestock_records_section_01','997676d3-7008-59f9-b23e-613ad79bbb08',FALSE,'ls_farmer_livestock_records','Livestock records',FALSE,0,TRUE,0,'{
+ "panels": [
+  {
+   "panels": [
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "farmer_livestock_records_table",
+       "widget-type": "dialog-table",
+       "widget-label": "Livestock records",
+       "widget-readonly": true,
+       "widget-data-path": "997676d3-7008-59f9-b23e-613ad79bbb08.records",
+       "widget-data-columns": [
+        {
+         "widget": "text",
+         "column-key": "functional_record_id",
+         "widget-type": "input",
+         "widget-label": "Record number",
+         "widget-readonly": true,
+         "widget-data-path": "functional_record_id"
+        },
+        {
+         "widget": "date",
+         "column-key": "registration_date",
+         "widget-type": "input",
+         "widget-label": "Registration date",
+         "widget-readonly": true,
+         "widget-data-path": "registration_date",
+         "widget-data-format": {
+          "calendar": "ethiopic",
+          "dateFormat": "DD/MM/YYYY"
+         }
+        },
+        {
+         "widget": "text",
+         "column-key": "total_animals",
+         "widget-type": "input",
+         "widget-label": "Total animals",
+         "widget-readonly": true,
+         "widget-data-path": "total_animals"
+        },
+        {
+         "widget": "select",
+         "column-key": "record_status",
+         "widget-type": "input",
+         "widget-label": "Record status",
+         "widget-readonly": true,
+         "widget-data-path": "record_status",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "value": "ACTIVE",
+            "label": "Active"
+           },
+           {
+            "value": "INACTIVE",
+            "label": "Inactive"
+           },
+           {
+            "value": "ARCHIVED",
+            "label": "Archived"
+           }
+          ]
+         }
+        }
+       ],
+       "widget-data-operations": {
+        "add": false,
+        "edit": false,
+        "remove": false
+       }
+      }
+     ],
+     "panel-id": "vertical_panel_farmer_livestock_records",
+     "panel-column-span": 3,
+     "panel-orientation": "vertical"
+    }
+   ],
+   "panel-id": "horizontal_panel_farmer_livestock_records",
+   "panel-orientation": "horizontal"
+  }
+ ],
+ "section-id": "livestock_farmer_livestock_records_section_01",
+ "section-title": "Livestock records",
+ "section-editable": false
 }',FALSE,FALSE,FALSE,FALSE)
 ON CONFLICT ("section_id") DO UPDATE SET "register_id" = EXCLUDED."register_id", "section_register_id" = EXCLUDED."section_register_id", "is_core_section" = EXCLUDED."is_core_section", "section_mnemonic" = EXCLUDED."section_mnemonic", "section_description" = EXCLUDED."section_description", "documents_required" = EXCLUDED."documents_required", "no_of_verifications_required" = EXCLUDED."no_of_verifications_required", "is_list" = EXCLUDED."is_list", "section_weightage" = EXCLUDED."section_weightage", "section_ui_schema" = EXCLUDED."section_ui_schema", "cr_auto_approve_for_bene_portal" = EXCLUDED."cr_auto_approve_for_bene_portal", "cr_auto_approve_for_agent_portal" = EXCLUDED."cr_auto_approve_for_agent_portal", "cr_auto_approve_for_staff_portal" = EXCLUDED."cr_auto_approve_for_staff_portal", "cr_auto_approve_for_partner" = EXCLUDED."cr_auto_approve_for_partner";
