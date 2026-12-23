@@ -15,5 +15,6 @@ INSERT INTO "public"."g2p_register_ui_tab_sections" ("tab_section_id","register_
 ('67638503-557e-59f9-a983-7e2d6bfb9909','997676d3-7008-59f9-b23e-613ad79bbb08','livestock_vital_event_tab','livestock_breeding_details_section_01',20),
 ('cabe2922-d5fb-526c-b2f3-f34d1d44057d','f9c6a359-9563-5a43-b0fe-6c7e452037a3','livestock_farmer_tab','livestock_farmer_record_header',5),
 ('b370d3d0-4a65-557d-afaa-19e2a940fc45','f9c6a359-9563-5a43-b0fe-6c7e452037a3','livestock_farmer_tab','livestock_farmer_identity_section_01',10),
-('b6cd413f-1078-59ed-a55b-178e01fa749a','f9c6a359-9563-5a43-b0fe-6c7e452037a3','livestock_farmer_tab','livestock_farmer_location_section_02',20)
+('b6cd413f-1078-59ed-a55b-178e01fa749a','f9c6a359-9563-5a43-b0fe-6c7e452037a3','livestock_farmer_tab','livestock_farmer_location_section_02',20),
+('f625d7da-ce6d-52c5-9e89-307a6e57f000','f9c6a359-9563-5a43-b0fe-6c7e452037a3','livestock_farmer_livestock_records_tab','livestock_farmer_livestock_records_section_01',10)
 ON CONFLICT ("tab_section_id") DO UPDATE SET "register_id" = EXCLUDED."register_id", "tab_id" = EXCLUDED."tab_id", "section_id" = EXCLUDED."section_id", "section_order" = EXCLUDED."section_order";
