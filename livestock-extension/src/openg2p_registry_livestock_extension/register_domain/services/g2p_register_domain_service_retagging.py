@@ -21,12 +21,12 @@ import importlib
 import logging
 
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
+from openg2p_registry_core.models import G2PRegisterChangeRequestPayload
 from openg2p_registry_core.services import G2PRegisterDomainService
 from sqlalchemy import exists, select, update
 
 from .identifier_rules import EAR_TAG_PATTERN
 from .local_date import local_today
-from .audit_snapshot import AuditSnapshotMixin, _get_change_payload_rows
 from .domain_validation_utils import (
     normalize_ear_tag_text,
     animal_identified_by,
@@ -98,7 +98,7 @@ async def ear_tag_is_retired(ear_tag_id: str) -> bool:
         )))).scalar())
 
 
-class G2PRegisterDomainServiceRetagging(AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceRetagging(G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields
@@ -208,7 +208,7 @@ class G2PRegisterDomainServiceRetagging(AuditSnapshotMixin, G2PRegisterDomainSer
             return
 
         G2PRegisterRetagging = _models().G2PRegisterRetagging
-        payload_rows = await _get_change_payload_rows(change_request.change_request_id, session)
+        payload_rows = (await session.execute(select(G2PRegisterChangeRequestPayload.change_payload).filter_by(change_request_id=change_request.change_request_id))).scalar() or []
         ids = [str(r["internal_record_id"]) for r in payload_rows if r.get("internal_record_id")]
         if not ids:
             return

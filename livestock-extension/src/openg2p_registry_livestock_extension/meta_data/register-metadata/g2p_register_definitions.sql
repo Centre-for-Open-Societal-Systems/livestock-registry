@@ -6,7 +6,6 @@ INSERT INTO "public"."g2p_register_definitions" ("register_id","register_mnemoni
 ('192c08b0-5403-5167-968a-2676d4af2879','Breeding','Breeding events','Breeding register','997676d3-7008-59f9-b23e-613ad79bbb08',50,FALSE,'TABLE',NULL,NULL,NULL,FALSE,FALSE,0,FALSE,FALSE,FALSE,730,30),
 ('51c1f6d6-856a-5e2f-84e9-ff5abdc4fb75','Vaccination','Vaccinations','Vaccination register','997676d3-7008-59f9-b23e-613ad79bbb08',30,FALSE,'TABLE',NULL,NULL,NULL,FALSE,FALSE,0,FALSE,FALSE,FALSE,730,30),
 ('5cdf80bf-0cdb-53e4-a4cf-71927f809250','VaccineSchedule','Vaccine schedules','Vaccine schedule register','997676d3-7008-59f9-b23e-613ad79bbb08',60,FALSE,'TABLE',NULL,NULL,NULL,FALSE,FALSE,0,FALSE,FALSE,FALSE,730,30),
-('6a3699f0-4b17-5d0d-b8b3-4822bfdab7aa','AuditLog','Audit logs','Audit log register','997676d3-7008-59f9-b23e-613ad79bbb08',80,FALSE,'TABLE',NULL,NULL,NULL,FALSE,FALSE,0,FALSE,FALSE,FALSE,730,30),
 ('76811bf6-07df-5ed4-9466-13b782f627fe','VitalEvent','Vital events','Vital event register','997676d3-7008-59f9-b23e-613ad79bbb08',40,FALSE,'TABLE',NULL,NULL,NULL,FALSE,FALSE,0,FALSE,FALSE,FALSE,730,30),
 ('997676d3-7008-59f9-b23e-613ad79bbb08','Livestock','Livestock records','Livestock register','f9c6a359-9563-5a43-b0fe-6c7e452037a3',2,TRUE,'REGISTER',NULL,NULL,'',TRUE,TRUE,55,FALSE,FALSE,FALSE,730,30),
 ('a40e4a02-1b82-5b31-89df-71624bd96545','HealthEvent','Health events','Health event register','997676d3-7008-59f9-b23e-613ad79bbb08',20,FALSE,'TABLE',NULL,NULL,NULL,FALSE,FALSE,0,FALSE,FALSE,FALSE,730,30),

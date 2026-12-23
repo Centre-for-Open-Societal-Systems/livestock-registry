@@ -8,8 +8,7 @@ district/regional vet officers. Mirrors gen1's
 re-implemented for gen2's headless FastAPI/Celery stack, which has no
 mail.thread/mail.template and no per-district vet-officer directory.
 
-Kept as plain, directly-callable functions (not celery-task-shaped) for the
-same reason audit_retention_service is: callable from the scheduled
+Kept as plain, directly-callable functions (not celery-task-shaped): callable from the scheduled
 celery-beat task (see ../../tasks/outbreak_alert_beat_producer.py) for the
 real, periodic sweep, and callable directly (sync, no celery/broker needed)
 to test the exact same detection+email logic on demand.
@@ -52,7 +51,6 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from .local_date import local_today
-from .plain_text import plain_code_text
 
 _logger = logging.getLogger("g2p-outbreak-alert")
 
@@ -334,7 +332,7 @@ def _send_alert_email(cluster: dict, recipients: list[str]) -> str:
     password = os.getenv("OUTBREAK_ALERT_SMTP_PASSWORD")
     use_tls = os.getenv("OUTBREAK_ALERT_SMTP_USE_TLS", "true").lower() != "false"
 
-    disease = plain_code_text(cluster["disease_type"])
+    disease = cluster["disease_type"]
     subject = f"⚠ Possible outbreak: {disease} in {cluster['district']}"
     body = (
         f"{cluster['case_count']} notifiable disease cases of {disease} "
@@ -404,7 +402,7 @@ def check_and_alert_outbreaks(
             _record_detection(engine, cluster, EMAIL_SENT if emailed else EMAIL_PENDING, [])
             _logger.warning(
                 "Outbreak detected: %s in %s%s, %d notifiable cases since %s (most recent: ear tag %s on %s)",
-                plain_code_text(disease), district,
+                disease, district,
                 f", {cluster['region']}" if cluster.get("region") else "",
                 cluster["case_count"], cluster["window_start"],
                 cluster.get("most_recent_ear_tag") or "-", cluster.get("most_recent_onset"),

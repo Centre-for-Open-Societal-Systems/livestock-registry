@@ -12,8 +12,6 @@ from sqlalchemy import String, and_, cast, func, select
 from .identifier_rules import EAR_TAG_PATTERN
 from .disease_codes import disease_codes, normalize_disease_type, same_diseases_text, search_word
 from .local_date import local_today
-from .plain_text import name_part
-from .audit_snapshot import AuditSnapshotMixin
 from .animal_sex import OFFSPRING_SEX_VALUES, SEX_FEMALE, normalize_sex, sex_code, sex_label
 
 from .domain_validation_utils import (
@@ -63,7 +61,7 @@ _REQUIRED_FIELDS = {
 }
 
 
-class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields
@@ -698,7 +696,7 @@ class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, 
         if extra:
             record_name.extend(str(item).strip() for item in extra if str(item).strip())
         record_name.extend(
-            name_part(key, payload.get(key))
+            str(payload.get(key)).strip()
             for key in keys
             if str(payload.get(key) or "").strip()
         )

@@ -8,7 +8,6 @@ from sqlalchemy import select
 
 from .local_date import local_today
 from .admin_area_sync import sync_admin_area
-from .audit_snapshot import AuditSnapshotMixin
 
 from .identifier_rules import normalize_uid, title_case_label as _label
 from .domain_validation_utils import (
@@ -67,7 +66,7 @@ def mark_verified(register_row) -> bool:
     return True
 
 
-class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceLivestock(G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields

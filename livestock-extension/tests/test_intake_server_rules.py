@@ -1,4 +1,4 @@
-"""Server-side intake rules: the registry's date, plain messages, one validate and submit."""
+"""Server-side intake rules: the registry's date, refusal messages, one validate and submit."""
 
 import asyncio
 import importlib
@@ -15,12 +15,10 @@ PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_livestoc
 SERVICES = PACKAGE + ".register_domain.services."
 local_date = importlib.import_module(SERVICES + "local_date")
 rules = importlib.import_module(SERVICES + "field_rules")
-messages = importlib.import_module(SERVICES + "attribute_messages")
 utils = importlib.import_module(SERVICES + "domain_validation_utils")
 animal = importlib.import_module(SERVICES + "g2p_register_domain_service_animal")
 required_fields = importlib.import_module(PACKAGE + ".required_fields")
 required_intake = importlib.import_module(PACKAGE + ".required_intake")
-master_data_lists = importlib.import_module(PACKAGE + ".master_data_lists")
 from openg2p_registry_core.errors import G2PRegistryException
 
 
@@ -65,62 +63,20 @@ def test_every_not_in_the_future_check_reads_the_registry_date(name):
     assert module.local_today is local_date.local_today
 
 
-# B. plain words for a value that is not on its list ----------------------------
+# B. a value that is not on its list --------------------------------------------
 
-SPECIES = {"CATTLE": "Cattle", "GOATS": "Goats", "SHEEP": "Sheep"}
-RAW = "record 0: species='DOG' is not a value of LIVESTOCK_SPECIES (permitted: CATTLE, GOATS, SHEEP)"
-
-
-def test_an_unknown_species_names_the_field_and_shows_the_labels_in_list_order():
-    text = messages.reword(RAW, {"LIVESTOCK_SPECIES": SPECIES})
-    assert text == "Species: choose a species from the list (Cattle, Goats, Sheep)."
-
-
-def test_without_labels_the_codes_are_made_readable_never_shown_raw():
-    text = messages.reword(RAW.replace("SHEEP", "UP_TO_DATE"), {})
-    assert text == "Species: choose a species from the list (Cattle, Goats, Up to date)."
-
-
-def test_every_coded_field_gets_its_own_sentence_and_other_text_is_kept():
-    raw = (
-        "record 0: gender='X' is not a value of GENDER (permitted: FEMALE, MALE); "
-        "record 0: breed='Q' is not a value of LIVESTOCK_BREED (permitted: BREED_BORAN); Something else"
-    )
-    text = messages.reword(raw, {"GENDER": {"MALE": "Male", "FEMALE": "Female"}})
-    assert text == (
-        "Sex: choose one from the list (Male, Female). Breed: choose a breed from the list (Boran). Something else"
-    )
-
-
-def test_a_long_list_is_cut_short():
-    codes = [f"BREED_{n:02d}" for n in range(12)]
-    raw = f"record 0: breed='x' is not a value of LIVESTOCK_BREED (permitted: {', '.join(codes)})"
-    assert messages.reword(raw, {}).endswith("(00, 01, 02, 03, 04, 05, 06, 07, 08, 09 and 2 more).")
-
-
-def test_a_message_that_is_not_about_a_list_is_unchanged():
-    assert messages.reword("Weight must be greater than zero.", {}) == "Weight must be greater than zero."
-
-
-def test_the_installed_validator_rewords_what_core_refuses(monkeypatch):
+def test_a_wrong_breed_code_is_still_refused(monkeypatch):
     core = importlib.import_module("openg2p_registry_core.services.g2p_attribute_value_validator")
     monkeypatch.setattr(core.G2PAttributeValueValidator, "enabled", property(lambda self: True))
     monkeypatch.setattr(
-        core.G2PAttributeValueValidator, "_load", AsyncMock(return_value={"LIVESTOCK_SPECIES": set(SPECIES)})
+        core.G2PAttributeValueValidator, "_load", AsyncMock(return_value={"LIVESTOCK_BREED": {"BREED_BORAN"}})
     )
-
-    async def values(attribute):
-        return [{"value_id": code, "value_display": label} for code, label in SPECIES.items()]
-
-    monkeypatch.setattr(master_data_lists, "get_values", values)
-    monkeypatch.setattr(rules, "_translations", AsyncMock(return_value={}))
-    validator = messages.install_attribute_messages()
-    field_map = {"species": "LIVESTOCK_SPECIES"}
+    validator = core.G2PAttributeValueValidator.get_component() or core.G2PAttributeValueValidator()
+    field_map = {"breed": "LIVESTOCK_BREED"}
     with pytest.raises(G2PRegistryException) as caught:
-        run(validator.validate_records([{"species": "DOG"}], field_map=field_map))
-    assert caught.value.message == "Species: choose a species from the list (Cattle, Goats, Sheep)."
-    run(validator.validate_records([{"species": "GOATS"}], field_map=field_map))
-    assert messages.install_attribute_messages() is validator
+        run(validator.validate_records([{"breed": "BREED_NOPE"}], field_map=field_map))
+    assert "is not a value of LIVESTOCK_BREED" in caught.value.message
+    run(validator.validate_records([{"breed": "BREED_BORAN"}], field_map=field_map))
 
 
 # C. required-field message -----------------------------------------------------
@@ -263,9 +219,6 @@ def test_validate_reports_what_submit_would_refuse():
 def test_validate_is_valid_for_a_complete_form():
     result = run(_Service([]).validate_submission_for_approval_with_session("s", None))
     assert result.is_valid and result.issues == []
-
-
-# F. record names ------------------------------------------------------------------
 
 
 # G. follow-ups: lookup deadline, throttle, messages, registry date --------------------

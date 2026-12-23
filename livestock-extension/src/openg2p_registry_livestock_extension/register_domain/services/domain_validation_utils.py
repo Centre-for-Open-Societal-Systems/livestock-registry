@@ -14,7 +14,6 @@ from .identifier_rules import (
 )
 from .disease_codes import same_diseases_text
 from .local_date import local_today
-from .plain_text import plain_code_text
 
 
 def validation_error(message: str) -> None:
@@ -459,9 +458,7 @@ async def humanize_attribute_value(value_id: str | None) -> str:
         return str(value_id)
     from ... import master_data_lists
 
-    raw = str(value_id).strip()
-    shown = await master_data_lists.display(raw)
-    return plain_code_text(shown) if shown == raw else shown
+    return await master_data_lists.display(str(value_id).strip())
 
 
 
