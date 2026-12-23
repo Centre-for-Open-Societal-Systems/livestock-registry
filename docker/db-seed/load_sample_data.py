@@ -306,7 +306,10 @@ def farmer_lookup():
     class Lookup:
         def lookup_sync(self, fin: str) -> str:
             try:
-                return search_farmer(fin=fin)["farmer_id"]
+                profile = search_farmer(fin=fin)
+                if profile.get("record_status") == "INACTIVE":
+                    raise LookupError("The farmer is inactive in the Farmer Registry")
+                return profile["farmer_id"]
             except FarmerSearchError as error:
                 if error.absent:
                     raise LookupError(str(error)) from None

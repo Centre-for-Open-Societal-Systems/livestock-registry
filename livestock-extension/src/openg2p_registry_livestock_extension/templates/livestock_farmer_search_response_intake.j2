@@ -4,7 +4,7 @@
 {%- set r = expanded.farmer_reference or {} -%}
 {%- set renamed = {"functional_record_id": "farmer_id", "fayda_fan_id": "fan", "fayda_fin": "fin", "date_of_birth": "birth_date"} -%}
 {%- set sections = {
-  "ls_farmer_identity": ["functional_record_id", "farmer_id", "fayda_fan_id", "fayda_fin", "first_name", "middle_name", "last_name", "gender", "date_of_birth", "mobile_number"],
+  "ls_farmer_identity": ["functional_record_id", "farmer_id", "fayda_fan_id", "fayda_fin", "first_name", "middle_name", "last_name", "gender", "date_of_birth", "mobile_number", "record_status", "record_status_reason"],
   "ls_farmer_location": ["geo_lowest_level_value_id", "geo_code_hierarchy_json"]
 } -%}
 {%- set out = {} -%}
@@ -16,6 +16,9 @@
     {%- if name == "mobile_number" and value is string and value|length == 9 and value[0] in "79" and value.isdigit() -%}{%- set value = "0" ~ value -%}{%- endif -%}
     {%- if value is defined and value is not none and value != "" and value != [] -%}{%- set _ = row.update({name: value}) -%}{%- endif -%}
   {%- endfor -%}
+  {#- Only Active and Inactive are taken over. An absent reason is sent empty, so that reactivation clears the old one. -#}
+  {%- if row.record_status in ["ACTIVE", "INACTIVE"] -%}{%- set _ = row.update({"record_status_reason": r.record_status_reason or none}) -%}
+  {%- else -%}{%- set _ = row.pop("record_status", none) -%}{%- set _ = row.pop("record_status_reason", none) -%}{%- endif -%}
   {%- set _ = out.update({section: [row]}) -%}
 {%- endfor -%}
 {{ out | tojson }}

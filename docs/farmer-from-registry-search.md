@@ -53,6 +53,28 @@ Registry: it is not consent-checked per request, and the Farmer does not sign it
 `unverified` and goes to the two officer stages. Enable it only after hub subscriptions and publishing are limited,
 and the ministry has accepted the exposure.
 
+## Active and inactive farmers
+
+The Farmer's profile notice (and the search answer) carry `record_status`.
+
+* **Farmer here.** The status and reason are part of the identity change request, under its approval policy; the
+  identity section shows both read-only. Once approved, the farmer's active Livestock records carry the reason
+  `Farmer inactive in the Farmer Registry`, which is removed again on reactivation, as is the Farmer's own reason.
+  No record is closed or hidden. A notice never changes the status of an Archived farmer.
+* **Farmer not here.** An inactive farmer is added as Inactive.
+* **Refused for an inactive farmer:** Submit of an intake (web, ODK, File Import, partner), its approval, and a change
+  request that adds a row (animal or event) to the farmer's Livestock record. Changes to existing rows are accepted.
+  When the Farmer is not here, Submit and approval ask the Farmer Registry; if it cannot answer, Submit goes on and
+  approval waits.
+* **Limit.** The status follows notices only. The Farmer Registry publishes the profile notice only when that topic
+  is switched on, and sends it again only when the farmer is next approved there.
+* **Waiting.** While a change request on the farmer's identity section is pending, a notice for that farmer is set
+  aside (ingestion status `NOT_APPLICABLE`, `Waiting for a pending change request`) without using up a try, so it
+  does not hold back other messages. Once the request is approved or rejected it is due again within a minute. Only
+  the newest notice is applied; an older one is marked `FAILED` with `Replaced by a newer notice`.
+* **Limit.** Only `ACTIVE` and `INACTIVE` are taken from a notice. A newer notice without one of these, such as an
+  `ARCHIVED` one, replaces an older notice that is still waiting, and that notice's status is then not applied.
+
 ## Deployed by
 
 | What | Where |

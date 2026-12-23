@@ -267,7 +267,7 @@ class InstallTests(unittest.TestCase):
                      "scoped_pkg.register_domain.services"):
             stubs[name] = types.ModuleType(name)
         stubs[enricher + ".g2p_livestock_enricher_services"] = types.SimpleNamespace(
-            canonical=None, setting=None, sign=None)
+            FarmerSearchError=ValueError, canonical=None, search_farmer=None, setting=None, sign=None)
         stubs["scoped_pkg.register_domain.services.identifier_rules"] = types.SimpleNamespace(FARMER_ID_PATTERN=None)
         stubs["scoped_pkg.intake_upsert_hook"] = types.SimpleNamespace(IntakeUpsertHook=type("Hook", (), {}))
         patcher = mock.patch.dict(sys.modules, stubs)

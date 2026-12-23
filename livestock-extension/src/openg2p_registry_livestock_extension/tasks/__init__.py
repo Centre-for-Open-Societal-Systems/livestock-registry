@@ -16,6 +16,7 @@ DOMAIN_SCHEDULE = {
     "vaccination_reminder_beat_producer": 3600.0,
     "approval_pending_reminder_beat_producer": 86400.0,
     "calving_reminder_beat_producer": 86400.0,
+    "farmer_notice_release": 60.0,
 }
 current_app.conf.beat_schedule = {
     **(current_app.conf.beat_schedule or {}),
@@ -24,3 +25,13 @@ current_app.conf.beat_schedule = {
 
 # The worker saves ODK and other ingested intakes: give it the API's intake service (intake_worker.py).
 from .. import intake_worker  # noqa: E402,F401
+
+# Farmer notices that waited for a change request (pipeline_change_request.py), on the worker that applies them.
+from celery import shared_task  # noqa: E402
+from openg2p_registry_celery_worker.engine import Engine  # noqa: E402
+from ..pipeline_change_request import release_waiting_notices  # noqa: E402
+
+
+@shared_task(name="farmer_notice_release", queue="registry_worker_queue")
+def farmer_notice_release():
+    release_waiting_notices(Engine.get_engine())
