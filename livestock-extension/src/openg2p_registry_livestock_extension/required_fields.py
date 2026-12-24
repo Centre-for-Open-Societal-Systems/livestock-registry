@@ -127,7 +127,7 @@ def condition_matches(condition: dict, values: dict) -> bool:
     if operator == "notEmpty":
         return field is not None and field != ""
     if operator in ("empty", "isEmpty"):
-        return field is None or field == ""
+        return field is None or field in ("", [])
     if operator in ("greaterThan", "lessThan"):
         try:
             left, right = float(field), float(expected)

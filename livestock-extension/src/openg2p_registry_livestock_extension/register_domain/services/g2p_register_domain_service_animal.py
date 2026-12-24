@@ -43,27 +43,6 @@ _ANIMAL_REGISTER_ID = "041a9f79-2142-548a-a15b-a4c76fc9f6f7"
 # (LIVESTOCK_SPECIES in the country pack), read via get_species_config. A new
 # tagless/flock species is a pack change, not a code change.
 
-# field -> human label used in the "Please provide the ... " message, mirroring
-# the fields marked "widget-required" on the Livestock Details form.
-# ear_tag_id/secondary_identifier are intentionally not listed here — which of
-# the two is required depends on species, so that's handled separately by
-# _validate_identifier_required. date_of_birth is likewise not listed here —
-# see _validate_date_of_birth_required.
-_REQUIRED_FIELDS = {
-    "species": "species",
-    "breed": "breed",
-    # Stays required for every species, no exception for a flock species —
-    # unlike date_of_birth below, there's no per-field carve-out here: this
-    # is G2R-135's mandatory constraint. GenderEnum.MIXED (models/enums.py)
-    # is what lets a flock row satisfy it honestly instead of picking an
-    # arbitrary MALE/FEMALE for 500 birds of both sexes.
-    "gender": "gender",
-    "vaccination_status": "vaccination status",
-    "health_status": "health status",
-    "registration_date": "registration date",
-}
-
-
 # The values of models/enums.py GenderEnum (animal_sex.ANIMAL_SEX_VALUES). Not
 # imported from there: this module is loaded under the extension's real package
 # name while the platform loads the models through the
@@ -128,10 +107,9 @@ class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainServic
             resolve_today_default(record, "registration_date")
             # Read-only on the staff form and derived from the vaccination
             # records once approved (vaccination_status_service): a new
-            # animal starts at NONE rather than being refused as incomplete.
+            # animal starts at NONE.
             if is_blank(record.get("vaccination_status")):
                 record["vaccination_status"] = "NONE"
-            self._validate_required_fields(record)
             requires_ear_tag, is_flock_species = await get_species_config(record.get("species"))
             # Breed is a plain (unfiltered) list in the dialog; keep a goat breed
             # off a cattle record here, server-side.
@@ -176,11 +154,6 @@ class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainServic
         await self._validate_no_duplicate_ear_tags(records, search=("intake",), exclude_submission_ids=own)
         await self._validate_no_duplicate_secondary_identifiers(records, search=("intake",), exclude_submission_ids=own)
 
-    def _validate_required_fields(self, record: dict) -> None:
-        for field, label in _REQUIRED_FIELDS.items():
-            if is_blank(record.get(field)):
-                validation_error(f"Please provide the {label} before saving the record.")
-
     def _validate_identifier_required(self, record: dict, requires_ear_tag: bool) -> None:
         """Every animal needs an identifier, but which one is mandatory
         depends on species: `ear_tag_id` when the species' "Requires Ear
@@ -188,9 +161,8 @@ class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainServic
         hive number, RFID, ...) otherwise, for a species that has no ear to
         tag. `requires_ear_tag` comes from get_species_config, called once
         per record by the caller — see validate_domain_attributes. Enforced
-        here too, not just via the form's "require" rules — see
-        require_field's docstring on why the backend can't rely on the
-        frontend alone for a required-field check.
+        here too, not just via the form's "require" rules, because the species
+        setting comes from Master Data.
         """
         if requires_ear_tag:
             if is_blank(record.get("ear_tag_id")):

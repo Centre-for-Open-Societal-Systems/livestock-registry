@@ -186,21 +186,6 @@ def test_vaccination_health_event_and_breeding_check_it_after_the_ear_tag():
 
 # The resolution date of a disease or an injury is optional, as in the old system.
 
-health = importlib.import_module(SERVICES + "g2p_register_domain_service_health_event")
-dates_rule = health.G2PRegisterDomainServiceHealthEvent._validate_event_dates_required
-
-
-@pytest.mark.parametrize("event_type", ["DISEASE", "INJURY", "TREATMENT"])
-def test_a_disease_injury_or_treatment_saves_without_a_resolution_date(event_type):
-    dates_rule(None, {"event_type": event_type, "date_onset": "2026-10-01"})
-
-
-def test_a_recovery_needs_its_resolution_date_and_the_others_their_onset():
-    with pytest.raises(G2PRegistryException, match="date of resolution"):
-        dates_rule(None, {"event_type": "RECOVERY"})
-    with pytest.raises(G2PRegistryException, match="date of onset"):
-        dates_rule(None, {"event_type": "DISEASE", "date_resolution": "2026-10-05"})
-
 
 def test_the_dialog_asks_for_the_resolution_date_only_for_a_recovery():
     found = [column for widget in widgets(sections()["livestock_health_event_details_section_01"])

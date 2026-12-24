@@ -39,7 +39,7 @@ class G2PVitalEvent:
     offspring_count: Mapped[int] = mapped_column(Integer, nullable=True)
     offspring_ear_tag_prefix: Mapped[str] = mapped_column(String, nullable=True)
     # Sex of the newborn(s) — captured here because G2PRegisterAnimal.gender is
-    # G2R-135 mandatory (see G2PRegisterDomainServiceAnimal._REQUIRED_FIELDS)
+    # G2R-135 mandatory (widget-required in the section metadata)
     # and nothing else on a Birth event can supply it: unlike species/breed,
     # a newborn's sex isn't the dam's, so it can't be copied off her Animal
     # row the way _create_offspring_profiles copies breed in the Odoo module.

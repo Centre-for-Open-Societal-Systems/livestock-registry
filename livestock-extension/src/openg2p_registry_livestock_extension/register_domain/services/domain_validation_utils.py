@@ -76,13 +76,7 @@ def is_blank(value) -> bool:
 
 
 def require_field(record: dict, field: str, label: str | None = None) -> None:
-    """Reject the save outright if field is missing/blank. Enforced here
-    server-side rather than only via "widget-required" in the form's JSON,
-    since a required-but-empty field is something the backend can always
-    catch reliably — unlike display quirks in the table-cell widgets, which
-    this project found are not something we can trust the frontend to get
-    right without source access to fix them.
-    """
+    """Refuse a blank value that the form metadata cannot require: a read-only field the server fills."""
     if is_blank(record.get(field)):
         validation_error(f"{label or field_label(field)} is required. Enter a value.")
 

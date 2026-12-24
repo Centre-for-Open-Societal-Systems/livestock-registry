@@ -40,6 +40,7 @@ from .domain_validation_utils import (
     tables_for,
     submission_ids_of,
     live_rows,
+    require_field,
 )
 from .ear_tag_check import EarTagExistsMixin
 
@@ -52,16 +53,6 @@ _logger = logging.getLogger("g2p-register-domain-service")
 # extension's own domain service.
 VITAL_EVENT_REGISTER_ID = "76811bf6-07df-5ed4-9466-13b782f627fe"
 ANIMAL_REGISTER_ID = "041a9f79-2142-548a-a15b-a4c76fc9f6f7"
-
-# field -> human label used in the "Please provide the ... " message, mirroring
-# the fields marked "widget-required" on the Vital Event Details form.
-_REQUIRED_FIELDS = {
-    "ear_tag_id": "livestock ear tag or secondary identifier",
-    "species": "species",
-    "event_type": "event type",
-    "event_date": "event date",
-}
-
 
 class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
 
@@ -88,8 +79,7 @@ class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, 
             await self._validate_ear_tag_exists(record, batch_reference)
             await fill_species_and_age_from_animal(record)
             normalize_disease_type(record)
-            self._validate_required_fields(record)
-            self._validate_disease_type(record)
+            require_field(record, "species")
             await validate_species_matches(record)
             self._validate_not_in_future(record, "event_date")
             self._validate_not_in_future(record, "date_onset")
@@ -105,11 +95,6 @@ class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, 
         # loop (see its validate_domain_attributes).
         await self._validate_no_duplicate_mortality(records)
         await self._validate_no_duplicate_disease(records)
-
-    def _validate_required_fields(self, record: dict) -> None:
-        for field, label in _REQUIRED_FIELDS.items():
-            if is_blank(record.get(field)):
-                validation_error(f"Please provide the {label} before saving the record.")
 
     async def _validate_birth_female_only(self, record: dict) -> None:
         """A BIRTH is logged against the dam -- only a Female animal can give
@@ -128,14 +113,6 @@ class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, 
                 "A birth event can only be logged against a female animal "
                 f"('{str(ear_tag_id).strip()}' is on file as {sex_label(gender)})."
             )
-
-    def _validate_disease_type(self, record: dict) -> None:
-        # Only a DISEASE vital event carries a diagnosis — the form hides
-        # disease_type for BIRTH/MORTALITY, so it must not be required there.
-        if str(record.get("event_type") or "").upper() != "DISEASE":
-            return
-        if is_blank(record.get("disease_type")):
-            validation_error("Please provide the disease before saving the record.")
 
     def _validate_not_in_future(self, record: dict, field: str) -> None:
         value = parse_date(record.get(field))
@@ -279,9 +256,8 @@ class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, 
         animal — mirrors the Old System's duplicate check on (line_id,
         disease_type, effective date of onset), which Gen2 had no
         equivalent of. Effective onset = date_onset if given, else
-        event_date — same fallback the Old System used, and safe here since
-        _validate_required_fields already guarantees event_date is filled
-        in for any record that reaches this point.
+        event_date — same fallback the Old System used. A row with neither is
+        skipped.
 
         `search` / `exclude_submission_ids`: which tables to look in and which
         submission to ignore — see exists_in_tables in domain_validation_utils.

@@ -1600,7 +1600,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "interval_days",
-         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-validation": {"min": 1}
         },
         {
          "widget": "radio",
