@@ -45,6 +45,15 @@ select that theme in Registry Details if it is not already active, and reload th
 Removing the image leaves the theme's primary background color. Factory themes remain
 read-only.
 
+## Record number link on the farmer's page
+
+The platform's table widgets have no link setting, and a read-only cell shows a custom widget as plain text; only
+`parent-lookup` is looked up in the widget registry. `RecordLinkWidget.tsx` is registered under that name: a column with
+`oan-record-register` and `oan-record-rows` shows a link to the one row with that record number, and every other
+`parent-lookup` column renders the platform's lookup. No pipeline runs `ci/widgets/check-record-link.sh`, which draws
+it with the pinned widget library: run it by hand whenever that library changes. Delete it when the platform has a link
+setting on table columns.
+
 ## Docker
 
 The image has no `.app/`, so `npm install` clones once. `npm run build` then skips the clone and applies `overrides/` before the Next build.
