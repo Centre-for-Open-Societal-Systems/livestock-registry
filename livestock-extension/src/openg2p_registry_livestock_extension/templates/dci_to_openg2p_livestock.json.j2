@@ -66,7 +66,7 @@
 {% for animal in animals %}
     {# DCI sex (male / female) as the Master Data LIVESTOCK_SEX code. #}
     {% set sex = {"MALE": "SEX_MALE", "FEMALE": "SEX_FEMALE"}.get((animal.get("sex", "") or "") | upper, "") %}
-    {#- An unknown health status or event type is passed on, so that the Master Data check refuses it by name. -#}
+    {#- An unknown health status, event type, cause or outcome is passed on, so that the Master Data check refuses it by name. -#}
     {% set health = (animal.get("health_status", "") or "HEALTHY") | string | upper | replace(" ", "_") %}
     {
       "ear_tag_id": {{ text(animal.get('ear_tag_id', '')) }},
@@ -115,8 +115,7 @@
   "ls_vital_event_details": [
 {% for event in vital_events %}
     {% set event_type = (event.get("event_type", "") or "BIRTH") | string | upper %}
-    {% set cause = (event.get("cause", "") or "UNKNOWN") | upper %}
-    {% if cause not in ["DISEASE", "ACCIDENT", "PREDATION", "SLAUGHTER", "UNKNOWN"] %}{% set cause = "UNKNOWN" %}{% endif %}
+    {% set cause = (event.get("cause", "") or "UNKNOWN") | string | upper %}
     {
       "ear_tag_id": {{ text(event.get('ear_tag_id', '')) }},
       "species": {{ text((event.get('species', '') or '') | upper | replace(' ', '_')) }},
@@ -131,8 +130,7 @@
   "ls_breeding_details": [
 {% for breeding in breedings %}
     {% set event_type = (breeding.get("event_type", "") or "NATURAL") | string | upper %}
-    {% set outcome = (breeding.get("outcome", "") or "PENDING") | upper %}
-    {% if outcome not in ["PENDING", "SUCCESSFUL", "FAILED"] %}{% set outcome = "PENDING" %}{% endif %}
+    {% set outcome = (breeding.get("outcome", "") or "PENDING") | string | upper %}
     {
       "ear_tag_id": {{ text(breeding.get('ear_tag_id', '')) }},
       "species": {{ text((breeding.get('species', '') or '') | upper | replace(' ', '_')) }},

@@ -17,6 +17,8 @@ CHECKED = [
     ("health_event_details", "ls_health_event_details", "event_type", "LIVESTOCK_HEALTH_EVENT_TYPE"),
     ("vital_event_details", "ls_vital_event_details", "event_type", "LIVESTOCK_VITAL_EVENT_TYPE"),
     ("breeding_details", "ls_breeding_details", "event_type", "LIVESTOCK_BREEDING_METHOD"),
+    ("vital_event_details", "ls_vital_event_details", "cause", "LIVESTOCK_CAUSE_OF_DEATH"),
+    ("breeding_details", "ls_breeding_details", "outcome", "LIVESTOCK_BREEDING_OUTCOME"),
 ]
 
 
@@ -91,7 +93,17 @@ def test_the_farmer_registration_date_is_neither_sent_nor_filled_in_on_screen():
 def test_an_unknown_value_is_passed_on(source, section, field, attribute):
     assert partner_message({source: [{field: "something else"}]})[section][0][field].startswith("SOMETHING")
     assert partner_message({source: [{field: 7}]})[section][0][field] == "7"
-    assert partner_message({source: [{}]})[section][0][field] in ("HEALTHY", "DISEASE", "BIRTH", "NATURAL")
+    assert partner_message({source: [{}]})[section][0][field] in ("HEALTHY", "DISEASE", "BIRTH", "NATURAL", "UNKNOWN", "PENDING")
+
+
+@pytest.mark.parametrize("source,section,field,known,default", [
+    ("vital_event_details", "ls_vital_event_details", "cause", "Predation", "UNKNOWN"),
+    ("breeding_details", "ls_breeding_details", "outcome", "Successful", "PENDING"),
+])
+def test_a_known_cause_or_outcome_is_kept_and_a_missing_one_gets_the_default(source, section, field, known, default):
+    assert partner_message({source: [{field: known}]})[section][0][field] == known.upper()
+    for event in ({}, {field: ""}, {field: None}):
+        assert partner_message({source: [event]})[section][0][field] == default
 
 
 @pytest.mark.parametrize("source,section,field,attribute", CHECKED)
