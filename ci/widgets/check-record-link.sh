@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Draw the record number link with the widget library the staff UI is built with: the versions
-# come from the pinned staff-ui (ui/staff-ui/deps.json), so a pin change is checked here.
+# come from the pinned staff-ui (ui/staff-ui/deps.json). No pipeline runs this: run it by hand
+# whenever the pinned widget library changes.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

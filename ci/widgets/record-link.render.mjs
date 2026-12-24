@@ -1,6 +1,6 @@
 // The record number link drawn by the real widget library, in both of its table widgets.
-// Run by check-record-link.sh, which installs the version the staff UI pin asks for. It fails
-// when an upgrade stops handing a read-only table column to the widget registry.
+// Run by hand with check-record-link.sh, which installs the version the staff UI pin asks for. It
+// fails when that version no longer hands a read-only table column to the widget registry.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement as h } from 'react';
