@@ -51,6 +51,9 @@ and the `openg2p-registry` dependency in `Chart.yaml` with it. These tests fail 
 - `test/test_image_names.py`: the Dockerfiles against the chart's `appVersion`;
 - `test/test_metadata_consistency.py`, which checks the platform's base model columns against the pin.
 
+When the widget library version changes (it follows the staff UI pin, `ui/staff-ui/deps.json`), run
+`bash ci/widgets/check-record-link.sh`: it shows whether the record number link still works.
+
 ## Rollback
 
 What the pipelines do today:
