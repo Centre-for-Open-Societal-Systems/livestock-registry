@@ -5,8 +5,6 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 from sqlalchemy import and_
 
 from .local_date import local_today
-from .plain_text import name_part
-from .audit_snapshot import AuditSnapshotMixin
 from .animal_sex import SEX_FEMALE, sex_code, sex_label
 
 from .domain_validation_utils import (
@@ -44,7 +42,7 @@ _REQUIRED_FIELDS = {
 _CYCLE_WINDOW_DAYS = 21
 
 
-class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields
@@ -263,7 +261,7 @@ class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, AuditSnapshotMixin, G2
         if extra:
             record_name.extend(str(item).strip() for item in extra if str(item).strip())
         record_name.extend(
-            name_part(key, payload.get(key))
+            str(payload.get(key)).strip()
             for key in keys
             if str(payload.get(key) or "").strip()
         )

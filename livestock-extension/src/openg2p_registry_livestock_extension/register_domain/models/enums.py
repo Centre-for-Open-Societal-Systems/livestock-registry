@@ -120,11 +120,3 @@ class EventLocationEnum(StrEnum):
     FIELD = "FIELD"
     QUARANTINE_CENTER = "QUARANTINE_CENTER"
     OTHER = "OTHER"
-
-
-class AuditActionTypeEnum(StrEnum):
-    CREATE = "CREATE"
-    UPDATE = "UPDATE"
-    DELETE = "DELETE"
-    IMPORT = "IMPORT"
-    SYNC = "SYNC"

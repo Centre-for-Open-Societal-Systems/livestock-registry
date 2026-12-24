@@ -2,8 +2,6 @@ import logging
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 
-from .plain_text import name_part
-from .audit_snapshot import AuditSnapshotMixin
 
 from .domain_validation_utils import field_label, as_int, is_blank, validation_error
 
@@ -18,7 +16,7 @@ _REQUIRED_FIELDS = {
 }
 
 
-class G2PRegisterDomainServiceVaccineSchedule(AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceVaccineSchedule(G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields
@@ -65,7 +63,7 @@ class G2PRegisterDomainServiceVaccineSchedule(AuditSnapshotMixin, G2PRegisterDom
         if extra:
             record_name.extend(str(item).strip() for item in extra if str(item).strip())
         record_name.extend(
-            name_part(key, payload.get(key))
+            str(payload.get(key)).strip()
             for key in keys
             if str(payload.get(key) or "").strip()
         )

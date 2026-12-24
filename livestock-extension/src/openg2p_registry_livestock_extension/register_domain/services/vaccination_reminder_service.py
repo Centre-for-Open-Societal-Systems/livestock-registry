@@ -19,7 +19,6 @@ import logging
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from .plain_text import plain_code_text
 from .reminder_alert_utils import (
     already_sent, animal_not_deceased_sql, ensure_tracking_table, record_sent, resolve_recipients,
     send_email, today,
@@ -90,7 +89,7 @@ def _send_reminder(engine: Engine, reminder_type: str, subject_prefix: str, rec:
         return False
 
     recipients = resolve_recipients("VACCINATION_REMINDER_FALLBACK_EMAILS")
-    vaccine = plain_code_text(rec.get("vaccine_type")) or "vaccination"
+    vaccine = rec.get("vaccine_type") or "vaccination"
     subject = f"{subject_prefix}: {vaccine} for {rec['ear_tag_id'] or 'animal'}"
     body = (
         f"Ear tag: {rec.get('ear_tag_id') or '-'}\n"

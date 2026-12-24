@@ -5,8 +5,6 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 
 from .identifier_rules import EAR_TAG_PATTERN
 from .local_date import local_today
-from .plain_text import plain_code_text
-from .audit_snapshot import AuditSnapshotMixin
 from .animal_sex import ANIMAL_SEX_OFFERED, ANIMAL_SEX_VALUES, SEX_MIXED, normalize_sex, sex_code, sex_label
 
 from .domain_validation_utils import (
@@ -73,7 +71,7 @@ _REQUIRED_FIELDS = {
 _ANIMAL_SEX_VALUES = ANIMAL_SEX_VALUES
 
 
-class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceAnimal(G2PRegisterDomainService):
 
     # Total Livestock on the holding follows the Animal register: refreshed
     # when an animal reaches it on a first approval (post_ingest) or through a
@@ -479,6 +477,6 @@ class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainServic
             record_name.append(str(identifier).strip())
         species = payload.get("species")
         if species and str(species).strip():
-            record_name.append(plain_code_text(species))
+            record_name.append(str(species).strip())
 
         return " ".join(record_name).strip()

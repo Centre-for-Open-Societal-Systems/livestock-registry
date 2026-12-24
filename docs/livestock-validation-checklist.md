@@ -29,13 +29,13 @@ No registry code was modified in runs 1 and 2. Fixes found in run 3 are in their
 
 ## 1. What livestock had before the refactor (develop, deployed on dev)
 
-- Web intake form with 8 sections: Farmer (ID, FAN, name, contact), Survey Personnel, Location, Livestock Details, Health Events, Vaccinations, Vital Events, Breeding. 11 registers: Farmer, Livestock, Animal, HealthEvent, Vaccination, VitalEvent, Breeding, Retagging, VaccineSchedule, ImportBatch, AuditLog.
+- Web intake form with 8 sections: Farmer (ID, FAN, name, contact), Survey Personnel, Location, Livestock Details, Health Events, Vaccinations, Vital Events, Breeding. 9 registers: Farmer, Livestock, Animal, HealthEvent, Vaccination, VitalEvent, Breeding, Retagging, VaccineSchedule.
 - Farmer enrichment by Farmer ID from the Farmer Registry on submit.
 - Single-stage Woreda approval through AWE with a custom approver resolver; change requests on approved records with version history.
 - ODK: Collect form → ODK Central → connector → partner API → intake → approval. File import (Excel template, grouped by farmer). DCI search by Farmer ID and ear tag.
 - Dialog behaviour: breed and vaccine filtered by species, ear-tag picker of the submission's animals, Species/Age auto-fill, live age, date defaults, ear-tag format check.
 - Server rules: duplicate ear tag and event checks, BIRTH reserves offspring ear tags and creates calves, next due date from the vaccine schedule, health/vaccination status auto-update, deceased handling, Region/Zone/Woreda/Kebele names on records.
-- Background jobs: vaccination, calving and approval-pending reminders, outbreak alert, audit retention. Animals finder with bulk status update. Dashboard reporting views. Local docker-compose stack.
+- Background jobs: vaccination, calving and approval-pending reminders, outbreak alert. Animals finder with bulk status update. Dashboard reporting views. Local docker-compose stack.
 - All of it was built on platform patches (core find/replace at build, runtime monkeypatches, compiled UI bundle edits). Removing those patches is the point of the refactor.
 
 ## 2. New in the refactor (verified)

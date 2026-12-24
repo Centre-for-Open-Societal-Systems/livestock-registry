@@ -57,17 +57,17 @@
       "to_section": "livestock_livestock_location_section_03",
       "mechanism": "geo_hierarchy_derived",
       "reason": "The Location section uses the native geo-hierarchy widget (Master Data geo unit ids); the per-level id is filled from geo_code_hierarchy_json on save"
-    },
-    {
-      "from_section": "livestock_audit_log_details_section_01",
-      "path": "res_record_id",
-      "to_section": "livestock_audit_log_details_section_01",
-      "mechanism": "retired_display_column",
-      "patch": "livestock-extension/src/openg2p_registry_livestock_extension/meta_data/register-metadata/g2p_register_sections.sql",
-      "reason": "G2R-731: the Audit Log's Related Record column was always empty: res_record_id is an integer column and records are identified by UUIDs, so nothing could fill it. The record id is shown in Changes. The column and any data stay in the table."
     }
   ],
   "retired_registers": [
+    {
+      "register_id": "6a3699f0-4b17-5d0d-b8b3-4822bfdab7aa",
+      "register_mnemonic": "AuditLog",
+      "section_ids": [
+        "livestock_audit_log_details_section_01"
+      ],
+      "reason": "Audit Log screen removed: staff use the platform's History tab. The tables and their rows are kept"
+    },
     {
       "register_id": "0fd11be9-83d7-5d2e-9dea-e0653add7059",
       "register_mnemonic": "ImportBatch",
