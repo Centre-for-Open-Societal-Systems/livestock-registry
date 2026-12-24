@@ -5,6 +5,7 @@ import { AnimalPickerWidget } from './AnimalPickerWidget';
 import { FilteredSelectWidget, OanSelectWidget } from './FilteredSelectWidget';
 import { GeoPointWidget } from './GeoPointWidget';
 import { NextDueDateWidget } from './NextDueDateWidget';
+import { RecordLinkWidget } from './RecordLinkWidget';
 
 // Native defaults remain registered; add only the domain widgets.
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
@@ -21,6 +22,11 @@ widgetRegistry.register({ widget: 'oan-filtered-select', component: FilteredSele
 widgetRegistry.register({ widget: 'oan-vaccine-select', component: FilteredSelectWidget as never });
 // Vaccination dialog: Next Due Date from the vaccination date and the vaccine's interval.
 widgetRegistry.register({ widget: 'oan-next-due-date', component: NextDueDateWidget as never });
+
+// A read-only table cell asks the registry only for "parent-lookup" (both table widgets show
+// every other custom widget as plain text), so the record number link takes that name: only
+// columns marked "oan-record-register" change.
+widgetRegistry.register({ widget: 'parent-lookup', component: RecordLinkWidget as never });
 
 // Date fields in table dialogs: the calendar opens over the page instead of being cut off
 // by the dialog's scrolling body (calendarPopup.ts).

@@ -2276,12 +2276,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "997676d3-7008-59f9-b23e-613ad79bbb08.records",
        "widget-data-columns": [
         {
-         "widget": "text",
+         "widget": "parent-lookup",
          "column-key": "functional_record_id",
          "widget-type": "input",
          "widget-label": "Record number",
          "widget-readonly": true,
-         "widget-data-path": "functional_record_id"
+         "widget-data-path": "functional_record_id",
+         "oan-record-register": "livestock",
+         "oan-record-rows": "997676d3-7008-59f9-b23e-613ad79bbb08.records"
         },
         {
          "widget": "date",
