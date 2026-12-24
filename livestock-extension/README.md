@@ -27,9 +27,9 @@ and `*_event_ids` one2many fields.
 | `VaccineSchedule` | Livestock | `g2p_register_vaccine_schedules` | `g2p.livestock.vaccine.schedule` |
 
 There is no Audit Log screen: staff see what changed on a record in the
-platform's History tab. Audit lines written by earlier releases stay in the
-registry database, in `g2p_register_audit_logs`, and nothing deletes them. To
-read them:
+platform's History tab. On a database that had the audit tables, the lines
+written by earlier releases stay in `g2p_register_audit_logs`, and nothing
+deletes them; a fresh install does not create the table. To read them:
 
 ```sql
 SELECT event_timestamp, user_name, user_role, action_type, res_model, animal_id,
