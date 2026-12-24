@@ -22,6 +22,7 @@ from .domain_validation_utils import (
     tables_for,
     submission_ids_of,
     live_rows,
+    require_field,
 )
 
 # Kept as its own import line rather than folded into the block above: the
@@ -54,20 +55,6 @@ _HEALTH_STATUS_BY_EVENT_TYPE = {
     "RECOVERY": "HEALTHY",
 }
 
-# field -> human label used in the "Please provide the ... " message, mirroring
-# the fields marked "widget-required" on the Health Event Details form.
-#
-# disease_type is NOT here even though the form shows it as required-looking:
-# it is only mandatory for a DISEASE event (see _validate_disease_type below,
-# mirroring vital_event's _validate_offspring_count) — an INJURY/TREATMENT/
-# RECOVERY event hides the field entirely and must not be blocked on it.
-_REQUIRED_FIELDS = {
-    "ear_tag_id": "livestock ear tag or secondary identifier",
-    "species": "species",
-    "event_type": "event type",
-}
-
-
 class G2PRegisterDomainServiceHealthEvent(EventIntakeCheckMixin, EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
@@ -86,46 +73,12 @@ class G2PRegisterDomainServiceHealthEvent(EventIntakeCheckMixin, EarTagExistsMix
             await validate_animal_not_deceased(record, "health event")
             await fill_species_and_age_from_animal(record)
             normalize_disease_type(record)
-            self._validate_required_fields(record)
-            self._validate_disease_type(record)
-            self._validate_event_dates_required(record)
+            require_field(record, "species")
             await validate_species_matches(record)
             self._validate_not_in_future(record, "date_onset")
             self._validate_date_order(record, "date_onset", "date_resolution")
             self._validate_not_in_future(record, "date_resolution")
         await self._validate_no_duplicate_events(records)
-
-    def _validate_required_fields(self, record: dict) -> None:
-        for field, label in _REQUIRED_FIELDS.items():
-            if is_blank(record.get(field)):
-                validation_error(f"Please provide the {label} before saving the record.")
-
-    def _validate_event_dates_required(self, record: dict) -> None:
-        """Date of Onset / Date of Resolution as the Health Event Details
-        dialog asks for them (see the health event section):
-            DISEASE    onset required; resolution optional (an animal still sick has none)
-            INJURY     onset required; resolution optional
-            TREATMENT  onset required (the form hides resolution)
-            RECOVERY   resolution required (the form hides onset)
-        The resolution of a disease or an injury is optional as in the old
-        system; it is added later, or recorded as a recovery. Mirrors
-        _validate_disease_type below -- the form's conditional "require"
-        action alone can't be trusted for API / bulk-import clients that
-        bypass it.
-        """
-        event_type = str(record.get("event_type") or "").upper()
-        if event_type != "RECOVERY" and is_blank(record.get("date_onset")):
-            validation_error("Please provide the date of onset before saving the record.")
-        if event_type == "RECOVERY" and is_blank(record.get("date_resolution")):
-            validation_error("Please provide the date of resolution before saving the record.")
-
-    def _validate_disease_type(self, record: dict) -> None:
-        # Only a DISEASE event carries a disease — the form hides disease_type
-        # for INJURY/TREATMENT/RECOVERY, so it must not be required there.
-        if str(record.get("event_type") or "").upper() != "DISEASE":
-            return
-        if is_blank(record.get("disease_type")):
-            validation_error("Please provide the disease before saving the record.")
 
     def _validate_not_in_future(self, record: dict, field: str) -> None:
         value = parse_date(record.get(field))

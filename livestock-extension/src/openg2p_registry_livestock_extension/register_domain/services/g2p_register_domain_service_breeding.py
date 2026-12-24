@@ -23,18 +23,11 @@ from .domain_validation_utils import (
     tables_for,
     submission_ids_of,
     live_rows,
+    require_field,
 )
 from .ear_tag_check import EarTagExistsMixin
 
 _logger = logging.getLogger("g2p-register-domain-service")
-
-# field -> human label used in the "Please provide the ... " message, mirroring
-# the fields marked "widget-required" on the Breeding Details form.
-_REQUIRED_FIELDS = {
-    "ear_tag_id": "livestock ear tag or secondary identifier",
-    "species": "species",
-    "event_type": "event type",
-}
 
 # Same cycle window the Old System used (g2p_livestock_registry/models/
 # livestock_event.py _check_duplicate_breeding_event): a Natural Breeding or
@@ -61,7 +54,7 @@ class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, AuditSnapshotMixin, G2
             await self._validate_ear_tag_exists(record, batch_reference)
             await validate_animal_not_deceased(record, "breeding event")
             await fill_species_and_age_from_animal(record)
-            self._validate_required_fields(record)
+            require_field(record, "species")
             await self._validate_female_only(record)
             await validate_species_matches(record)
             self._validate_not_in_future(record, "breeding_date")
@@ -72,11 +65,6 @@ class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, AuditSnapshotMixin, G2
         # G2PRegisterDomainServiceVitalEvent's own duplicate checks, which
         # run the same way after its per-record loop.
         await self._validate_no_duplicate_breeding(records)
-
-    def _validate_required_fields(self, record: dict) -> None:
-        for field, label in _REQUIRED_FIELDS.items():
-            if is_blank(record.get(field)):
-                validation_error(f"Please provide the {label} before saving the record.")
 
     async def _validate_female_only(self, record: dict) -> None:
         """Breeding is logged against the dam -- only a Female animal can be

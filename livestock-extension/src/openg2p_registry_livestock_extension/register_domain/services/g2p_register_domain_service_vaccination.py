@@ -24,6 +24,7 @@ from .domain_validation_utils import (
     validate_belongs_to_species,
     ensure_ear_tags_belong_to_submission,
     live_rows,
+    require_field,
 )
 
 # Kept as its own import line rather than folded into the block above: the
@@ -47,16 +48,6 @@ _logger = logging.getLogger("g2p-register-domain-service")
 # g2p_register_domain_service_health_event.py.
 VACCINATION_REGISTER_ID = "51c1f6d6-856a-5e2f-84e9-ff5abdc4fb75"
 
-# field -> human label used in the "Please provide the ... " message, mirroring
-# the fields marked "widget-required" on the Vaccination Details form.
-_REQUIRED_FIELDS = {
-    "ear_tag_id": "livestock ear tag or secondary identifier",
-    "species": "species",
-    "vaccine_type": "vaccine",
-    "vaccination_date": "vaccination date",
-}
-
-
 class G2PRegisterDomainServiceVaccination(EventIntakeCheckMixin, EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
@@ -75,7 +66,7 @@ class G2PRegisterDomainServiceVaccination(EventIntakeCheckMixin, EarTagExistsMix
             await validate_animal_not_deceased(record, "vaccination")
             await fill_species_and_age_from_animal(record)
             resolve_today_default(record, "vaccination_date")
-            self._validate_required_fields(record)
+            require_field(record, "species")
             # Vaccine is a plain (unfiltered) list in the dialog; keep a goat vaccine
             # off a cattle animal here, server-side.
             await validate_belongs_to_species(record.get("vaccine_type"), record.get("species"), "Vaccine", "VACCINE_TYPE")
@@ -85,11 +76,6 @@ class G2PRegisterDomainServiceVaccination(EventIntakeCheckMixin, EarTagExistsMix
             await self._populate_next_due_date(record)
             self._validate_date_order(record, "vaccination_date", "next_due_date")
         await self._validate_no_duplicate_events(records)
-
-    def _validate_required_fields(self, record: dict) -> None:
-        for field, label in _REQUIRED_FIELDS.items():
-            if is_blank(record.get(field)):
-                validation_error(f"Please provide the {label} before saving the record.")
 
     def _validate_not_in_future(self, record: dict, field: str) -> None:
         value = parse_date(record.get(field))

@@ -113,7 +113,6 @@ class G2PRegisterDomainServiceRetagging(AuditSnapshotMixin, G2PRegisterDomainSer
             if str(record.get("internal_record_id") or "") in applied_ids:
                 continue
             self._normalize(record)
-            self._validate_required_fields(record)
             record["ear_tag_id"] = old_tag = normalize_ear_tag_text(record.get("ear_tag_id")) or ""
             record["new_ear_tag_id"] = new_tag = normalize_ear_tag_text(record.get("new_ear_tag_id")) or ""
             if not EAR_TAG_PATTERN.match(new_tag):
@@ -149,11 +148,6 @@ class G2PRegisterDomainServiceRetagging(AuditSnapshotMixin, G2PRegisterDomainSer
         for key in ("ear_tag_id", "new_ear_tag_id"):
             if not is_blank(record.get(key)):
                 record[key] = _tag(record[key])
-
-    def _validate_required_fields(self, record: dict) -> None:
-        for field, label in _REQUIRED_FIELDS.items():
-            if is_blank(record.get(field)):
-                validation_error(f"Please provide the {label} before saving the record.")
 
     async def _validate_new_tag_free(self, new_tag: str) -> None:
         if await ear_tag_exists(new_tag):
