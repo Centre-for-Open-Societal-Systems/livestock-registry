@@ -57,7 +57,6 @@ the chart.
 | 3 | Partner `Livestock` (ODK sender) and `Staff Portal` (File Import) exist in Master Data `g2p_partners` | db-seed creates them; DevOps only if the seed cannot reach Master Data | ingest of an ODK submission does not fail with `PARTNER_NOT_REGISTERED` |
 | 4 | ODK connector pipeline in namespace `common`: Central base URL, project 14, form `livestock_registry`, data model `ODK_TO_LIVESTOCK_INTAKE`, target our partner API, a Central web user with access to project 14 | DevOps | connector UI shows `last_poll_status = SUCCESS` |
 | 5 | AWE trusts tokens issued by `keycloak-livestock-development` | DevOps | finalizing a submission does not answer `Invalid issuer` |
-| 6 | SMTP for reminder and outbreak mails | DevOps | not configured on dev today; jobs run but no mail is sent |
 | 7 | Master Data 1.1 or later in the commons, reachable by the registry with a bearer token: CSRF off for API reads (`MASTER_DATA_API_CSRF_ENABLED=false`) | DevOps | the Livestock form shows species and breed lists; db-seed log shows `code lists: ... values in 5 lists` |
 | 8 | Partner Management: partners `Livestock` (ODK sender) and `Staff Portal` (File Import), or Partner Management not configured for the registry | DevOps | ODK ingest does not fail with `PARTNER_NOT_REGISTERED` |
 | 9 | Secret `commons-services-staff-portal` exists in `live` | DevOps | staff API pod starts without a missing-secret error |
@@ -147,7 +146,6 @@ does for a new one.
 
 ## 7. Known limits on dev today
 
-- No reminder or outbreak mail (no SMTP).
 - No in-app notifications (no public Novu on dev).
 - The state label of a verified record still reads "Region approved
   (verified)" from the four-level days; the state itself is correct.

@@ -282,6 +282,5 @@ def test_business_dates_read_the_registry_date_not_the_server_date():
     with patch.object(local_date, "datetime") as clock:
         clock.now.return_value = late
         expected = date(2026, 10, 30)
-        for module in ("reminder_alert_utils", "vaccination_status_service", "outbreak_alert_service"):
-            assert hasattr(importlib.import_module(SERVICES + module), "local_today")
-        assert importlib.import_module(SERVICES + "reminder_alert_utils").today() == expected
+        status = importlib.import_module(SERVICES + "vaccination_status_service")
+        assert status.local_today() == expected

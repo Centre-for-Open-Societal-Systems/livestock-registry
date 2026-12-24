@@ -1,7 +1,7 @@
 """VACCINATION lines — a child of LIVESTOCK.
 
 Mirrors `g2p.livestock.vaccination`. `next_due_date` is computed in the Odoo module
-from the vaccine schedule's interval; it is stored here so the overdue reminders can
+from the vaccine schedule's interval; it is stored here so the overdue sweep can
 be driven straight off the register without recomputing.
 """
 

@@ -17,7 +17,7 @@
     {
       "id": "B04",
       "capability": "Domain scheduled tasks",
-      "evidence": "Five retained Livestock tasks now load through native CELERY_IMPORTS with standard shared tasks, original cadences and additive schedules. Worker/beat registration is verified; real retention/alert/reminder data and notification acceptance remain NOT RUN."
+      "evidence": "The retained Livestock tasks now load through native CELERY_IMPORTS with standard shared tasks and additive schedules. Worker/beat registration is verified; acceptance on real data remains NOT RUN."
     },
     {
       "id": "B05",
@@ -122,9 +122,6 @@
   "verification_followup": "ONBOARDING_VERIFICATION.json",
   "domain_schedules": {
     "loader": "openg2p_registry_extensions.tasks",
-    "registered_tasks": 5,
-    "outbreak_seconds": 900,
-    "daily_seconds": 86400,
     "environment_execution": "NOT RUN"
   },
   "metadata_verification": "new-dev/comparison.json",
