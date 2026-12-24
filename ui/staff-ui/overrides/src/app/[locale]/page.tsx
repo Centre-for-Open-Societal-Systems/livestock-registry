@@ -26,6 +26,14 @@ import {
 } from '@/features/shared/permissions';
 import { TASK_ARTIFACT_FILTER_OPTIONS } from '@/features/approval/constants';
 import Can from '@/components/shared/Can';
+import { useRbac } from '@/context/RbacContext';
+import { ACTIVITY_ACTIONS } from '@/features/shared/permissions';
+import { useActivityRegisters } from '@/features/activity/hooks/useActivityRegisters';
+import { activityRegisterPath, registerLabel } from '@/features/activity/utils/labels';
+
+// Activity registers share the Registers dropdown with record registers; their
+// option values carry this prefix so a search opens the activity register page.
+const ACTIVITY_OPTION_PREFIX = 'activity:';
 
 
 type ActiveStatsCard =
@@ -61,6 +69,8 @@ export default function Home() {
 
 
     const { registers } = useRegister();
+    const { can } = useRbac();
+    const { registers: activityRegisters } = useActivityRegisters(can(ACTIVITY_ACTIONS.view));
 
     const registerList =
         registers.map(r => ({
@@ -84,6 +94,16 @@ export default function Home() {
             .map(r => ({ value: r.register_mnemonic.toLowerCase(), label: t(r.register_subject) }))
         : registerList;
 
+    // The Registers card lists activity registers too, after the record
+    // registers; intake forms apply to record registers only.
+    const registerCardList = [
+        ...registerList,
+        ...activityRegisters.map(r => ({
+            value: `${ACTIVITY_OPTION_PREFIX}${r.register_mnemonic.toLowerCase()}`,
+            label: `${registerLabel(r)} (${t('activity')})`,
+        })),
+    ];
+
     const taskArtifactOptions = TASK_ARTIFACT_FILTER_OPTIONS.map((opt) => ({
         value: opt.value,
         label:
@@ -105,14 +125,21 @@ export default function Home() {
         register?: string,
     ): string | null => {
         if (card === 'registers' || card === 'form-submissions') {
-            const choices = card === 'form-submissions' ? intakeRegisterList : registerList;
-            const isChoice = (value?: string) => !!value && choices.some(r => r.value === value);
+            // The Registers card also lists activity registers; form
+            // submissions only the registers that have an intake form.
+            const options = card === 'registers' ? registerCardList : intakeRegisterList;
+            const isOption = (v?: string) =>
+                !!v && v !== 'select' && options.some(o => o.value === v);
             const selected =
-                (isChoice(register) && register)
-                || (isChoice(selectedRegister) && selectedRegister)
-                || choices[0]?.value;
+                (isOption(register) && register)
+                || (isOption(selectedRegister) && selectedRegister)
+                || options[0]?.value;
 
             if (!selected) return null;
+
+            if (selected.startsWith(ACTIVITY_OPTION_PREFIX)) {
+                return activityRegisterPath(selected.slice(ACTIVITY_OPTION_PREFIX.length));
+            }
 
             return card === 'registers'
                 ? `/register/${selected}`
@@ -138,6 +165,12 @@ export default function Home() {
         const searchValue = value.trim();
         const basePath = getCardPath(activeStatsCard, register);
         if (!basePath) return;
+
+        // An activity register page has no record search; open it as is.
+        if (basePath.startsWith(activityRegisterPath(''))) {
+            router.push(basePath);
+            return;
+        }
 
         const params = new URLSearchParams();
         if (searchValue) {
@@ -198,7 +231,7 @@ export default function Home() {
             style={{ backgroundImage: dashboardImage ? `url(${JSON.stringify(dashboardImage)})` : 'none' }}
         >
             <div className="relative">
-                <div className="mx-auto flex max-w-6xl flex-col items-center px-4 sm:px-6 py-8 sm:py-10 lg:py-12 space-y-10 sm:space-y-12 lg:space-y-14">
+                <div className="mx-auto flex w-full max-w-6xl xl:max-w-7xl flex-col items-center px-4 sm:px-6 py-8 sm:py-10 lg:py-12 space-y-10 sm:space-y-12 lg:space-y-14">
 
                     {/* stats cards */}
                     {useStatsCarousel ? (
@@ -231,28 +264,29 @@ export default function Home() {
                         action={activeStatsCard === 'tasks' ? undefined : viewAction}
                         anyOf={activeStatsCard === 'tasks' ? taskSearchAnyOf : undefined}
                         fallback={
-                            <div className="relative border border-primary-second flex h-14 w-4/5 items-center rounded-[10px] bg-neutral-second overflow-visible">
-                                <div className="relative flex items-center w-full h-full">
+                            <div className="relative border border-primary-second flex h-14 w-full min-w-0 md:w-4/5 items-center rounded-[10px] bg-neutral-second overflow-visible">
+                                <div className="relative flex items-center w-full min-w-0 h-full">
                                     <SearchBar
                                         placeholder={searchPlaceholders[activeStatsCard]}
                                         category={selectedRegister}
                                         onSearch={() => { }}
+                                        textClass="text-base sm:text-[20px]"
+                                        iconClassName="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6"
                                     />
                                     <div className="absolute inset-0 z-10 cursor-not-allowed" />
                                 </div>
                             </div>
                         }
                     >
-                        <div className="relative border border-primary-second flex h-14 w-4/5 items-center rounded-[10px] bg-neutral-second overflow-visible">
+                        <div className="relative border border-primary-second flex h-14 w-full min-w-0 md:w-4/5 items-center rounded-[10px] bg-neutral-second overflow-visible">
 
-                            {activeStatsCard === 'registers' &&
-                                registerList?.length > 0 && (
-                                    <SearchBarDropdown
-                                        options={registerList}
-                                        selected={selectedRegister}
-                                        onChange={setSelectedRegister}
-                                    />
-                                )}
+                            {activeStatsCard === 'registers' && registerCardList.length > 0 && (
+                                <SearchBarDropdown
+                                    options={registerCardList}
+                                    selected={selectedRegister}
+                                    onChange={setSelectedRegister}
+                                />
+                            )}
 
                             {activeStatsCard === 'form-submissions' &&
                                 intakeRegisterList?.length > 0 && (
@@ -283,6 +317,8 @@ export default function Home() {
                                 placeholder={searchPlaceholders[activeStatsCard]}
                                 category={selectedRegister}
                                 onSearch={handleSearch}
+                                textClass="text-base sm:text-[20px]"
+                                iconClassName="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6"
                             />
                         </div>
                     </Can>

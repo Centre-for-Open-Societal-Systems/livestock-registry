@@ -9,8 +9,16 @@ global:
   keycloakExternalIssuerUrl: https://keycloak.development.oanstaging.com/realms/staff
   masterDataTokenUrl: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
   postgresqlHost: commons-postgresql.commons.svc.cluster.local
-  minioHost: minio-farmer.development.oanstaging.com
-  minioSecure: true
+  # The object store (any S3 API): commons Garage at its public host, with the secret commons installs under its
+  # MinIO name. Other environments set their own host.
+  s3ServiceName: garage.development.oanstaging.com
+  s3Port: '443'
+  s3Secure: true
+  s3Secret: commons-minio
+  # Both on, as New Dev runs today: a DCI search needs the partner's signature and consent. Partner messages
+  # (/partner/ingest_data) stay unverified, as on 1.2.2 (pipeline_change_request.py).
+  partnerSignatureValidationEnabled: true
+  consentEnforcementEnabled: true
   iamServiceUrl: http://commons-services-iam-staff-portal-api.commons.svc.cluster.local
   masterDataApiUrl: http://commons-services-master-data-api.commons.svc.cluster.local
   partnerManagementApiUrl: http://commons-services-pm-partner-api.commons.svc.cluster.local
@@ -36,7 +44,7 @@ global:
   idGeneratorHostname: idgenerator-livestock.development.oanstaging.com
 registry:
   staffApi:
-    # Startup mirrors the base image CMD of openg2p/openg2p-registry-staff-api 1.2.2 (docker/staff-api/Dockerfile in
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-staff-api 1.3.2 (docker/staff-api/Dockerfile in
     # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
     # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
     # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
@@ -117,7 +125,7 @@ registry:
       gateway:
         host: staff-livestock.development.oanstaging.com
   partnerApi:
-    # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.2.2 (docker/partner-api/Dockerfile in
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.3.2 (docker/partner-api/Dockerfile in
     # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
     # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
     # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
@@ -248,10 +256,10 @@ registry:
     image:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/db-seed
       tag: bf78e69a5fd6@sha256:6ba640c81fc5a6eb19b4a81ae2b6b86ce78cd76dc64dc67723de26cffc5efae3
-    loadGeoData: false
     loadSampleData: false
     loadImages: false
-    loadTemplates: true
+    # The platform's demo staff users are not created: this registry names its own sample approvers.
+    sampleStaffUsers: []
     envVars:
   iamRegister:
     applicationDescription: Livestock Registry
@@ -291,8 +299,8 @@ registry:
       APP_URL: https://livestock-registry.development.oanstaging.com
       REDIRECT_URL: https://livestock-registry.development.oanstaging.com
       VERIFY_SERVICE_URL: https://livestock-registry.development.oanstaging.com/v1/verify
-      CSP_SRC_IMG: 'self blob: data: https://minio-farmer.development.oanstaging.com
-        https://tile.openstreetmap.org'
+      CSP_SRC_IMG: 'self blob: data: https://garage.development.oanstaging.com
+        https://minio-farmer.development.oanstaging.com https://tile.openstreetmap.org'
       MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
       PARTNER_INGEST_URL: https://partner-livestock.development.oanstaging.com/partner/ingest_data?data_model=dcivc
       NOTIFICATION_BACKEND_URL: ''

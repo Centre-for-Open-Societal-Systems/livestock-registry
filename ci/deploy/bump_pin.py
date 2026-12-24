@@ -99,6 +99,7 @@ def new_pin(commit, version=None, fetch=get):
     pin["version"] = version
     pin["sha256"] = digest
     pin["platformVersion"] = platform
+    pin.pop("archivePlatformVersion", None)
     pin["values"] = dict(pin.get("values") or {})
     pin["values"]["path"] = VALUES_PATH
     pin["values"]["sha256"] = hashlib.sha256(values).hexdigest()

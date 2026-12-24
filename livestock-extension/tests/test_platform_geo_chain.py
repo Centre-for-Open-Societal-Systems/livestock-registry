@@ -17,7 +17,8 @@ from jinja2 import Environment
 
 pytest.importorskip("openg2p_registry_core")
 
-from openg2p_registry_core.helpers.master_data import MasterDataClient
+from catalogue_master_data import master_data
+from openg2p_registry_core.cache import init_cache
 from openg2p_registry_core.services import G2PGeoHierarchyService
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
 
@@ -26,32 +27,22 @@ pytestmark = pytest.mark.skipif("livestock" not in PACKAGE, reason="livestock lo
 
 EXTENSION = Path(__file__).resolve().parents[1] / "src/openg2p_registry_livestock_extension"
 REPO = EXTENSION.parents[2]
-lists = importlib.import_module(f"{PACKAGE}.master_data_lists")
 sync = importlib.import_module(f"{PACKAGE}.register_domain.services.admin_area_sync")
 models = importlib.import_module(f"{PACKAGE}.register_domain.models")
 
 PLACES = [("region", "ET04", "Oromia"), ("zone", "ET0404", "East Shewa"),
           ("woreda", "ET040404", "Adama"), ("kebele", "ET04040404", "Dire Arerti")]
-INDEX = {
-    value_id: {"level_value_id": value_id, "level_mnemonic": level, "level_value_mnemonic": name,
-               "parent_level_value_id": PLACES[at - 1][1] if at else None}
-    for at, (level, value_id, name) in enumerate(PLACES)
-}
+GEOGRAPHY = {value_id: (level, name, PLACES[at - 1][1] if at else None)
+             for at, (level, value_id, name) in enumerate(PLACES)}
 KEBELE = PLACES[-1][1]
 
 
 @pytest.fixture(autouse=True)
-def master_data(monkeypatch):
-    async def load_geo_index(self):
-        return INDEX
-
-    monkeypatch.setattr(MasterDataClient, "_load_geo_index", load_geo_index)
-    monkeypatch.setattr(MasterDataClient, "is_configured", lambda self, cfg=None: True)
+def stand_in(monkeypatch):
+    init_cache()  # the platform's hierarchy lookup is cached; every server process does this at start
+    master_data(monkeypatch, geography=GEOGRAPHY)
     service = object.__new__(G2PGeoHierarchyService)
     monkeypatch.setattr(G2PGeoHierarchyService, "get_component", lambda: service)
-    lists._geo_label_cache.clear()
-    yield
-    lists._geo_label_cache.clear()
 
 
 def intake_row(payload):

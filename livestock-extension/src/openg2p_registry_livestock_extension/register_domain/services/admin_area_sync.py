@@ -32,7 +32,7 @@ async def sync_admin_area(row) -> bool:
     changed = await _hierarchy_from_lowest_value(row)
     changed = apply_hierarchy(row) or changed
     from_ids = any(getattr(row, f"{level}_id", None) for level in LEVELS)
-    parent_id = parent_name = None
+    parent_id = None
     for level in LEVELS:
         value_id = getattr(row, f"{level}_id", None)
         name = getattr(row, level, None)
@@ -43,11 +43,11 @@ async def sync_admin_area(row) -> bool:
                 setattr(row, level, new_name)
                 name, changed = new_name, True
         elif name:
-            found = await geo_id_for(level, name, parent_id, parent_name)
+            found = await geo_id_for(level, name, parent_id)
             if found:
                 setattr(row, f"{level}_id", found)
                 value_id, changed = found, True
-        parent_id, parent_name = value_id, name
+        parent_id = value_id
     return changed
 
 

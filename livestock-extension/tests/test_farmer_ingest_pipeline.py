@@ -136,6 +136,23 @@ def test_the_same_notice_twice_is_stored_once_and_gets_the_same_receipt(pipeline
     assert len(pipeline.run(select(IncomingRawDataPayload.ingest_id))) == 1
 
 
+def test_a_partner_message_needs_a_signature_that_is_not_verified_as_on_1_2_2(pipeline):
+    async def refuse_all(*_):
+        raise AssertionError("the signature was verified")
+
+    def send(raw):
+        return asyncio.run(G2PIngestService.get_component().ingest_data(
+            PROFILE, raw, verify_signature=True, signature_verifier=refuse_all))
+
+    unsigned = notice("approval-9")
+    del unsigned["body"]["header"]["signature"]
+    with pytest.raises(G2PRegistryException, match="signature"):
+        send(unsigned)
+    assert stored_rows(pipeline) == []
+    send(notice("approval-9"))
+    assert stored_rows(pipeline) == ["approval-9"]
+
+
 def test_a_notice_with_a_new_event_id_still_goes_through(pipeline):
     first = pipeline.ingest(notice("approval-1"))
     second = pipeline.ingest(notice("approval-2"))

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_staff_ui_is_built_on_a_platform_with_the_calendar():
-    assert json.loads((ROOT / "ui/staff-ui/deps.json").read_text())["ref"] in {"29d2a2397ef9fa09308561e15ae9aa444a4fcd7c"}
+    assert json.loads((ROOT / "ui/staff-ui/deps.json").read_text())["ref"] in {"18c49c01f2c376c17375cbccff38b06a8e0d65cc"}
 
 
 def test_no_overlay_replaces_the_date_widget():
