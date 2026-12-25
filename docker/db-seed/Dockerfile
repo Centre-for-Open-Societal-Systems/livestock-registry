@@ -18,13 +18,13 @@ COPY --chmod=755 docker/db-seed/reporting-label-sync.py /seed/reporting-label-sy
 # data in this image: the ETH-OAN pack's sample people and their livestock
 # (samples/individuals.json, samples/livestock.json, LOAD_SAMPLE_DATA=true) and
 # the OAN staff-portal theme (themes/oan_theme: palette and background image).
-# 22bdfd8 is the merge commit of openg2p-data PR #97 on develop. It keeps the
+# 7c216d4 is the merge commit of openg2p-data PR #119 on develop. It keeps the
 # Gen1 codes of #94 that migrations/0015_master_data_gen1_codes.sql writes
 # (Male, married, lsd, ...), and its sample people live in the Gen1 geography
 # (#97: woreda and kebele ids are Gen1's own codes, e.g. 10101888001). Master
 # Data must be seeded from the same pack, or the samples' places are unknown.
 ARG OPENG2P_DATA_REPO=https://github.com/Centre-for-Open-Societal-Systems/openg2p-data.git
-ARG OPENG2P_DATA_REF=22bdfd892067433f76c84a5ec590676bc333998a
+ARG OPENG2P_DATA_REF=7c216d41fb4dae2e38d6a64c3d52fee8a9d9ddd5
 RUN rm -rf /openg2p-data && mkdir -p /openg2p-data && cd /openg2p-data     && git init -q && git remote add origin ${OPENG2P_DATA_REPO}     && git fetch -q --depth 1 origin ${OPENG2P_DATA_REF} && git checkout -q FETCH_HEAD     && rm -rf .git
 COPY --chmod=755 docker/db-seed/load_sample_data.py /seed/
 # The sample loader asks the Farmer Registry for each sample person's Farmer ID with the application's own
