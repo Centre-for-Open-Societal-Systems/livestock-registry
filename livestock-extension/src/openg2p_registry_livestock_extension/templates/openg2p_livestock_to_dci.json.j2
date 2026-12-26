@@ -71,7 +71,9 @@
 {%- set holding = d if (d.get('functional_record_id') is not none or d.get('farmer_id') is not none or d.get('oan_id') is not none or d.get('animal') is not none) else (livestock_list[0] if livestock_list else {}) -%}
 {#- The farmer is a separate register the holding points at by farmer_id, so it
     arrives alongside rather than nested. -#}
+{#- Livestock is a child register of Farmer, so the platform attaches the parent farmer as one object, not a list. -#}
 {%- set farmers = d.get('farmer') or holding.get('farmer') or [] -%}
+{%- set farmers = [farmers] if farmers is mapping else farmers -%}
 {%- set farmer = (farmers | selectattr('farmer_id', 'equalto', holding.get('farmer_id')) | list | first) or (farmers[0] if farmers else {}) -%}
 {%- set animals = holding.get('animal') or [] -%}
 {%- set health_events = holding.get('health_event') or [] -%}

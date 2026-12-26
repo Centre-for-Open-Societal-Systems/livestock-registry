@@ -6,6 +6,11 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Fixed
+
+- A partner (DCI) search for a livestock holding linked to a farmer failed with `SYS-ERR-001`: the response
+  template now reads the parent farmer, which the platform attaches as one object, not a list.
+
 ### Removed
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
