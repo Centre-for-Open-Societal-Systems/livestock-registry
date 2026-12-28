@@ -61,6 +61,14 @@ the git log and the pull requests.
 - The dashboard map showed "Error loading map: Failed" and the Region filter offered only "All": the dashboard
   needs Master Data's address for boundaries and location units, and its dev values never set it. The dashboard pin
   in `ci/deploy/oan-chart.json` moves to the oan-helm values that set it.
+- On ODK and File Import submissions the date-of-birth and deceased checks were skipped: the animal lookup used a
+  separate connection that could not see the animals saved in the same transaction. The lookups now read through
+  the section save's own session.
+- A pregnancy confirmed before its breeding date, and an animal entered as deceased with today's date of birth, were
+  accepted; both are now refused.
+- Livestock ODK form v16 refuses event dates before the animal's date of birth, a pregnancy confirmed before its
+  breeding date, and the same health event, recovery date, vaccination, disease or breeding entered twice for one
+  animal, so the field officer sees the problem instead of the submission failing in ingestion.
 
 ### Known issues
 

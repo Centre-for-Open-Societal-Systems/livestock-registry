@@ -1,4 +1,5 @@
-"""Guard: the Livestock XLSForm takes a 10-digit Farmer ID, under the version the location tool expects.
+"""Guard: the Livestock XLSForm takes a 10-digit Farmer ID, checks event dates as the registry does, under the
+version the location tool expects.
 
 ODK Central refuses a new form definition that reuses a published version, so a change to the form needs a new one.
 The workbook is read with the standard library because the source checks do not install openpyxl.
@@ -57,3 +58,35 @@ def test_farmer_id_is_required_and_takes_exactly_ten_digits():
 def test_form_version_matches_the_location_tool():
     tool = (ROOT / "odk/tools/build_location_media.py").read_text(encoding="utf-8")
     assert sheet("settings")[0]["version"] == re.search(r'^VERSION = "(v\d+)"$', tool, re.M).group(1)
+
+
+def question(name):
+    return next(row for row in sheet("survey") if row.get("name") == name and row.get("type") == "date")
+
+
+def test_event_dates_are_not_before_the_animals_date_of_birth():
+    for name in ("date_onset", "date_resolution", "vaccination_date", "date", "breeding_date"):
+        assert "(../../date_of_birth = '' or . >= ../../date_of_birth)" in question(name)["constraint"], name
+        assert "date of birth" in question(name)["constraint_message"], name
+    for name in ("vital_date_onset", "vital_date_resolution"):
+        assert "(../../../date_of_birth = '' or . >= ../../../date_of_birth)" in question(name)["constraint"], name
+
+
+def test_a_pregnancy_is_not_confirmed_before_the_breeding():
+    rule = question("pregnancy_confirmation_date")
+    assert "(${breeding_date} = '' or . >= ${breeding_date})" in rule["constraint"]
+    assert "before the breeding date" in rule["constraint_message"]
+
+
+def test_the_same_event_is_not_entered_twice_for_one_animal():
+    rules = {
+        "date_onset": "count(../../health_events[event_type = current()/../event_type and date_onset = current()]) = 1",
+        "date_resolution": "count(../../health_events[event_type = 'recovery' and date_resolution = current()]) = 1",
+        "vaccination_date": "count(../../vaccinations[vaccine = current()/../vaccine and vaccination_date = current()]) = 1",
+        "breeding_date": "count(../../breeding_events[breeding_event_type = current()/../breeding_event_type "
+                         "and breeding_date = current()]) = 1",
+        "vital_date_onset": "count(../../../vital_events[vital_event_type = 'disease' and disease_details/disease_type "
+                            "= current()/../disease_type and disease_details/vital_date_onset = current()]) = 1",
+    }
+    for name, rule in rules.items():
+        assert rule in question(name)["constraint"], name
