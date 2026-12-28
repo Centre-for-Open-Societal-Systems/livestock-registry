@@ -39,7 +39,7 @@ def service_and_session(monkeypatch, model=PROFILE, previous=None):
     component_registry[:] = saved
     partner = SimpleNamespace(partner_id="registered-sender")
     match = partner, "signature", {}, SimpleNamespace(is_list=False)
-    async def match_signature(self, model_id, raw, session):
+    async def match_signature(self, model_id, raw, session, require_signature=False):
         if model == PROFILE:
             return partner, "signature", raw["body"]["message"]["payload"], match[3]
         return match
@@ -74,6 +74,25 @@ def test_profile_redelivery_uses_event_id_and_returns_original_receipt(monkeypat
     assert "approval-1" in query.params.values()
     assert ("body", "message", "payload", "event_id") in query.params.values()
     assert "replacement-envelope" not in query.params.values()
+
+
+def test_unverified_profile_repeat_never_reaches_the_insert(monkeypatch):
+    service, session, _ = service_and_session(monkeypatch)
+    raw = delivery("approval-1", envelope_id="delivery-1")
+    insert_calls = []
+
+    async def platform_ingest(self, *args):
+        await self._match_model_signature_pattern("profile-model", raw, session)
+        insert_calls.append(raw)
+        return "first-correlation", None
+
+    monkeypatch.setattr(G2PIngestService, "ingest_data", platform_ingest)
+    first = asyncio.run(service.ingest_data(PROFILE, raw))
+    session.scalar.return_value = first[0]
+    repeated = asyncio.run(service.ingest_data(PROFILE, raw))
+
+    assert repeated == first
+    assert len(insert_calls) == 1
 
 
 def test_distinct_approval_for_the_same_farmer_can_continue(monkeypatch):

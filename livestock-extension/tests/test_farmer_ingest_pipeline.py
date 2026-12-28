@@ -151,6 +151,29 @@ def test_a_signed_partner_delivery_is_verified_and_stored_once(pipeline):
     assert stored_rows(pipeline) == ["approval-1"]
 
 
+def test_a_repeat_is_checked_after_signature_verification(pipeline):
+    verified = []
+
+    async def verify(partner_id, signature, payload):
+        verified.append(signature)
+        if signature != "signed":
+            raise G2PRegistryException(code="INVALID_SIGNATURE", message="signature did not verify")
+
+    async def deliver(signature):
+        raw = copy.deepcopy(notice("approval-signed-repeat"))
+        raw["body"]["header"]["signature"] = signature
+        return await G2PIngestService.get_component().ingest_data(
+            PROFILE, raw, verify_signature=True, signature_verifier=verify)
+
+    first = asyncio.run(deliver("signed"))
+    with pytest.raises(G2PRegistryException, match="signature did not verify"):
+        asyncio.run(deliver("wrong"))
+    assert asyncio.run(deliver("signed")) == first
+    assert verified == ["signed", "wrong", "signed"]
+    assert stored_rows(pipeline) == ["approval-signed-repeat"]
+    assert len(pipeline.run(select(IncomingRawDataPayload.ingest_id))) == 1
+
+
 @pytest.mark.parametrize("signature", ["wrong", None])
 def test_the_farmer_ingest_override_refuses_a_wrong_or_missing_signature(pipeline, signature):
     calls = []
