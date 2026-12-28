@@ -850,6 +850,42 @@ async def fill_species_and_age_from_animal(record: dict) -> None:
         record["age"] = format_age(birth_date)
 
 
+# The event dates the forms show, as they label them, for the date-of-birth check.
+EVENT_DATE_LABELS = {
+    "date_onset": "Date of onset",
+    "date_resolution": "Date of resolution",
+    "event_date": "Event date",
+    "breeding_date": "Breeding date",
+    "pregnancy_confirmation_date": "Pregnancy confirmation date",
+    "vaccination_date": "Vaccination date",
+    "retag_date": "Date of retagging",
+}
+
+
+def check_dates_not_before_birth(record: dict, fields, birth_date: date | None) -> None:
+    """No event of an animal is dated before the animal was born: each of fields that is filled in must be on or
+    after birth_date. An animal with no date of birth on file (a flock) is not checked."""
+    if birth_date is None:
+        return
+    for field in fields:
+        value = parse_date(record.get(field))
+        if value is not None and value < birth_date:
+            validation_error(
+                f"{EVENT_DATE_LABELS.get(field) or field_label(field)} cannot be before the animal's date of birth "
+                f"({birth_date.strftime('%d/%m/%Y')})."
+            )
+
+
+async def validate_dates_not_before_birth(record: dict, *fields: str) -> None:
+    """check_dates_not_before_birth with the date of birth of the animal the row's ear tag names: the register's
+    animal first, else one being added in an intake (the same intake included)."""
+    ear_tag_id = record.get("ear_tag_id")
+    if is_blank(ear_tag_id) or all(parse_date(record.get(field)) is None for field in fields):
+        return
+    _, birth_date = await get_animal_species_and_birth_date(str(ear_tag_id).strip())
+    check_dates_not_before_birth(record, fields, birth_date)
+
+
 async def get_animal_gender(ear_tag_id: str) -> str | None:
     """The gender already recorded against ear_tag_id under Livestock
     Details, or None if the ear tag isn't known anywhere or has no gender on

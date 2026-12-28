@@ -15,6 +15,7 @@ from .domain_validation_utils import (
     validate_animal_not_deceased,
     ear_tag_exists, get_animal_gender, is_blank, parse_date, validate_species_matches, validation_error,
     fill_species_and_age_from_animal,
+    validate_dates_not_before_birth,
     first_application_reference,
     ensure_ear_tags_belong_to_submission,
     exclude_own_rows,
@@ -66,6 +67,7 @@ class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, AuditSnapshotMixin, G2
             await validate_species_matches(record)
             self._validate_not_in_future(record, "breeding_date")
             self._validate_not_in_future(record, "pregnancy_confirmation_date")
+            await validate_dates_not_before_birth(record, "breeding_date", "pregnancy_confirmation_date")
             await self._populate_expected_calving_date(record)
             self._validate_date_order(record, "breeding_date", "expected_calving_date")
         # Run only once every record above has passed — mirrors
