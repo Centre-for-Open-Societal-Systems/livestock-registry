@@ -129,8 +129,7 @@ class G2PRegisterDomainServiceRetagging(AuditSnapshotMixin, G2PRegisterDomainSer
                 validation_error(f"New ear tag '{new_tag}' is used more than once.")
             seen_old.add(old_tag)
             seen_new.add(new_tag)
-            retag_date = parse_date(record.get("retag_date"))
-            if retag_date and retag_date > local_today():
+            if (parse_date(record.get("retag_date")) or local_today()) > local_today():
                 validation_error("Date of retagging must not be in the future.")
 
             animal = await self._find_animal(old_tag, record.get("link_internal_record_id"))
