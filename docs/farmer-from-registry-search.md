@@ -6,7 +6,7 @@ configuration. (`docs/refactor/FARMER-LOOKUP.md` covers the lookup identity and 
 ```
 Submit (Livestock)                  Livestock pipeline                             Farmer Registry
  Farmer not here? ── notice: Farmer ID ──▶ classify
-                     (platform ingest)      enricher ──── signed, consented DCI search ──▶ /dci/sync/search
+                     (platform ingest)      enricher ──── signed, consented DCI search ──▶ /dci/registry/sync/search
                                             enricher ◀─── signed answer (verified) ───────┘
                               ─ no Farmer row ─▶ ADD    ─▶ Farmer intake form ─▶ approval ─▶ Farmer register
                               └ Farmer row ────▶ UPDATE ─▶ change request (identity) ─▶ approval ─▶ Farmer register
@@ -86,7 +86,7 @@ The Farmer's profile notice (and the search answer) carry `record_status`.
 
 Consent: the Livestock partner's Consent Manager policy must allow the subject type `farmer_id`.
 
-## Platform gaps worked around (registry-platform 1.2.2-rc.625)
+## Platform gaps worked around (registry-platform 1.3.2)
 
 `pipeline_change_request.py`: the Celery worker lacks the section payload validator and never starts the approval
 workflow of a pipeline change request; both are added for the Celery worker only (a no-op on an older platform).

@@ -136,6 +136,21 @@ def test_the_same_notice_twice_is_stored_once_and_gets_the_same_receipt(pipeline
     assert len(pipeline.run(select(IncomingRawDataPayload.ingest_id))) == 1
 
 
+def test_a_signed_partner_delivery_is_verified_and_stored_once(pipeline):
+    verified = []
+
+    async def verify(partner_id, signature, payload):
+        verified.append((partner_id, signature))
+
+    async def deliver():
+        return await G2PIngestService.get_component().ingest_data(
+            PROFILE, copy.deepcopy(notice()), verify_signature=True, signature_verifier=verify)
+
+    assert asyncio.run(deliver()) == pipeline.ingest(notice(envelope_id="delivery-2"))
+    assert verified == [("partner-farmer-registry", "signed")]
+    assert stored_rows(pipeline) == ["approval-1"]
+
+
 def test_a_notice_with_a_new_event_id_still_goes_through(pipeline):
     first = pipeline.ingest(notice("approval-1"))
     second = pipeline.ingest(notice("approval-2"))

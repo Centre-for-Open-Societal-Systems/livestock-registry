@@ -32,7 +32,7 @@ templates or widgets.
 The Registry is FastAPI, Celery, Redis and Postgres (`OpenG2P/registry-platform`). It is not Odoo. This repository adds
 the `livestock-extension` package to the platform images; `REGISTRY_EXTENSION_MODULE` in each Dockerfile selects it. Keycloak signs
 staff in. Documents and templates are in the object store: our deployments run Garage (S3 API), and the settings are
-still named `minio_*`. Forms, tabs, intake forms and lists are metadata.
+named `s3_*`. Forms, tabs, intake forms and lists are metadata.
 
 ## How data changes
 
@@ -42,8 +42,8 @@ intake submissions. Do not add code that writes to a live register table directl
 
 Data from partners arrives at `POST /partner/ingest_data` and is processed by the Celery workers: classification,
 Jinja transformation, then an intake submission (new record) or a change request (update). Outgoing messages are
-rendered from Jinja templates and published through WebSub. Partners search with `POST /dci/sync/search` or
-`POST /dci/async/search`.
+rendered from Jinja templates and published through WebSub. Partners search with `POST /dci/registry/sync/search` or
+`POST /dci/registry/async/search`.
 
 ## Screens
 

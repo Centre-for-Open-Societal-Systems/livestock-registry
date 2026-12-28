@@ -17,7 +17,9 @@ from jinja2 import Environment
 
 pytest.importorskip("openg2p_registry_core")
 
-from openg2p_registry_core.helpers.master_data import MasterDataClient
+from openg2p_registry_core.cache import init_cache
+from openg2p_registry_core.helpers import set_master_data_client
+from openg2p_registry_core.testing.master_data_stub import CatalogueStub
 from openg2p_registry_core.services import G2PGeoHierarchyService
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
 
@@ -32,26 +34,24 @@ models = importlib.import_module(f"{PACKAGE}.register_domain.models")
 
 PLACES = [("region", "ET04", "Oromia"), ("zone", "ET0404", "East Shewa"),
           ("woreda", "ET040404", "Adama"), ("kebele", "ET04040404", "Dire Arerti")]
-INDEX = {
-    value_id: {"level_value_id": value_id, "level_mnemonic": level, "level_value_mnemonic": name,
-               "parent_level_value_id": PLACES[at - 1][1] if at else None}
-    for at, (level, value_id, name) in enumerate(PLACES)
-}
 KEBELE = PLACES[-1][1]
 
 
 @pytest.fixture(autouse=True)
 def master_data(monkeypatch):
-    async def load_geo_index(self):
-        return INDEX
-
-    monkeypatch.setattr(MasterDataClient, "_load_geo_index", load_geo_index)
-    monkeypatch.setattr(MasterDataClient, "is_configured", lambda self, cfg=None: True)
+    catalogue = CatalogueStub()
+    catalogue.publish_geography(
+        [{"level_id": level, "level_mnemonic": level} for level, _, _ in PLACES],
+        [{"unit_id": value_id, "level_id": level, "name": name, "parent_unit_id": PLACES[at - 1][1] if at else None}
+         for at, (level, value_id, name) in enumerate(PLACES)])
+    init_cache()  # as every service does at start-up; the platform caches the hierarchy
+    previous = set_master_data_client(catalogue.client())
     service = object.__new__(G2PGeoHierarchyService)
     monkeypatch.setattr(G2PGeoHierarchyService, "get_component", lambda: service)
     lists._geo_label_cache.clear()
     yield
     lists._geo_label_cache.clear()
+    set_master_data_client(previous)
 
 
 def intake_row(payload):

@@ -12,15 +12,17 @@
 #   - tests/test_e2e_dci.py            livestock DCI template assertions
 #   - tests/test_e2e_change_request.py livestock register/history tables
 # These overwrite the reference registry's versions at the same paths, so the
-# inherited flow tests now exercise the Livestock Registry's fields. The register
-# id, DCI reg-type, search text, scopes and CR tab/section are supplied as env
-# by the Helm chart (sanity.* values), not baked here.
+# inherited flow tests now exercise the Livestock Registry's fields.
+#
+# Since platform 1.3 the entrypoint runs tests/test_smoke.py only: the platform
+# dropped its e2e tier and the harness and Helm values it needed, so the other
+# files are not run in the cluster.
 #
 # RP_VERSION pins the base sanity image; keep it in lockstep with the other
 # livestock images and the openg2p-registry chart dependency.
 #
 # Build context = repo root.
-ARG RP_VERSION=1.2.2-rc.625
+ARG RP_VERSION=1.3.2
 FROM openg2p/openg2p-registry-sanity-tests:${RP_VERSION}
 
 COPY test/sanity/sanity/fixtures.py                /app/sanity/fixtures.py

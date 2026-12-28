@@ -99,7 +99,7 @@ class _Gate:
         monkeypatch.setattr(awe_proxy, "local_farmer", local_farmer)
         monkeypatch.setattr(awe_proxy, "send_farmer_notice", send)
         if configured:
-            monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_DCI_URL", "http://farmer/dci/sync/search")
+            monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_DCI_URL", "http://farmer/dci/registry/sync/search")
         else:
             monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_DCI_URL", raising=False)
         self.run = lambda *ids: asyncio.run(awe_proxy.farmer_gate(None, "FR-0123456789", *ids))

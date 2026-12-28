@@ -1,6 +1,6 @@
 """Make a change request raised by the ingestion pipeline go through approval.
 
-The platform's Celery worker (registry-platform 1.2.2-rc.625), when it turns an UPDATE from the pipeline into
+The platform's Celery worker (registry-platform 1.3.2), when it turns an UPDATE from the pipeline into
 a change request, has two gaps that this module closes for the Celery worker only:
 
 * it never creates the section payload validator that creating the request calls, so every pipeline
@@ -138,8 +138,8 @@ def install_farmer_ingest() -> None:
 
         # Overrides a private platform method because the platform has no hook between receiving a
         # message and storing it. Remove this when the platform ignores a repeated message ID itself.
-        async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
-            match = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
+        async def _match_model_signature_pattern(self, data_model_id, ingest_data, session, **kwargs):
+            match = await super()._match_model_signature_pattern(data_model_id, ingest_data, session, **kwargs)
             model = await session.get(DataModel, data_model_id)
             partner, _, notice, key_path = match
             if model.data_model_mnemonic != "FARMER_REGISTRY_FARMER_PROFILE_V1" or key_path.is_list:

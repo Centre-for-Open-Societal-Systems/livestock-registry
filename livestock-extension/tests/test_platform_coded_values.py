@@ -19,7 +19,7 @@ from jinja2 import Environment
 pytest.importorskip("openg2p_registry_core")
 
 from openg2p_registry_core.errors import G2PRegistryException
-from openg2p_registry_core.helpers.master_data import MasterDataClient
+from openg2p_registry_core.helpers import master_data_client
 from openg2p_registry_core.services import g2p_attribute_value_validator as platform_validator
 from openg2p_registry_core.services import intake_form_data_service as platform_intake
 from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
@@ -61,15 +61,16 @@ class MarkerDomainService:
 
 @pytest.fixture(autouse=True)
 def master_data(monkeypatch):
-    async def get_attribute_codes(self):
-        return CODES
+    class MasterData:
+        async def all_list_codes(self):
+            return CODES, {}
 
-    monkeypatch.setattr(MasterDataClient, "get_attribute_codes", get_attribute_codes)
+    monkeypatch.setattr(master_data_client, "get_master_data_client", MasterData)
     validator = object.__new__(platform_validator.G2PAttributeValueValidator)
     monkeypatch.setattr(platform_validator.G2PAttributeValueValidator, "get_component", lambda: validator)
     # On in every deployment; test_every_server_of_the_chart_checks_coded_values holds the chart to it.
     monkeypatch.setattr(
-        platform_validator, "_config", SimpleNamespace(validate_attribute_values=True)
+        platform_validator, "_config", SimpleNamespace(validate_attribute_values=True, master_data_read_mode="api")
     )
 
 
