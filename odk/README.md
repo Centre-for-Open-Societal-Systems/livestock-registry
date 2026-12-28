@@ -69,10 +69,8 @@ An ODK submission is saved as a normal intake submission (livestock record
 state DRAFT) and finalized by the ingest worker, which starts the AWE
 approval with a service-account token
 (`REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL` / `_CLIENT_ID` / `_CLIENT_SECRET` on
-the celery worker; the Keycloak client needs Service accounts enabled) and
-its own AWE client settings (`REGISTRY_CELERY_WORKERS_AWE_ENABLED` /
-`_BASE_URL` / `_DEFAULT_CALLBACK_URL` / `_CALLBACK_SECRET_ID`; the platform
-chart gives those to staff-api only, so the livestock values add them for the
-worker). From there it follows the same approval stages as a submission typed
+the celery worker; the Keycloak client needs Service accounts enabled) and the
+worker's AWE settings (`REGISTRY_CELERY_WORKERS_AWE_*`). From there it
+follows the same approval stages as a submission typed
 in the staff portal. Without those settings the submission is finalized but no
 approval request exists, and it sits PENDING with no task for any approver.

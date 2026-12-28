@@ -24,8 +24,8 @@ See [included services](https://github.com/Centre-for-Open-Societal-Systems/oan-
 [readiness](https://github.com/Centre-for-Open-Societal-Systems/oan-helm/blob/main/docs/readiness.md) and
 [Rancher instructions](https://github.com/Centre-for-Open-Societal-Systems/oan-helm/blob/main/docs/rancher-dev.md).
 
-Dev URLs use `<service>.agristack.oanstaging.com`. The environment-owned
-wildcard DNS/TLS and `istio-system/development` Gateway must be prepared first.
+Example URLs use `<service>.example.org`. The environment-owned wildcard
+DNS/TLS and gateway must be prepared first.
 See the service onboarding and enablement guide in `docs/service-onboarding.md`.
 
 ## Farmer reference

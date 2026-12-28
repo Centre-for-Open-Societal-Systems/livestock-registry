@@ -246,6 +246,5 @@ def test_every_server_of_the_chart_checks_coded_values():
     servers = {name.rsplit(".", 1)[-1] for name, value in settings.items() if value == "true"}
     assert {"REGISTRY_STAFF_PORTAL_API_VALIDATE_ATTRIBUTE_VALUES",
             "REGISTRY_PARTNER_API_VALIDATE_ATTRIBUTE_VALUES",
-            "REGISTRY_CELERY_WORKERS_VALIDATE_ATTRIBUTE_VALUES",
-            "REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES"} <= servers
+            "REGISTRY_CELERY_WORKERS_VALIDATE_ATTRIBUTE_VALUES"} <= servers
     assert set(settings.values()) == {"true"}

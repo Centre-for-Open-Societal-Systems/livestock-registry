@@ -66,10 +66,11 @@ the chart.
 
 ## 4. What the chart sets (for reference)
 
-- Celery worker: `ODK_HOOKS_ENABLED=true`, AWE settings under its own prefix
-  (`REGISTRY_CELERY_WORKERS_AWE_*`), the service-account token settings
-  (`..._AWE_TOKEN_URL`, `..._CLIENT_ID`, client secret from the portal
-  client's secret), and on dev the `live-ca-bundle` with `SSL_CERT_FILE`.
+- Partner API: `REGISTRY_PARTNER_API_AWE_*` settings for its AWE integration.
+- Celery worker: `ODK_HOOKS_ENABLED=true`, `REGISTRY_CELERY_WORKERS_AWE_*`
+  settings for its AWE integration, and the extension service-token settings
+  (`..._TOKEN_URL`, `..._CLIENT_ID`, and client secret from the portal client's
+  secret). Dev also sets `live-ca-bundle` and `SSL_CERT_FILE`.
 - Partner API and celery beat: `ODK_HOOKS_ENABLED=true`. The staff API never
   loads the ODK hooks.
 - AWE: one approval stage, `Woreda Approval`, mode `any-n` with 1 (any one
