@@ -437,6 +437,9 @@ _FIELD_LABELS = {
     "weight": "Weight",
     "offspring_count": "Number of offspring",
     "interval_days": "Interval (days)",
+    "date_onset": "Date of onset",
+    "date_resolution": "Date of resolution",
+    "retag_date": "Date of retagging",
 }
 
 
@@ -839,7 +842,8 @@ async def fill_species_and_age_from_animal(record: dict) -> None:
     in the section table and the register. Both values are derived from the
     animal, so filling them here is authoritative; validate_species_matches
     still rejects an explicit species mismatch. Age is always recomputed
-    (it is a display value as of today, not independent input).
+    (it is a display value as of today, not independent input). The row's
+    event dates are checked against the same date of birth (EVENT_DATES).
     """
     if is_blank(record.get("ear_tag_id")):
         return
@@ -848,42 +852,17 @@ async def fill_species_and_age_from_animal(record: dict) -> None:
         record["species"] = animal_species
     if birth_date is not None:
         record["age"] = format_age(birth_date)
+    check_dates_not_before_birth(record, EVENT_DATES, birth_date)
 
 
-# The event dates the forms show, as they label them, for the date-of-birth check.
-EVENT_DATE_LABELS = {
-    "date_onset": "Date of onset",
-    "date_resolution": "Date of resolution",
-    "event_date": "Event date",
-    "breeding_date": "Breeding date",
-    "pregnancy_confirmation_date": "Pregnancy confirmation date",
-    "vaccination_date": "Vaccination date",
-    "retag_date": "Date of retagging",
-}
+EVENT_DATES = ("date_onset", "date_resolution", "event_date", "breeding_date", "pregnancy_confirmation_date")
 
 
 def check_dates_not_before_birth(record: dict, fields, birth_date: date | None) -> None:
-    """No event of an animal is dated before the animal was born: each of fields that is filled in must be on or
-    after birth_date. An animal with no date of birth on file (a flock) is not checked."""
-    if birth_date is None:
-        return
-    for field in fields:
-        value = parse_date(record.get(field))
-        if value is not None and value < birth_date:
-            validation_error(
-                f"{EVENT_DATE_LABELS.get(field) or field_label(field)} cannot be before the animal's date of birth "
-                f"({birth_date.strftime('%d/%m/%Y')})."
-            )
-
-
-async def validate_dates_not_before_birth(record: dict, *fields: str) -> None:
-    """check_dates_not_before_birth with the date of birth of the animal the row's ear tag names: the register's
-    animal first, else one being added in an intake (the same intake included)."""
-    ear_tag_id = record.get("ear_tag_id")
-    if is_blank(ear_tag_id) or all(parse_date(record.get(field)) is None for field in fields):
-        return
-    _, birth_date = await get_animal_species_and_birth_date(str(ear_tag_id).strip())
-    check_dates_not_before_birth(record, fields, birth_date)
+    """No event is dated before the animal's birth. An animal with no date of birth on file (a flock) is not checked."""
+    for field in fields if birth_date else ():
+        if (parse_date(record.get(field)) or birth_date) < birth_date:
+            validation_error(f"{field_label(field)} cannot be before the animal's date of birth ({birth_date:%d/%m/%Y}).")
 
 
 async def get_animal_gender(ear_tag_id: str) -> str | None:

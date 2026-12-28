@@ -32,7 +32,6 @@ from .domain_validation_utils import (
     validate_species_matches,
     validation_error,
     fill_species_and_age_from_animal,
-    validate_dates_not_before_birth,
     first_application_reference,
     ensure_ear_tags_belong_to_submission,
     exclude_own_rows,
@@ -96,7 +95,6 @@ class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, 
             self._validate_not_in_future(record, "date_onset")
             self._validate_date_order(record, "date_onset", "date_resolution")
             self._validate_not_in_future(record, "date_resolution")
-            await validate_dates_not_before_birth(record, "event_date", "date_onset", "date_resolution")
             self._validate_offspring_count(record)
             await self._validate_offspring_breed_and_weight(record)
             await self._validate_birth_female_only(record)

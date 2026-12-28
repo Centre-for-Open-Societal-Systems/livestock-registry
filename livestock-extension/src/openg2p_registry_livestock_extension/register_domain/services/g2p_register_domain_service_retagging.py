@@ -34,8 +34,7 @@ from .domain_validation_utils import (
     ear_tag_exists,
     is_blank,
     parse_date,
-    validation_error,
-    check_dates_not_before_birth,
+    validation_error, check_dates_not_before_birth,
 )
 
 _logger = logging.getLogger("g2p-register-domain-service")

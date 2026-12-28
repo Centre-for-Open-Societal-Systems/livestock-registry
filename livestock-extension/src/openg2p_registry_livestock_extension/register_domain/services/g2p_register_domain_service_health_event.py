@@ -16,7 +16,6 @@ from .domain_validation_utils import (
     animal_identified_by,
     _animal_models, ear_tag_exists, is_blank, parse_date, validate_species_matches, validation_error,
     fill_species_and_age_from_animal,
-    validate_dates_not_before_birth,
     first_application_reference,
     ensure_ear_tags_belong_to_submission,
     intake_rows_as_records,
@@ -94,7 +93,6 @@ class G2PRegisterDomainServiceHealthEvent(EventIntakeCheckMixin, EarTagExistsMix
             self._validate_not_in_future(record, "date_onset")
             self._validate_date_order(record, "date_onset", "date_resolution")
             self._validate_not_in_future(record, "date_resolution")
-            await validate_dates_not_before_birth(record, "date_onset", "date_resolution")
         await self._validate_no_duplicate_events(records)
 
     def _validate_required_fields(self, record: dict) -> None:
