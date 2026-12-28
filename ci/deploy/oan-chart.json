@@ -13,7 +13,8 @@
       "sha256": "c81c849ef5240d560cb33f4da02a64dfdc9875fdf4b56bb675c6602e4edadb93",
       "url": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/e6c420d2fcb2bd5b6b9be01137b62fe204bd0062/environments/dev/values/livestock.yaml"
     },
-    "platformVersion": "1.2.2-rc.625"
+    "platformVersion": "1.3.2",
+    "archivePlatformVersion": "1.2.2-rc.625"
   },
   "dashboard": {
     "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/37002377bea4f6c94d78dc256e6aa14d5c63be53/repository/",

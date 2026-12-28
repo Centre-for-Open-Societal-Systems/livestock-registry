@@ -98,7 +98,16 @@ def new_pin(commit, version=None, fetch=get):
     pin["repository"] = base + "repository/"
     pin["version"] = version
     pin["sha256"] = digest
-    pin["platformVersion"] = platform
+    # Until oan-helm publishes a central archive containing the requested
+    # platform, track its archived platform separately and preserve the local
+    # build's platformVersion. A fresh archive with no override moves both.
+    if pin.get("archivePlatformVersion"):
+        if pin.get("platformVersion") == platform:
+            pin.pop("archivePlatformVersion", None)
+        else:
+            pin["archivePlatformVersion"] = platform
+    else:
+        pin["platformVersion"] = platform
     pin["values"] = dict(pin.get("values") or {})
     pin["values"]["path"] = VALUES_PATH
     pin["values"]["sha256"] = hashlib.sha256(values).hexdigest()
@@ -153,6 +162,7 @@ def describe(old, new):
     a, b = old[ROLE], new[ROLE]
     rows = [("version", a.get("version"), b["version"]), ("sha256", a.get("sha256"), b["sha256"]),
             ("platformVersion", a.get("platformVersion"), b["platformVersion"]),
+            ("archivePlatformVersion", a.get("archivePlatformVersion"), b.get("archivePlatformVersion")),
             ("values.sha256", (a.get("values") or {}).get("sha256"), b["values"]["sha256"]),
             ("commit", a["repository"].split("/oan-helm/")[1].split("/")[0], b["repository"].split("/oan-helm/")[1].split("/")[0])]
     return ["%-16s %s -> %s" % row for row in rows]
@@ -162,7 +172,7 @@ def apply_pin(old, new, root=None):
     """Write the pin and the files that must agree with it; returns the repository-relative paths changed."""
     PROFILE.write_text(json.dumps(new, indent=2) + "\n", encoding="utf-8")
     root = Path(root) if root else ROOT
-    return [str(PROFILE.relative_to(root))] + update_companions(old[ROLE], new[ROLE], root)
+    return [PROFILE.relative_to(root).as_posix()] + update_companions(old[ROLE], new[ROLE], root)
 
 
 def main(argv=None):

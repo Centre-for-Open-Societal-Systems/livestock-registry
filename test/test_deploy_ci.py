@@ -257,7 +257,8 @@ class BumpPinTests(unittest.TestCase):
         pin = profiles["registry"]
         self.assertEqual(pin["version"], "1.0.0-dev.21")          # taken from releases/current.yaml
         self.assertEqual(pin["sha256"], self.digest)
-        self.assertEqual(pin["platformVersion"], "1.2.2-rc.700")  # read from the archive
+        self.assertEqual(pin["platformVersion"], "1.3.2")        # local platform pin is retained
+        self.assertEqual(pin["archivePlatformVersion"], "1.2.2-rc.700")  # read from the archive
         self.assertTrue(pin["repository"].endswith("/oan-helm/" + self.COMMIT + "/repository/"))
         self.assertEqual(pin["values"]["url"], pin["repository"][:-len("repository/")] + pin["values"]["path"])
         self.assertEqual(pin["values"]["sha256"], hashlib.sha256(b"registry: {}\n").hexdigest())
@@ -379,12 +380,19 @@ class ProposePinTests(unittest.TestCase):
     def test_only_the_pin_is_rewritten_even_for_a_new_platform(self):
         self.publish(self.newer, "1.2.2-rc.700")
         new, _ = self.propose()
-        self.assertEqual(new["registry"]["platformVersion"], "1.2.2-rc.700")
+        self.assertEqual(new["registry"]["platformVersion"], "1.3.2")
+        self.assertEqual(new["registry"]["archivePlatformVersion"], "1.2.2-rc.700")
         self.assertEqual(self.bump.update_companions(self.pinned, new["registry"], root=self.root), [])
         self.assertEqual(self.bump.apply_pin(self.old, new, self.root), ["ci/deploy/oan-chart.json"])
         written = json.loads((self.root / "ci/deploy/oan-chart.json").read_text())
         self.assertEqual(written["registry"]["version"], self.newer)
         self.assertEqual(written["dashboard"], self.old["dashboard"])      # the dashboard pin is never touched
+
+    def test_published_archive_catches_up_to_the_local_platform_pin(self):
+        self.publish(self.newer, "1.3.2")
+        new, _ = self.propose()
+        self.assertEqual(new["registry"]["platformVersion"], "1.3.2")
+        self.assertNotIn("archivePlatformVersion", new["registry"])
 
 
 class PipelineWiringTests(unittest.TestCase):
