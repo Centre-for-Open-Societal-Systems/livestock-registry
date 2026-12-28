@@ -13,7 +13,7 @@ and how to check a deploy end to end, is in the [dev runbook](runbook-dev.md).
 | dashboard UI | See [dashboard delivery](dashboard-delivery.md). On staging it is the release `livestock-registry-dashboard`. |
 
 Image names follow [`ci/image_names.py`](../ci/image_names.py). Farmer, Crop and the shared Commons services
-(Keycloak, AWE, ODK Central, MinIO, PostgreSQL) are separate releases with their own delivery.
+(Keycloak, AWE, ODK Central, Garage, PostgreSQL) are separate releases with their own delivery.
 
 On install and on every upgrade, the post-install hooks replay the seed (`meta_data/`, `awe_meta_data/`), run the
 schema migrations, rebuild the reporting views, sync the ODK geography and the staff access, and run the sanity smoke

@@ -151,6 +151,31 @@ def test_a_signed_partner_delivery_is_verified_and_stored_once(pipeline):
     assert stored_rows(pipeline) == ["approval-1"]
 
 
+@pytest.mark.parametrize("signature", ["wrong", None])
+def test_the_farmer_ingest_override_refuses_a_wrong_or_missing_signature(pipeline, signature):
+    calls = []
+
+    async def verify(partner_id, supplied_signature, payload):
+        calls.append((partner_id, supplied_signature))
+        if supplied_signature != "signed":
+            raise G2PRegistryException(code="INVALID_SIGNATURE", message="signature did not verify")
+
+    raw = copy.deepcopy(notice("approval-unsigned"))
+    if signature is None:
+        del raw["body"]["header"]["signature"]
+    else:
+        raw["body"]["header"]["signature"] = signature
+
+    async def deliver():
+        return await G2PIngestService.get_component().ingest_data(
+            PROFILE, raw, verify_signature=True, signature_verifier=verify)
+
+    with pytest.raises(G2PRegistryException):
+        asyncio.run(deliver())
+    assert calls == [] if signature is None else calls == [("partner-farmer-registry", "wrong")]
+    assert stored_rows(pipeline) == []
+
+
 def test_a_notice_with_a_new_event_id_still_goes_through(pipeline):
     first = pipeline.ingest(notice("approval-1"))
     second = pipeline.ingest(notice("approval-2"))

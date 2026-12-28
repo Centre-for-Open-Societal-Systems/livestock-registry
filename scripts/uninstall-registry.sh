@@ -358,7 +358,7 @@ fi
 # roles/permissions into IAM at install time (keyed by application_mnemonic =
 # <release>-staff-portal). `helm uninstall` does not touch IAM, so remove those
 # rows here (child rows first). Targeted strictly by this release's mnemonic, so
-# it never affects other registries or the keycloak/minio/superset singletons.
+# it never affects other registries or the keycloak/Garage/superset singletons.
 _blue "==> [5/7] Clean IAM staff-portal rows"
 if [[ "$KEEP_IAM" == true ]]; then
   _yellow "  (skipped — --keep-iam)"

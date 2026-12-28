@@ -11,7 +11,7 @@ The existing `livestock-registry` release in namespace `livestock` uses:
 
 All four VirtualServices use `istio-system/development`. The Jenkins new-dev
 stage reads `helm/openg2p-livestock-registry/values-new-dev.yaml`, which supplies
-these hosts/Gateways, canonical shared Keycloak/IAM/MinIO URLs and the cookie
+these hosts/Gateways, canonical shared Keycloak/IAM/Garage URLs and the cookie
 domain `.development.oanstaging.com`. Private Service/database addresses,
 Secret references, component images and registry-platform dependency pins are
 unchanged. The generic chart and live/staging values remain separate.

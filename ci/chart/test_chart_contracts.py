@@ -38,13 +38,13 @@ class ChartContracts(unittest.TestCase):
         # Its task modules run on separate event loops and share the pool.
         self.assertEqual(values()["registry"]["celeryWorker"]["envVars"]["REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE"], "0")
 
-    def test_celery_beat_waits_for_its_configured_redis_broker(self):
+    def test_celery_beat_waits_for_the_platform_redis_installation(self):
         broker = "REGISTRY_CELERY_BEAT_CELERY_BROKER_URL"
-        for override in (None, "rediss://custom-redis.example:6380/2"):
-            with self.subTest(broker=override):
+        for redis_host in (None, "shared-redis"):
+            with self.subTest(redis_host=redis_host):
                 command = [HELM, "template", "oan-check", str(CHART), "--namespace", "oan-check"]
-                if override:
-                    command += ["--set-string", f"registry.celeryBeat.envVars.{broker}={override}"]
+                if redis_host:
+                    command += ["--set-string", f"global.redisInstallationName={redis_host}"]
                 result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
                 deployment, = [
                     doc for doc in self.documents(result)
@@ -53,12 +53,12 @@ class ChartContracts(unittest.TestCase):
                     == "celery-beat-producer"
                 ]
                 pod = deployment["spec"]["template"]["spec"]
-                init, = [container for container in pod["initContainers"] if container["name"] == "wait-for-redis"]
+                init, = [container for container in pod["initContainers"] if container["name"] == "redis-checker"]
                 env, = [entry for entry in pod["containers"][0]["env"] if entry["name"] == broker]
-                self.assertEqual(init["env"], [env])
-                self.assertEqual(env["value"], override or "redis://oan-check-redis-master:6379/0")
-                self.assertIn(f'"${broker}" PING', init["args"][0])
-                self.assertIn("= PONG", init["args"][0])
+                host = redis_host or "oan-check-redis-master"
+                self.assertEqual(env["value"], f"redis://{host}:6379/0")
+                self.assertIn(host, init["args"][0])
+                self.assertIn('" = "PONG"', init["args"][0])
 
     def test_a_failed_startup_migration_fails_the_pod_and_the_init_waits_for_the_grant(self):
         command = [HELM, "template", "oan-check", str(CHART), "--namespace", "oan-check"]

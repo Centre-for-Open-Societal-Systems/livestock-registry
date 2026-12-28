@@ -56,7 +56,7 @@ class ResolverSecretReuse(unittest.TestCase):
         self.assertIn("literal", render_forms([]))
 
     def test_saved_literal_renders_as_the_secret_reference_with_the_drops(self):
-        self.assertEqual(render_forms(drop_flags()), ["livestock-approver-resolver/secret"] * 2)
+        self.assertEqual(render_forms(drop_flags()), ["livestock-registry-approver-resolver/secret"] * 2)
 
     def test_every_helm_command_of_the_deploy_applies_the_drops(self):
         commands = re.findall(r"^\s*(?:if ! )?helm (?:template|upgrade) .*?(?<!\\)\n",
