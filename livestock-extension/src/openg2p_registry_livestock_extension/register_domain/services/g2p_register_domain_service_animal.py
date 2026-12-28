@@ -398,15 +398,14 @@ class G2PRegisterDomainServiceAnimal(AuditSnapshotMixin, G2PRegisterDomainServic
                 )
 
     def _validate_registration_not_before_birth(self, record: dict) -> None:
-        """An animal cannot be registered before it was born. Skipped when
-        either date is missing (e.g. flock species have no Date of Birth)."""
+        """An animal is not registered before it was born, and one entered as dead was born before today.
+        Skipped without a date of birth (e.g. flock species have no Date of Birth)."""
         birth_date = parse_date(record.get("date_of_birth"))
         registration_date = parse_date(record.get("registration_date"))
         if birth_date and registration_date and registration_date < birth_date:
-            validation_error(
-                "Registration date cannot be before the animal's date of birth "
-                f"({birth_date.strftime('%d/%m/%Y')})."
-            )
+            validation_error(f"Registration date cannot be before the animal's date of birth ({birth_date:%d/%m/%Y}).")
+        if birth_date and birth_date >= local_today() and str(record.get("health_status") or "").upper() == "DECEASED":
+            validation_error("A deceased animal's date of birth must be before today.")
 
     def _validate_not_in_future(self, record: dict, field: str) -> None:
         value = parse_date(record.get(field))
