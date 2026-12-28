@@ -21,7 +21,7 @@ export function listValues(handler: Handler | undefined, listCode: string): Prom
             .catch(() => []);
         cache.set(listCode, pending);
         // A failed or empty read is tried again on the next dialog.
-        pending.then((rows) => {
+        void pending.then((rows) => {
             if (!rows.length) cache.delete(listCode);
         });
     }
