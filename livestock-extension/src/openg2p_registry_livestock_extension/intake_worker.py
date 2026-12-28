@@ -10,8 +10,10 @@ from .awe_proxy import install_intake_services
 install_intake_services()
 # A change request raised by ingestion needs this in every worker process, including one that
 # has not transformed a message yet.
-from .pipeline_change_request import install as install_pipeline_change_request, install_farmer_ingest
+from .pipeline_change_request import hold_farmer_notices, install as install_pipeline_change_request, install_farmer_ingest
 
 install_pipeline_change_request()
+# A Farmer notice that cannot be applied yet waits instead of failing.
+hold_farmer_notices()
 # Submit in the worker sends the farmer-only notice through the ingest service: stored once there too.
 install_farmer_ingest()

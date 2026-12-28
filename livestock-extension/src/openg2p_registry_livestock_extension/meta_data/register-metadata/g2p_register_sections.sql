@@ -2080,6 +2080,24 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-required": false,
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.fayda_fin"
+      },
+      {
+       "widget": "display",
+       "widget-id": "farmer_record_status",
+       "widget-type": "display",
+       "widget-label": "Record Status",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.record_status"
+      },
+      {
+       "widget": "display",
+       "widget-id": "farmer_record_status_reason",
+       "widget-type": "display",
+       "widget-label": "Status Reason",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.record_status_reason"
       }
      ],
      "panel-id": "vertical_panel_ls_farmer_identity_1",
@@ -2087,6 +2105,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
     },
     {
      "widgets": [
+      {
+       "widget": "display",
+       "widget-id": "farmer_name",
+       "widget-type": "display",
+       "widget-label": "Farmer name",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.farmer_name"
+      },
       {
        "widget": "text",
        "widget-id": "first_name",
@@ -2181,7 +2208,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.registration_date",
        "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
-       "widget-data-default": "today",
        "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_registration_date_min"},
        "widget-data-placeholder": "DD/MM/YYYY"
       }
@@ -2250,12 +2276,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "997676d3-7008-59f9-b23e-613ad79bbb08.records",
        "widget-data-columns": [
         {
-         "widget": "text",
+         "widget": "parent-lookup",
          "column-key": "functional_record_id",
          "widget-type": "input",
          "widget-label": "Record number",
          "widget-readonly": true,
-         "widget-data-path": "functional_record_id"
+         "widget-data-path": "functional_record_id",
+         "oan-record-register": "livestock",
+         "oan-record-rows": "997676d3-7008-59f9-b23e-613ad79bbb08.records"
         },
         {
          "widget": "date",

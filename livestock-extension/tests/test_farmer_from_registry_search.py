@@ -91,6 +91,11 @@ class _Gate:
 
         async def send(farmer_id):
             self.asked.append(farmer_id)
+
+        def search_farmer(farmer_id):
+            return {"record_status": "ACTIVE"}
+
+        monkeypatch.setattr(awe_proxy, "search_farmer", search_farmer)
         monkeypatch.setattr(awe_proxy, "local_farmer", local_farmer)
         monkeypatch.setattr(awe_proxy, "send_farmer_notice", send)
         if configured:
@@ -113,7 +118,7 @@ def test_the_gate_refuses_a_farmer_that_is_not_here_when_not_configured(awe_prox
 
 
 def test_the_gate_lets_a_farmer_through_whose_ids_agree_and_refuses_one_whose_ids_differ(awe_proxy, monkeypatch):
-    gate = _Gate(awe_proxy, monkeypatch, ("0012345678901234", None), True)
+    gate = _Gate(awe_proxy, monkeypatch, ("0012345678901234", None, "ACTIVE"), True)
     assert gate.run("0012 3456 7890 1234", None) is None and gate.run(None, None) is None
     assert "does not belong to farmer FR-0123456789" in gate.run("9999999999999999", None)
     assert gate.asked == []

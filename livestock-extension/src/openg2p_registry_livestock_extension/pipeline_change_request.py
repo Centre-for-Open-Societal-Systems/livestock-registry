@@ -14,7 +14,11 @@ a change request, has two gaps that this module closes for the Celery worker onl
 
 Remove it when the platform does both itself.
 """
+import importlib
 import logging
+import sys
+
+from sqlalchemy import exists, select, update
 
 _logger = logging.getLogger("livestock-pipeline-change-request")
 
@@ -24,16 +28,24 @@ _logger = logging.getLogger("livestock-pipeline-change-request")
 # whatever a client put under these names in a payload is discarded.
 FARMER_REGISTRY_PARTNER = "PARTNER_FARMER_REGISTRY"
 FARMER_REGISTRY_SOURCE = "farmer-registry"
+# Only Farmer notices are classified to this section.
+IDENTITY_SECTION_ID = "livestock_farmer_identity_section_01"
+REPLACED, WAITING = "Replaced by a newer notice", "Waiting for a pending change request"
+
+
+def _take(item, key) -> None:
+    """Remove a field from a change payload item."""
+    if isinstance(item, dict):
+        item.pop(key, None)
+        return
+    (getattr(item, "__pydantic_extra__", None) or {}).pop(key, None)
+    getattr(item, "model_fields_set", set()).discard(key)
 
 
 def drop_record_identifier(item) -> None:
     """A change never rewrites which record it is about. The answer's template carries functional_record_id
     for the ADD path (the Farmer's functional ID is its Farmer ID); on an UPDATE the section does not allow it."""
-    if isinstance(item, dict):
-        item.pop("functional_record_id", None)
-        return
-    (getattr(item, "__pydantic_extra__", None) or {}).pop("functional_record_id", None)
-    getattr(item, "model_fields_set", set()).discard("functional_record_id")
+    _take(item, "functional_record_id")
 
 
 def _use_in_place_of(extension, base) -> None:
@@ -75,8 +87,15 @@ def _extensions():
 
         async def create_change_request(self, payload, session, source_partner_id=None, created_by=None,
                                         change_request_source=None):
+            farmer = None
+            if getattr(payload, "section_id", None) == IDENTITY_SECTION_ID:
+                models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
+                farmer = await session.get(models.G2PRegisterFarmer, payload.internal_record_id)
             for item in payload.change_payload or []:
                 drop_record_identifier(item)
+                if farmer and farmer.record_status == "ARCHIVED":  # a notice never reactivates an archived farmer
+                    _take(item, "record_status")
+                    _take(item, "record_status_reason")
             change_request = await super().create_change_request(
                 payload, session, source_partner_id, created_by, change_request_source)
             await G2PAweIntegrationService.get_component().start_change_request_workflow(
@@ -162,6 +181,60 @@ def install_farmer_ingest() -> None:
             return match
 
     _use_in_place_of(FarmerIngestService(), G2PIngestService)
+
+
+def _pending_request(record, section):
+    request = importlib.import_module("openg2p_registry_core.models").G2PRegisterChangeRequest
+    return exists().where(request.internal_record_id == record, request.section_id == section,
+                          request.approval_status == "PENDING")
+
+
+def release_waiting_notices(engine) -> None:
+    """A waiting Farmer notice is due again once no change request for it is pending."""
+    notice = importlib.import_module("openg2p_registry_core.models").IncomingClassifiedData
+    with engine.begin() as connection:
+        connection.execute(update(notice).values(ingestion_status="PENDING").where(
+            notice.ingestion_status == "NOT_APPLICABLE", notice.ingestion_latest_error_code == WAITING,
+            ~_pending_request(notice.internal_record_id, notice.section_id)))
+
+
+def hold_farmer_notices() -> None:
+    """A Farmer notice waits while a change request for the farmer is pending, and only the newest one is applied.
+
+    The platform counts a refused notice as a failed try and gives it up after a few, and it has no hook before
+    a notice is worked. A waiting notice leaves PENDING, so the beat's small batch is not filled with it.
+    Remove this when the platform keeps a refused notice and applies notices in order."""
+    # The beat imports the extension's tasks too, where loading the worker's app would replace the beat's.
+    if "openg2p_registry_celery_worker.app" not in sys.modules:
+        return
+    core = importlib.import_module("openg2p_registry_core.models")
+    Notice, Raw = core.IncomingClassifiedData, core.IncomingRawData
+    # By name: the tasks package exports the Celery task under the module's name.
+    worker = importlib.import_module("openg2p_registry_celery_worker.tasks.change_request_ingest_worker")
+    process = worker._process_change_request_ingest_async
+
+    async def held(ingest_id):
+        try:
+            async with worker._session_maker() as session, session.begin():
+                notice = await session.get(Notice, ingest_id)
+                if notice and notice.section_id == IDENTITY_SECTION_ID:
+                    received = (await session.get(Raw, ingest_id)).receipt_date_time
+                    newer = select(Notice.ingest_id).join(Raw, Raw.ingest_id == Notice.ingest_id).where(
+                        Notice.internal_record_id == notice.internal_record_id,
+                        Notice.section_id == notice.section_id, Raw.receipt_date_time > received,
+                        Notice.ingestion_status != "FAILED", Notice.transformation_status != "FAILED")
+                    replaced, waits = (await session.execute(select(
+                        newer.exists(), _pending_request(notice.internal_record_id, notice.section_id)))).one()
+                    if replaced or waits:
+                        notice.ingestion_status, notice.ingestion_latest_error_code = (
+                            ("FAILED", REPLACED) if replaced else ("NOT_APPLICABLE", WAITING))
+                        return
+        except Exception as error:  # recorded as the platform records its own, or the row stays PROCESSING
+            await worker._mark_change_request_ingest_failure(ingest_id, str(error), worker._session_maker)
+            raise
+        await process(ingest_id)
+
+    worker._process_change_request_ingest_async = held
 
 
 def protect_approval_facts() -> bool:

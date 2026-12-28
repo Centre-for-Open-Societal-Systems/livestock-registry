@@ -95,7 +95,7 @@ def criteria(request):
 def test_the_query_and_consent_name_one_approved_farmer(configured, farmer_id, fin, field, subject):
     request = search.build_request(farmer_id, fin)
     query = criteria(request)["query"]["value"]["expression"]["query"]
-    assert query == {field: {"$eq": subject["value"]}, "record_status": {"$eq": "ACTIVE"}}
+    assert query == {field: {"$eq": subject["value"]}, "record_status": {"$in": ["ACTIVE", "INACTIVE"]}}
     consent = jwt.decode(criteria(request)["authorize"]["consent_jws"], configured[1], algorithms=["RS256"],
                          audience="synthetic-consent")
     assert consent["subject_id"] == subject
@@ -132,10 +132,15 @@ def test_an_unknown_or_inactive_farmer_is_absent_and_says_so(farmer_registry):
     with pytest.raises(search.FarmerSearchError, match="No approved farmer with this Farmer ID") as error:
         search.search_farmer(FARMER)
     assert error.value.absent and FARMER not in str(error.value)
-    farmer_registry["reply"] = lambda request: signed(request, record_status="INACTIVE")
+    farmer_registry["reply"] = lambda request: signed(request, record_status="ARCHIVED")
     with pytest.raises(search.FarmerSearchError, match="is not approved") as error:
         search.search_farmer(FARMER)
     assert error.value.absent
+
+
+def test_an_inactive_farmer_is_answered_as_inactive(farmer_registry):
+    farmer_registry["reply"] = lambda request: signed(request, record_status="INACTIVE")
+    assert search.search_farmer(FARMER)["record_status"] == "INACTIVE"
 
 
 @pytest.mark.parametrize("source_id", [None, "", "  ", 7, ["x"], "x" * 201])

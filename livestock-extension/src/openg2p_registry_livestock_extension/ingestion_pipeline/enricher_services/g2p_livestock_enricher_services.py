@@ -76,7 +76,8 @@ def sign(value: bytes, detached=True) -> str:
 
 
 def build_request(farmer_id=None, fin=None) -> dict:
-    """The signed DCI search for the one ACTIVE farmer with this Farmer ID, or (sample loader) this FIN."""
+    """The signed DCI search for the one approved farmer, active or inactive, with this Farmer ID, or (sample
+    loader) this FIN."""
     now = datetime.now(timezone.utc)
     timestamp = now.isoformat()
     subject = {"type": "farmer_id", "value": farmer_id} if farmer_id else {"type": "fayda_fin", "value": fin}
@@ -90,7 +91,7 @@ def build_request(farmer_id=None, fin=None) -> dict:
         "subject_id": subject,
         "validity": {"valid_from": timestamp, "valid_until": (now + timedelta(minutes=5)).isoformat()},
     }
-    query = {"record_status": {"$eq": "ACTIVE"}}
+    query = {"record_status": {"$in": ["ACTIVE", "INACTIVE"]}}
     query["functional_record_id" if farmer_id else "foundational_id"] = {"$eq": subject["value"]}
     header = {"version": "1.0.0", "message_id": uuid4().hex, "message_ts": timestamp, "action": "search",
               "sender_id": _required("SENDER_ID"), "receiver_id": _required("SOURCE_ID"), "total_count": 1,
@@ -204,7 +205,7 @@ def search_farmer(farmer_id=None, fin=None) -> dict:
             raise FarmerSearchError(f"The Farmer Registry answered {subject} with another farmer")
         source_id = profile["source_record_id"]
         if (not isinstance(source_id, str) or not source_id.strip() or len(source_id) > 200
-                or profile["record_status"] != "ACTIVE" or not current):
+                or profile["record_status"] not in ("ACTIVE", "INACTIVE") or not current):
             raise FarmerSearchError(f"The farmer with {subject} is not approved in the Farmer Registry", absent=True)
     except (TypeError, KeyError, ValueError, AttributeError) as error:
         if isinstance(error, FarmerSearchError):

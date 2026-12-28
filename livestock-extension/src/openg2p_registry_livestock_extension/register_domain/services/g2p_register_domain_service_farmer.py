@@ -172,3 +172,18 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
             ).scalar_one_or_none()
             if farmer is not None:
                 await sync_admin_area(farmer)
+                if change_request.section_id in ("livestock_farmer_record_header",
+                                                  "livestock_farmer_identity_section_01"):
+                    # The farmer's active Livestock records say so, and stay readable.
+                    from sqlalchemy import or_, select
+
+                    livestock, reason = models.G2PRegisterLivestock, "Farmer inactive in the Farmer Registry"
+                    owns = [livestock.link_internal_record_id == farmer.internal_record_id]
+                    if farmer.functional_record_id:
+                        owns.append(livestock.farmer_id == farmer.functional_record_id)
+                    for record in (await session.execute(select(livestock).where(
+                            livestock.record_status == "ACTIVE", or_(*owns)))).scalars().all():
+                        if farmer.record_status == "INACTIVE":
+                            record.record_status_reason = reason
+                        elif farmer.record_status == "ACTIVE" and record.record_status_reason == reason:
+                            record.record_status_reason = None
