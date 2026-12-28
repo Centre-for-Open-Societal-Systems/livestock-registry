@@ -387,43 +387,13 @@ async def get_animal_species_and_birth_date(ear_tag_id: str) -> tuple[str | None
     """The (species, date_of_birth) already recorded against ear_tag_id under
     Livestock Details, or (None, None) if the ear tag isn't known anywhere.
     Checks the approved register first (authoritative), then falls back to
-    any in-progress intake draft.
+    any in-progress intake draft (_recorded_animal_row).
 
     Same scoping caveat as ear_tag_exists: this is a global lookup by ear
     tag, not scoped to the farmer/record currently being edited.
     """
-    if is_blank(ear_tag_id):
-        return None, None
-
-    from openg2p_fastapi_common.context import dbengine
-    from sqlalchemy import and_, select
-    from sqlalchemy.ext.asyncio import async_sessionmaker
-
-    G2PRegisterAnimal, G2PIntakeFormAnimal = _animal_models()
-
-    def _has_species(model):
-        # Excluded in the WHERE clause, not just checked after fetching: the
-        # same ear tag can legitimately appear on more than one row (repeat
-        # test submissions, a farmer's animal re-entered in a later intake),
-        # and without this an unordered .limit(1) can just as easily land on
-        # a row where species was never filled in, making the result
-        # nondeterministic — same ear tag, different answer between calls.
-        return and_(animal_identified_by(model, ear_tag_id), model.species.is_not(None), model.species != "")
-
-    session_maker = async_sessionmaker(dbengine.get(), expire_on_commit=False)
-    async with session_maker() as session:
-        for model in (G2PRegisterAnimal, G2PIntakeFormAnimal):
-            row = (
-                await session.execute(
-                    select(model.species, model.date_of_birth)
-                    .where(_has_species(model))
-                    .order_by(model.created_at.desc())
-                    .limit(1)
-                )
-            ).first()
-            if row and row[0]:
-                return row[0], parse_date(row[1])
-        return None, None
+    row = await _recorded_animal_row(ear_tag_id, "species", "date_of_birth")
+    return (row[0], parse_date(row[1])) if row else (None, None)
 
 
 # Field names as the form labels them, for validation messages. Other fields
@@ -878,8 +848,19 @@ async def get_animal_gender(ear_tag_id: str) -> str | None:
 
 
 async def _recorded_animal_value(ear_tag_id: str, column: str) -> str | None:
-    """One column of the animal identified by ear_tag_id: the register's row
-    first, then the newest intake draft row; None if neither has a value."""
+    row = await _recorded_animal_row(ear_tag_id, column)
+    return row[0] if row else None
+
+
+async def _recorded_animal_row(ear_tag_id: str, column: str, *more: str):
+    """(column, *more) of the animal identified by ear_tag_id: the register's row
+    first, then the newest intake draft row; None if neither has column filled in.
+
+    Rows without column are excluded in the WHERE clause, not just checked after
+    fetching: the same ear tag can legitimately appear on more than one row
+    (repeat test submissions, a farmer's animal re-entered in a later intake),
+    and an unordered .limit(1) could land on a row where it was never filled in
+    -- same ear tag, different answer between calls."""
     if is_blank(ear_tag_id):
         return None
 
@@ -898,14 +879,14 @@ async def _recorded_animal_value(ear_tag_id: str, column: str) -> str | None:
         for model in (G2PRegisterAnimal, G2PIntakeFormAnimal):
             row = (
                 await session.execute(
-                    select(getattr(model, column))
+                    select(*(getattr(model, name) for name in (column, *more)))
                     .where(_has_value(model))
                     .order_by(model.created_at.desc())
                     .limit(1)
                 )
             ).first()
             if row and row[0]:
-                return row[0]
+                return tuple(row)
         return None
 
 
