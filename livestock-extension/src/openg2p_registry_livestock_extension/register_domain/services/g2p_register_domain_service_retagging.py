@@ -34,7 +34,7 @@ from .domain_validation_utils import (
     ear_tag_exists,
     is_blank,
     parse_date,
-    validation_error,
+    validation_error, check_dates_not_before_birth,
 )
 
 _logger = logging.getLogger("g2p-register-domain-service")
@@ -141,6 +141,7 @@ class G2PRegisterDomainServiceRetagging(AuditSnapshotMixin, G2PRegisterDomainSer
                 )
             if str(animal.health_status or "").upper() == "DECEASED":
                 validation_error(f"Animal '{old_tag}' is deceased and cannot be retagged.")
+            check_dates_not_before_birth(record, ("retag_date",), parse_date(animal.date_of_birth))
             if animal.species:
                 record["species"] = animal.species
             await self._validate_new_tag_free(new_tag)
