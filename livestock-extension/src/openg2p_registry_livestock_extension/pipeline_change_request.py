@@ -186,7 +186,7 @@ def install_farmer_ingest() -> None:
         # Overrides a private platform method because the platform has no hook between receiving a
         # message and storing it. Remove this when the platform ignores a repeated message ID itself.
         async def _match_model_signature_pattern(self, data_model_id, ingest_data, session,
-                                                 require_signature=False, **kwargs):
+                                                 require_signature=True, **kwargs):
             match = await super()._match_model_signature_pattern(
                 data_model_id, ingest_data, session, require_signature=require_signature, **kwargs)
             model = await session.get(DataModel, data_model_id)

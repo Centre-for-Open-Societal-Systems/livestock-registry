@@ -35,8 +35,7 @@ come from Master Data; the registry no longer has its own attribute tables.
   holds a non-numeric value is left as it is and named in a `WARNING` line of
   the job log. It then loads the registry metadata, the Ethiopia geo
   hierarchy and the livestock code lists into Master Data, the AWE policy/stages/approver
-  rules, the AWE callback secret, and rewrites the approver-resolver rule URLs
-  to this release's staff API.
+  rules, and the AWE callback secret.
 - Duplicate-key errors in the db-seed log are normal (seed files are re-run);
   the job must end `Completed`.
 

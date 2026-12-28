@@ -74,4 +74,3 @@ jobs:
         run: |
           pip install PyYAML==6.0.2
           python -m unittest discover -s ci/chart -v
-

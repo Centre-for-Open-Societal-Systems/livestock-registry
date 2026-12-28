@@ -1,7 +1,7 @@
 """The dev deploy must not carry the approver resolver credential as a literal.
 
-The deploy reuses the live release's saved values, and a release deployed before the credential moved to a
-Secret saves it as a literal env value. ci/deploy/legacy-value-drops.sh removes it; these tests fail if the
+The deploy reuses the live release's saved values, and a release deployed before the chart dropped
+this setting may hold it as a literal env value. ci/deploy/legacy-value-drops.sh removes it; these tests fail if the
 literal renders again or if a helm command of the deploy stops using the drops. Only key names are printed.
 """
 import os
@@ -19,7 +19,7 @@ DEPLOY = ROOT / "ci" / "deploy" / "deploy-livestock-dev.sh"
 DROPS = ROOT / "ci" / "deploy" / "legacy-value-drops.sh"
 HELM = os.environ.get("HELM", "helm")
 KEY = "APPROVER_RESOLVER_SECRET"
-# What `helm get values --all` holds for a release deployed before the Secret reference existed.
+# What `helm get values --all` holds for a release deployed with the credential in its values.
 SAVED = {"registry": {"staffApi": {"envVars": {KEY: "saved-literal"}}, "dbSeed": {"envVars": {KEY: "saved-literal"}}}}
 
 

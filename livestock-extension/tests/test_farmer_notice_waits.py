@@ -53,10 +53,11 @@ def registry(monkeypatch, tmp_path):
     worker = importlib.import_module("openg2p_registry_celery_worker.tasks.change_request_ingest_worker")
     monkeypatch.setattr(worker, "_process_change_request_ingest_async", worker._process_change_request_ingest_async)
     importlib.import_module("openg2p_registry_celery_worker.app")
-    # Match the worker's CELERY_IMPORTS path. The suite runs this file in its
-    # own process, so another module cannot install the extension's intake and
-    # notice hooks first by import order.
+    # What the worker does at start-up. The import installs the hold only the first time in a
+    # process, and monkeypatch takes it back after each test, so it is installed here again.
     importlib.import_module("openg2p_registry_livestock_extension.intake_worker")
+    importlib.import_module("openg2p_registry_core.cache").init_cache()
+    pipeline.hold_farmer_notices()
 
     async def nothing(*args, **kwargs):
         return None
