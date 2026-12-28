@@ -1,17 +1,20 @@
 """The native "Import from file" menu: the Livestock intake form has its own file-import data model whose key
 paths, pattern and Jinja template take one flat CSV or Excel row; the ODK connector's model stays as it was.
 The custom ImportBatch register it replaces is retired."""
+import asyncio
 import hashlib
 import importlib
 import json
 import os
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
-from jinja2 import Environment
+from jinja2 import ChainableUndefined, Environment, Undefined
 from jinja2.exceptions import UndefinedError
 
+from seed_rows import rows, sections, widgets
 PACKAGE = os.environ.get('REGISTRY_EXTENSION_MODULE', 'openg2p_registry_livestock_extension')
 ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
 REPO = ROOT.parents[2]
@@ -33,23 +36,60 @@ ANIMAL_REQUIRED = {'species', 'breed', 'gender', 'health_status', 'vaccination_s
 CHILD_SECTIONS = {'ls_health_event_details', 'ls_vaccination_details',
                   'ls_vital_event_details', 'ls_breeding_details', 'ls_vaccine_schedule_details',
                   'ls_retagging_details', 'ls_import_batch_details', 'ls_audit_log_details'}
-IDENTITY_ROW = {'farmer_id': 'FR-000000000001', 'fayda_id': '0000 1234 5678 9012'}
+IDENTITY_ROW = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000 1234 5678 9012'}
 ANIMAL_ROW = {'ear_tag_id': 'ET0000000013', 'species': 'CATTLE', 'breed': 'BREED_LOCAL', 'date_of_birth': '2020-01-01',
               'gender': 'FEMALE', 'health_status': 'HEALTHY', 'vaccination_status': 'UP_TO_DATE',
               'registration_date': '2026-10-29'}
 BASE = {**IDENTITY_ROW, **ANIMAL_ROW}
 RETIRED_REGISTER = '0fd11be9-83d7-5d2e-9dea-e0653add7059'
-ODK_SQL_SHA256 = 'e37a083e4b3d95562870d0f761a896dfd8d5c606403a1717b9bd36b92a61b4a8'
-ODK_TEMPLATE_SHA256 = 'e426e57938ea6130c801fb5c76cbcd2415fdde9a36aef7d79a78a3ffc484743b'
+ODK_TEMPLATE_SHA256 = 'f76182eaff47cee4f61c271f5b87457ff04f809a4de597a6ea042a690e5c6104'
 
 
 def sql(folder, name):
     return (META / folder / name).read_text(encoding='utf-8')
 
 
-def render(row, template=TEMPLATE):
+# The platform worker renders in ChainableUndefined (a missing key never raises) from 1.2 on, in plain Undefined before.
+ENVIRONMENTS = [Undefined, ChainableUndefined]
+
+
+def render(row, template=TEMPLATE, undefined=Undefined):
     text = (ROOT / 'templates' / template).read_text(encoding='utf-8')
-    return json.loads(Environment().from_string(text).render(expanded=row))
+    return json.loads(Environment(undefined=undefined).from_string(text).render(expanded=row))
+
+
+def test_lekatit_import_validates_against_current_master_data(monkeypatch):
+    lists = importlib.import_module(PACKAGE + '.master_data_lists')
+    services = importlib.import_module(PACKAGE + '.register_domain.services')
+    location = importlib.import_module(PACKAGE + '.register_domain.services.admin_area_sync')
+    validation = importlib.import_module(PACKAGE + '.register_domain.services.domain_validation_utils')
+
+    class MasterData:
+        async def _load_geo_index(self):
+            return {
+                '10107101005': {
+                    'level_value_id': '10107101005',
+                    'level_mnemonic': 'kebele',
+                    'level_value_mnemonic': 'Lekatit',
+                    'parent_level_value_id': 'ET010108',
+                },
+                'ET010108': {'level_value_id': 'ET010108', 'level_mnemonic': 'woreda'},
+            }
+
+    monkeypatch.setattr(lists, '_client', MasterData)
+    service = services.G2PRegisterDomainServiceLivestock()
+    source = {**BASE, 'region': 'ET01', 'zone': 'ET0101', 'woreda': 'ET010108'}
+    current = render({**source, 'kebele': '10107101005'})['ls_livestock_location']
+    assert current[0]['geo_lowest_level_value_id'] == '10107101005'
+    asyncio.run(service.validate_domain_attributes(current))
+    monkeypatch.setattr(lists, '_geo_label_cache', {})
+    row = SimpleNamespace(region=None, zone=None, woreda=None, kebele=None, **current[0])
+    asyncio.run(location.sync_admin_area(row))
+    assert row.kebele == 'Lekatit'
+
+    retired = render({**source, 'kebele': 'ET01010805'})['ls_livestock_location']
+    with pytest.raises(validation.G2PRegistryException, match='Kebele'):
+        asyncio.run(service.validate_domain_attributes(retired))
 
 
 def header():
@@ -57,11 +97,12 @@ def header():
 
 
 def section_widget_ids(section_id):
-    """The widget ids of a register section as the base seed defines them (one row per line)."""
-    for line in sql('register-metadata', 'g2p_register_sections.sql').splitlines():
-        if f"'{section_id}'" in line:
-            return set(re.findall(r'"widget-id": "(\w+)"', line))
-    raise AssertionError(section_id)
+    """The widget ids of a seeded register section."""
+    return {w["widget-id"] for w in widgets(sections()[section_id]) if "widget-id" in w}
+
+
+def inbound(table):
+    return str(rows(table))
 
 
 def sha256(path):
@@ -69,57 +110,41 @@ def sha256(path):
 
 
 def test_import_configuration_has_a_fixed_id_and_points_at_the_form_own_data_model():
-    text = sql('registry-configurations', 'g2p_registry_import_file_configurations.sql')
-    # The mnemonic is the name staff see under Import from file; the data model routes the import.
-    assert re.search(rf"'{CONFIG}',\s*'{REGISTER}',\s*'{FORM}',\s*'{MODEL}',\s*'Livestock intake',\s*'Import livestock intakes", text)
-    assert 'ON CONFLICT (import_file_configuration_id) DO UPDATE' in text
-    assert 'data_model_id = EXCLUDED.data_model_id' in text and 'import_file_template_mnemonic = EXCLUDED' in text
-    assert 'odk_to_livestock_intake' not in re.sub(r'^--.*$', '', text, flags=re.MULTILINE)
-    assert len(re.findall(r"^\(\s*$", text, re.MULTILINE)) == 1, 'one row per livestock intake form'
-    assert f"('{FORM}','{REGISTER}'" in sql('register-metadata', 'g2p_intake_form_definitions.sql').replace('\n', '')
+    (row,) = [r for r in rows('g2p_registry_import_file_configurations') if r['register_id'] == REGISTER]
+    assert row['import_file_configuration_id'] == CONFIG and row['form_id'] == FORM
+    assert row['data_model_id'] == MODEL and row['import_file_template_mnemonic'] == 'Livestock intake'
+    assert (FORM, REGISTER) in {(r['form_id'], r['register_id']) for r in rows('g2p_intake_form_definitions')}
 
 
-def test_data_model_key_paths_pattern_and_template_rows_are_upserts_on_the_import_envelope():
-    seed = sql('zz-oan', '60_file_import_to_livestock_intake.sql')
-    assert f"('{MODEL}','FILE_IMPORT_TO_LIVESTOCK_INTAKE','$.headers.sender_id=>^Staff Portal$',NULL,TRUE)" in seed
-    assert (f"('{MODEL}_key_path','{MODEL}','$.headers.message_id','$.headers.sender_id',"
-            f"'$.headers.signature','$.body','FALSE','')") in seed
-    assert re.search(rf"\('{MODEL}_pattern','{MODEL}','{REGISTER}','{FORM}',[^\n]*,'\$\.body',"
-                     rf"'G2PPassThroughEnricherService'\)", seed)
-    assert (f"('{MODEL}_document','{TEMPLATE}','templates','{TEMPLATE}','seeder'") in seed
-    assert f"('{MODEL}_template','{REGISTER}','{MODEL}','{MODEL}_document','FALSE'" in seed
-    for key in ('"data_model_id"', '"key_path_id"', '"semantic_pattern_id"', '"document_id"', '"template_id"'):
-        assert f'ON CONFLICT ({key}) DO UPDATE' in seed
-    assert 'DO NOTHING' not in seed and 'NOT IN' not in seed
+def test_data_model_key_paths_pattern_and_template_rows_are_seeded_on_the_import_envelope():
+    (model,) = [r for r in rows('data_models') if r['data_model_id'] == MODEL]
+    assert model['data_model_mnemonic'] == 'FILE_IMPORT_TO_LIVESTOCK_INTAKE'
+    (keys,) = [r for r in rows('incoming_model_key_paths') if r['data_model_id'] == MODEL]
+    assert keys['key_path_id'] == f'{MODEL}_key_path'
+    (pattern,) = [r for r in rows('incoming_model_semantic_patterns') if r['data_model_id'] == MODEL]
+    assert pattern['semantic_pattern_id'] == f'{MODEL}_pattern' and 'G2PPassThroughEnricherService' in str(pattern)
+    assert f'{MODEL}_document' in inbound('g2p_registry_documents') and f'{MODEL}_template' in inbound('incoming_templates')
     assert (ROOT / 'templates' / TEMPLATE).is_file()
 
 
 def test_pattern_enricher_is_the_pass_through_and_not_a_dci_or_odk_one():
     enrichers = importlib.import_module(PACKAGE + '.ingestion_pipeline.enricher_services')
     service = enrichers.G2PPassThroughEnricherService()
-    payload = {'farmer_id': 'FR-000000000001'}
+    payload = {'farmer_id': 'FR-0000000001'}
     assert service.enrich(payload, None) is payload
-    seed = sql('zz-oan', '60_file_import_to_livestock_intake.sql')
-    classes = re.findall(r"'(G2P\w+EnricherService)'", seed)
-    assert classes == ['G2PPassThroughEnricherService']
+    (pattern,) = [r for r in rows('incoming_model_semantic_patterns') if r['data_model_id'] == MODEL]
+    assert re.findall(r'G2P\w+EnricherService', str(pattern)) == ['G2PPassThroughEnricherService']
 
 
-def test_the_odk_connector_model_template_and_names_are_untouched_and_unique():
-    odk = ROOT / 'meta_data' / 'zz-oan' / '20_odk_to_livestock_intake.sql'
-    assert sha256(odk) == ODK_SQL_SHA256
+def test_the_odk_connector_template_is_pinned_and_names_are_unique():
     assert sha256(ROOT / 'templates' / 'odk_to_livestock_intake.j2') == ODK_TEMPLATE_SHA256
-    text = odk.read_text(encoding='utf-8')
-    assert re.search(r"'odk_to_livestock_intake_key_path','odk_to_livestock_intake','\$\.body\.header\.message_id',"
-                     r"'\$\.body\.header\.sender_id',\s*'\$\.body\.header\.signature','\$\.body\[''header'',''message'']'", text)
-    assert "'$.body.message.payload','G2PDciLivestockCreateEnricherService'" in text
-    seed = sql('zz-oan', '60_file_import_to_livestock_intake.sql')
-    assert not re.search(r"odk_to_livestock_intake'?[,)]", re.sub(r'^--.*$', '', seed, flags=re.MULTILINE))
-    names = re.findall(r"'([\w.]+\.j2)','templates'", ''.join(
-        sql(folder, name) for folder, name in (
-            ('register-metadata', 'g2p_registry_documents.sql'), ('zz-oan', '20_odk_to_livestock_intake.sql'),
-            ('zz-oan', '60_file_import_to_livestock_intake.sql'))))
-    assert len(names) == len(set(names)) and TEMPLATE in names
-    assert TEMPLATE.startswith('livestock_')
+    keys = [r for r in rows('incoming_model_key_paths') if r['data_model_id'] == 'odk_to_livestock_intake']
+    assert len(keys) == 1 and "$.body['header','message']" in str(keys[0])
+    patterns = [r for r in rows('incoming_model_semantic_patterns') if r['data_model_id'] == 'odk_to_livestock_intake']
+    assert 'G2PPassThroughEnricherService' in str(patterns)
+    names = [value for r in rows('g2p_registry_documents') for value in r.values()
+             if isinstance(value, str) and value.endswith('.j2')]
+    assert TEMPLATE in names and TEMPLATE.startswith('livestock_')
 
 
 def test_blank_file_is_header_only_and_every_column_is_documented():
@@ -134,48 +159,26 @@ def test_blank_file_is_header_only_and_every_column_is_documented():
     section = doc.split('## Livestock intake')[1].split('\n## ')[0]
     documented = dict(re.findall(r'^\| `(\w+)` \|[^|]*\|\s*(Yes|No|Conditional) \|', section, re.MULTILINE))
     assert list(documented) == columns
-    # The Fayda ID is optional: a farmer without one is found by the Farmer ID alone.
+    # The Fayda Alias Number is optional: a farmer without one is found by the Farmer ID alone.
     assert {c for c, required in documented.items() if required == 'Yes'} == {'farmer_id'} | ANIMAL_REQUIRED
     assert {c for c, required in documented.items() if required == 'Conditional'} == {
         'ear_tag_id', 'secondary_identifier', 'quantity', 'date_of_birth'}
 
 
 def animal_column_keys():
-    for line in sql('register-metadata', 'g2p_register_sections.sql').splitlines():
-        if "'livestock_animal_details_section_01'" in line:
-            return set(re.findall(r'"column-key": "(\w+)"', line))
-    raise AssertionError
+    return {w["column-key"] for w in widgets(sections()['livestock_animal_details_section_01']) if "column-key" in w}
 
 
 def animal_section_schema():
-    """The animal section as seeded, with the table required the way zzzzzzzzzz_required_animal_row.sql makes it."""
-    for line in sql('register-metadata', 'g2p_register_sections.sql').splitlines():
-        if "'livestock_animal_details_section_01'" in line:
-            start = line.index("'{") + 1
-            schema, _ = json.JSONDecoder().raw_decode(line[start:])
-            break
-    else:
-        raise AssertionError
-
-    def require(node):
-        if isinstance(node, dict):
-            if node.get('widget-id') == 'ls_animal_details_table':
-                node['widget-required'] = True
-            for value in node.values():
-                require(value)
-        elif isinstance(node, list):
-            for value in node:
-                require(value)
-
-    require(schema)
-    return schema
+    """The animal section as seeded."""
+    return sections()['livestock_animal_details_section_01']
 
 
 def test_columns_are_the_register_fields_of_the_flat_sections_and_the_one_animal_row():
     columns = set(header())
     assert columns == IDENTITY | PERSONNEL | GEO | ANIMAL
     assert PERSONNEL <= section_widget_ids('livestock_survey_personnel_section_02')
-    assert IDENTITY <= set(re.findall(r'"widget-id": "(\w+)"', sql('zz-oan', '10_farmer_lookup.sql')))
+    assert IDENTITY <= set(section_widget_ids('livestock_farmer_lookup'))
     assert ANIMAL <= animal_column_keys()
     full = {**BASE, 'surveyor_name': 'Sample Surveyor', 'surveyor_mobile_number': '0911000000',
             'supervisor_name': 'Sample Supervisor', 'supervisor_mobile_number': '0922000000',
@@ -225,19 +228,19 @@ def test_the_rendered_intake_passes_the_finalize_rule_that_refuses_an_intake_wit
 
 def test_farmer_lookup_is_a_typed_fan_with_the_animal_count():
     assert render(BASE)['livestock_farmer_lookup'] == [{
-        'record_name': 'FR-000000000001', 'farmer_id': 'FR-000000000001', 'fayda_fin': None,
+        'record_name': 'FR-0000000001', 'farmer_id': 'FR-0000000001', 'fayda_fin': None,
         'fayda_fan_id': '0000123456789012', 'status': 'ACTIVE', 'state': 'DRAFT', 'total_animals': 1}]
 
 
 def test_typed_fin_and_header_case_and_spacing():
-    result = render({**ANIMAL_ROW, 'Farmer_ID': ' fr-000000000001 ', 'FAYDA_ID': '123456789012', 'Surveyor_Name': ' Sample '})
+    result = render({**ANIMAL_ROW, 'Farmer_ID': ' fr-0000000001 ', 'FAYDA_ID': '123456789012', 'Surveyor_Name': ' Sample '})
     lookup = result['livestock_farmer_lookup'][0]
-    assert (lookup['farmer_id'], lookup['fayda_fin'], lookup['fayda_fan_id']) == ('FR-000000000001', '123456789012', None)
+    assert (lookup['farmer_id'], lookup['fayda_fin'], lookup['fayda_fan_id']) == ('FR-0000000001', '123456789012', None)
     assert result['ls_survey_personnel'] == [{'surveyor_name': 'Sample'}]
 
 
 def test_identity_location_and_personnel_match_what_the_odk_template_renders_for_the_same_holding():
-    identity = {'farmer_id': 'FR-000000000001', 'fayda_id': '0000123456789012'}
+    identity = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000123456789012'}
     odk = render({'farmer': identity,
                   'location': {'location_source': 'mds', 'region_code': 'ET04', 'zone_code': 'ET0404',
                                'woreda_code': 'ET040404', 'kebele_code': 'ET04040404'},
@@ -273,8 +276,6 @@ def test_gen1_location_codes_are_kept_as_given():
 
 
 @pytest.mark.parametrize('change,message', [
-    ({'farmer_id': 'FR-1'}, 'column farmer_id'),
-    ({'farmer_id': ''}, 'column farmer_id'),
     ({'fayda_id': '12345'}, 'column fayda_id'),
     ({'species': ''}, 'column species is required'),
     ({'breed': ''}, 'column breed is required'),
@@ -300,37 +301,39 @@ def test_a_value_the_register_cannot_take_fails_the_row_naming_the_column(change
         render({**BASE, **change})
 
 
+FARMER_ID_MESSAGE = 'Farmer ID must be FR- plus 10 digits'
+
+
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+def test_a_farmer_id_of_10_digits_passes(undefined):
+    assert render(BASE, undefined=undefined)['livestock_farmer_lookup'][0]['farmer_id'] == 'FR-0000000001'
+
+
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+@pytest.mark.parametrize('farmer_id', ['FR-123456789012', 'FR-123456789', 'FR-1', ''])
+def test_a_farmer_id_that_is_not_10_digits_fails_with_the_readable_message(farmer_id, undefined):
+    with pytest.raises(UndefinedError) as refused:
+        render({**BASE, 'farmer_id': farmer_id}, undefined=undefined)
+    assert str(refused.value) == FARMER_ID_MESSAGE
+
+
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+def test_a_row_without_a_farmer_id_column_is_still_refused(undefined):
+    row = {key: value for key, value in BASE.items() if key != 'farmer_id'}
+    with pytest.raises(UndefinedError, match=FARMER_ID_MESSAGE):
+        render(row, undefined=undefined)
+
+
 @pytest.mark.parametrize('fayda_id', ['', '   '])
 def test_a_row_without_a_fayda_id_imports_by_farmer_id(fayda_id):
     lookup = render({**BASE, 'fayda_id': fayda_id})['livestock_farmer_lookup'][0]
-    assert (lookup['farmer_id'], lookup['fayda_fin'], lookup['fayda_fan_id']) == ('FR-000000000001', None, None)
+    assert (lookup['farmer_id'], lookup['fayda_fin'], lookup['fayda_fan_id']) == ('FR-0000000001', None, None)
 
 
 @pytest.mark.parametrize('value, code', [('MALE', 'SEX_MALE'), ('mixed', 'SEX_MIXED'), ('SEX_FEMALE', 'SEX_FEMALE'),
                                          (' sex_female ', 'SEX_FEMALE')])
 def test_gender_is_a_master_data_code_and_the_earlier_template_codes_still_read(value, code):
     assert render({**BASE, 'gender': value})['ls_animal_details'][0]['gender'] == code
-
-
-def test_import_batch_register_is_not_seeded_and_the_retire_patch_deletes_by_explicit_id_children_first():
-    for folder in ('register-metadata', 'registry-configurations', 'zz-oan'):
-        for path in sorted((META / folder).glob('*.sql')):
-            if path.name == '42_retire_import_batch_register.sql':
-                continue
-            text = path.read_text(encoding='utf-8')
-            assert RETIRED_REGISTER not in text, path.name
-            assert 'livestock_import_batch_details_section_01' not in text, path.name
-            assert 'ls_import_batch_details' not in text, path.name
-    patch = re.sub(r'^--.*$', '', sql('zz-oan', '42_retire_import_batch_register.sql'), flags=re.MULTILINE)
-    assert 'NOT IN' not in patch.upper()
-    deletes = re.findall(r'DELETE FROM "public"\."(\w+)"', patch)
-    assert deletes == ['g2p_register_ui_tab_sections', 'g2p_register_sections', 'g2p_register_schemas',
-                       'g2p_register_definitions']
-    assert patch.count(RETIRED_REGISTER) >= 4
-    assert 'DROP TABLE' not in patch.upper() and 'TRUNCATE' not in patch.upper()
-    assert "'84721b63-f862-5ca7-aba5-fee321f2564b'" in patch
-    tabs = sql('register-metadata', 'g2p_register_ui_tabs.sql')
-    assert "'livestock_import_batch_tab'" in tabs and 'Imports & Audit' not in tabs
 
 
 def test_import_batch_code_is_gone_from_the_extension():
@@ -347,3 +350,10 @@ def test_import_batch_code_is_gone_from_the_extension():
                      'register_domain/services/g2p_register_domain_service_import_batch.py'):
         assert not (ROOT / relative).exists(), relative
     assert 'importbatch' not in (ROOT / 'register_domain/id_generator/g2p_id_generator_service.py').read_text(encoding='utf-8')
+
+
+def test_import_batch_register_is_not_seeded():
+    seeded = ''.join(p.read_text(encoding='utf-8') for p in META.rglob('*.sql'))
+    for retired in (RETIRED_REGISTER, 'livestock_import_batch_details_section_01', 'ls_import_batch_details'):
+        assert retired not in seeded, retired
+    assert 'livestock_import_batch_tab' in {r['tab_label'] for r in rows('g2p_register_ui_tabs')}

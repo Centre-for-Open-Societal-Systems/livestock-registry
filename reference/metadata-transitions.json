@@ -63,7 +63,7 @@
       "path": "res_record_id",
       "to_section": "livestock_audit_log_details_section_01",
       "mechanism": "retired_display_column",
-      "patch": "livestock-extension/src/openg2p_registry_livestock_extension/meta_data/register-metadata/patch_ls_audit_log_details_sync_ui_schema.sql",
+      "patch": "livestock-extension/src/openg2p_registry_livestock_extension/meta_data/register-metadata/g2p_register_sections.sql",
       "reason": "G2R-731: the Audit Log's Related Record column was always empty: res_record_id is an integer column and records are identified by UUIDs, so nothing could fill it. The record id is shown in Changes. The column and any data stay in the table."
     }
   ],
@@ -74,7 +74,6 @@
       "section_ids": [
         "livestock_import_batch_details_section_01"
       ],
-      "patch": "livestock-extension/src/openg2p_registry_livestock_extension/meta_data/zz-oan/42_retire_import_batch_register.sql",
       "reason": "Custom import-batch register that nothing wrote to; bulk import runs on the platform import queue (docs/file-import.md)"
     }
   ]

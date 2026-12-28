@@ -16,7 +16,7 @@ pytestmark = pytest.mark.skipif('livestock' not in PACKAGE, reason='livestock tr
 
 
 def render(location):
-    data = {'farmer': {'farmer_id': 'FR-000000000001', 'fayda_id': '001234567890'},
+    data = {'farmer': {'farmer_id': 'FR-0000000001', 'fayda_id': '001234567890'},
             'location': location,
             'livestock': [{'species_id': 'cattle', 'breed': 'local', 'gender': 'female',
                            'primary_identifier': 'ANIMAL-001', 'date_of_birth': '2020-01-01'}]}

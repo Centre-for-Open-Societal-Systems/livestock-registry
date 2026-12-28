@@ -2,14 +2,14 @@
 fields a bulk update sends are the Livestock Details section's columns, and the
 register, tab and section it names exist."""
 
-import json
 import pathlib
 import re
+
+from seed_rows import rows, sections, widgets
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OVERRIDES = ROOT / "ui" / "staff-ui" / "overrides" / "src"
 ANIMALS_TS = OVERRIDES / "oan" / "animals" / "animals.ts"
-METADATA = ROOT / "livestock-extension" / "src" / "openg2p_registry_livestock_extension" / "meta_data" / "register-metadata"
 
 
 def constant(name):
@@ -17,39 +17,24 @@ def constant(name):
 
 
 def animal_section_columns():
-    text = (METADATA / "patch_ls_animal_details_sync_ui_schema.sql").read_text(encoding="utf-8")
-    for match in re.finditer(r"'(\{.*?\})'(?=::jsonb|\s*[,)])", text, re.S):
-        literal = match.group(1).replace("''", "'")
-        if '"ls_animal_details_table"' in literal:
-            found = []
-
-            def walk(node):
-                if isinstance(node, dict):
-                    if node.get("widget-id") == "ls_animal_details_table":
-                        found.extend(c["column-key"] for c in node["widget-data-columns"])
-                    for value in node.values():
-                        walk(value)
-                elif isinstance(node, list):
-                    for value in node:
-                        walk(value)
-
-            walk(json.loads(literal))
-            return found
+    for widget in widgets(sections()["livestock_animal_details_section_01"]):
+        if widget.get("widget-id") == "ls_animal_details_table":
+            return [c["column-key"] for c in widget["widget-data-columns"]]
     raise AssertionError("Livestock Details table not found")
 
 
 def test_bulk_update_sends_exactly_the_section_columns():
     text = ANIMALS_TS.read_text(encoding="utf-8")
     fields = re.findall(r"'([a-z_]+)'", text[text.index("const SECTION_FIELDS"):text.index("];", text.index("const SECTION_FIELDS"))])
-    assert set(fields) - {"internal_record_id", "link_internal_record_id"} == set(animal_section_columns())
+    assert set(fields) - {"internal_record_id", "link_internal_record_id"} == set(animal_section_columns()) - {"species_rules"}  # filled from the species list, not stored
 
 
 def test_register_tab_and_section_ids_match_the_metadata():
-    definitions = (METADATA / "g2p_register_definitions.sql").read_text(encoding="utf-8")
-    assert re.search(rf"'{constant('LIVESTOCK_REGISTER')}'[^\n]*'Livestock'", definitions)
-    assert re.search(rf"'{constant('ANIMAL_REGISTER')}'[^\n]*'Animal'", definitions)
-    tabs = (METADATA / "g2p_register_ui_tab_sections.sql").read_text(encoding="utf-8")
-    assert f"'{constant('ANIMAL_TAB')}','{constant('ANIMAL_SECTION')}'" in tabs
+    definitions = {r["register_id"]: r["register_mnemonic"] for r in rows("g2p_register_definitions")}
+    assert definitions[constant("LIVESTOCK_REGISTER")] == "Livestock"
+    assert definitions[constant("ANIMAL_REGISTER")] == "Animal"
+    assert (constant("ANIMAL_TAB"), constant("ANIMAL_SECTION")) in {
+        (r["tab_id"], r["section_id"]) for r in rows("g2p_register_ui_tab_sections")}
 
 
 def test_page_is_guarded_and_linked_from_the_header():

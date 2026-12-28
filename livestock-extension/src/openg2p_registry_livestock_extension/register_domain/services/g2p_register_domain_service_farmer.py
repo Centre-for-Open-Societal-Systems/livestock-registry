@@ -9,7 +9,6 @@ from .audit_snapshot import AuditSnapshotMixin
 
 from .identifier_rules import title_case_label as _label
 from .domain_validation_utils import (
-    ensure_livestock_intake_row,
     compose_farmer_name,
     is_blank,
     parse_date,
@@ -19,7 +18,6 @@ from .domain_validation_utils import (
     validate_mobile_number,
     validation_error,
 )
-from ...farmer_reference.profile import FarmerReferenceError, validate_identity_fields
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -39,10 +37,6 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
         from .field_rules import validate_record_fields
         await validate_record_fields(records)
         for record in records:
-            try:
-                validate_identity_fields(record)
-            except FarmerReferenceError as error:
-                validation_error(str(error))
             # Registration Date defaults to the literal "today" on the intake form;
             # resolve it before any check (see resolve_today_default).
             resolve_today_default(record, "registration_date")
@@ -98,7 +92,7 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
             return
         if not _FAYDA_FAN_ID_PATTERN.match(str(value).strip()):
             validation_error(
-                "Fayda ID (FAN): enter exactly 16 digits, for example 1234567890123456"
+                "Fayda Alias Number (FAN): enter exactly 16 digits, for example 1234567890123456"
             )
 
     def _validate_mobile_number(self, record: dict, field: str) -> None:
@@ -116,7 +110,6 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
             "functional_record_id",
             "farmer_id",
             "fayda_fan_id",
-            "fayda_fin",
             "farmer_name",
             "first_name",
             "middle_name",
@@ -179,3 +172,18 @@ class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainServic
             ).scalar_one_or_none()
             if farmer is not None:
                 await sync_admin_area(farmer)
+                if change_request.section_id in ("livestock_farmer_record_header",
+                                                  "livestock_farmer_identity_section_01"):
+                    # The farmer's active Livestock records say so, and stay readable.
+                    from sqlalchemy import or_, select
+
+                    livestock, reason = models.G2PRegisterLivestock, "Farmer inactive in the Farmer Registry"
+                    owns = [livestock.link_internal_record_id == farmer.internal_record_id]
+                    if farmer.functional_record_id:
+                        owns.append(livestock.farmer_id == farmer.functional_record_id)
+                    for record in (await session.execute(select(livestock).where(
+                            livestock.record_status == "ACTIVE", or_(*owns)))).scalars().all():
+                        if farmer.record_status == "INACTIVE":
+                            record.record_status_reason = reason
+                        elif farmer.record_status == "ACTIVE" and record.record_status_reason == reason:
+                            record.record_status_reason = None

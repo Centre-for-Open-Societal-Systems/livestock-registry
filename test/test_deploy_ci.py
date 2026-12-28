@@ -81,7 +81,7 @@ class DeployRollbackTests(unittest.TestCase):
         self.repo = base / "repo"
         for rel in ("ci/deploy", "ci/refactor", "ci/dashboard"):
             (self.repo / rel).mkdir(parents=True)
-        for name in ("deploy-livestock-dev.sh", "release-rollback.sh"):
+        for name in ("deploy-livestock-dev.sh", "release-rollback.sh", "legacy-value-drops.sh"):
             shutil.copy(ROOT / "ci/deploy" / name, self.repo / "ci/deploy" / name)
         shutil.copy(ROOT / "ci/deploy/bump_pin.py", self.repo / "ci/deploy/bump_pin.py")
         shutil.copy(ROOT / "ci/image_names.py", self.repo / "ci/image_names.py")

@@ -49,10 +49,17 @@ grep -q 'name: livestock-farmer-lookup-signing-ed25519' "$staging"
 grep -q 'connector-livestock-registry.qa.oanstaging.com' "$staging"
 grep -q '"istio-system/staging"' "$staging" || { echo "FAIL: the staging route does not bind istio-system/staging" >&2; exit 1; }
 grep -q 'livestock_connector_live' "$staging"
-# The API must expect the issuer of the tokens the definitions hook fetches (tokenUrl in
-# definitions.staging.yaml), not the New Dev issuer baked into the image.
-token_url=$(sed -n 's/^ *tokenUrl: *//p' definitions.staging.yaml)
-issuer=${token_url%/protocol/openid-connect/token}
-test -n "$issuer"
-test "$(grep -A1 'name: CONNECTOR_ADMIN_AUTH_ISSUER$' "$staging" | grep -c "value: \"$issuer\"")" -ge 3 || { echo "FAIL: staging API does not expect issuer $issuer" >&2; exit 1; }
+# The connector must expect the issuer of the tokens each definitions hook fetches.
+check_issuer() {
+  local defs=$1 manifest=$2 token_url issuer
+  token_url=$(sed -n 's/^ *tokenUrl: *//p' "$defs")
+  issuer=${token_url%/protocol/openid-connect/token}
+  test -n "$issuer"
+  test "$(grep -A1 'name: CONNECTOR_ADMIN_AUTH_ISSUER$' "$manifest" | grep -Fc "value: \"$issuer\"")" -ge 3 || {
+    echo "FAIL: $manifest does not configure issuer $issuer" >&2
+    exit 1
+  }
+}
+check_issuer definitions.newdev.yaml "$out"
+check_issuer definitions.staging.yaml "$staging"
 echo "PASS: livestock-connector chart renders the pinned image, signing env, the existing route and the definitions hook"

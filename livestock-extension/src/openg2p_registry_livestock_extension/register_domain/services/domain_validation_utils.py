@@ -65,20 +65,6 @@ def as_float(value) -> float | None:
         return None
 
 
-def as_bool(value) -> bool | None:
-    if value is None or value == "":
-        return None
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes"}:
-            return True
-        if normalized in {"false", "0", "no"}:
-            return False
-    return bool(value)
-
-
 def is_blank(value) -> bool:
     if value is None:
         return True
@@ -154,7 +140,7 @@ def _animal_models():
 
 
 def validate_farmer_id(record: dict) -> None:
-    """The Farmer ID of a Farmer or Livestock record, when given: FR- and 10 (or older 12) digits. The
+    """The Farmer ID of a Farmer or Livestock record, when given: FR- and 10 digits. The
     prefix may be typed in any case; the text is checked, never rewritten."""
     value = record.get("farmer_id")
     if value is None or str(value).strip() == "":
@@ -503,21 +489,6 @@ async def get_species_config(species_value_id: str | None) -> tuple[bool, bool]:
     return requires_ear_tag, is_flock_species
 
 
-async def validate_species_known(record: dict) -> None:
-    """The species must be an active value of the Master Data LIVESTOCK_SPECIES
-    list (the country pack's CATTLE, GOATS, SHEEP, ...). Skipped when Master
-    Data cannot be read: an unreadable list must not block every save."""
-    species = record.get("species")
-    if is_blank(species):
-        return
-    from ... import master_data_lists
-
-    values = await master_data_lists.get_list("LIVESTOCK_SPECIES")
-    if values and str(species).strip() not in values:
-        shown = await humanize_attribute_value(species)
-        validation_error(f"Species '{shown}' is not in the species list. Choose a species from the list.")
-
-
 async def validate_species_matches(record: dict) -> None:
     """If both ear_tag_id and species are filled in on this record, species
     must match what's already recorded for that ear tag under Livestock
@@ -810,43 +781,6 @@ def live_rows(records: list[dict]) -> list[dict]:
     return [r for r in records if str(r.get("edit_action") or "").strip().upper() != "DELETE"]
 
 
-async def attribute_value_known(value_id, attribute_id: str) -> bool:
-    """True when value_id is a value of the code list attribute_id in Master
-    Data, or when that list cannot be read or is empty: an unreadable list
-    must not block every save, it only means this check cannot be made. (The
-    platform's own coded-value validation, registry_*_validate_attribute_values,
-    rejects unknown values too; this check names the field in the message.)"""
-    if is_blank(value_id):
-        return True
-    try:
-        from ... import master_data_lists
-
-        values = await master_data_lists.get_values(attribute_id)
-        if not values:
-            return True
-        wanted = str(value_id).strip()
-        return any(v.get("value_id") == wanted for v in values)
-    except Exception:
-        return True
-
-
-async def validate_known_code(record: dict, field: str, attribute_id: str, label: str) -> None:
-    """The value in `field` must be a value of the Master Data code list
-    `attribute_id`. The platform's coded-value validation is switched off
-    (it reloads every attribute value of the shared Master Data on each save),
-    so the lists that ODK, File Import or API rows can carry free text into
-    are checked here, one list at a time. Blank is left to the required-field
-    checks."""
-    value = record.get(field)
-    if is_blank(value):
-        return
-    # A multi-select field holds a list of codes: each must be on the list.
-    for code in (value if isinstance(value, (list, tuple)) else [value]):
-        if not await attribute_value_known(code, attribute_id):
-            shown = await humanize_attribute_value(code)
-            validation_error(f"{label} '{shown}' is not in the {label.lower()} list. Choose one from the list.")
-
-
 async def attribute_value_parent(value_id, list_code: str | None = None) -> str | None:
     """The species a breed or vaccine belongs to, read from Master Data: the
     value's ``species`` attribute in list ``list_code`` (how the country pack
@@ -1068,57 +1002,3 @@ async def sync_farmer_identity_to_livestock(session, application_reference, *, f
         await session.flush()
     return changed
 
-
-_LIVESTOCK_FORM_REGISTER_ID = "997676d3-7008-59f9-b23e-613ad79bbb08"
-
-
-async def ensure_livestock_intake_row(session, farmer) -> bool:
-    """Give a Livestock intake submission its Livestock row as soon as the
-    Farmer section is saved. Return True when one was created.
-
-    Only the Survey Personnel, Location and Livestock record sections write
-    the submission's Livestock (parent) row, and all three are optional. An
-    operator who skipped Survey Personnel and Location had no parent row, so
-    the first animal failed with "No parent records exist in this submission;
-    cannot link child row for register 'Animal'". The platform keeps one
-    Livestock row per submission and the form reads it back by submission,
-    so a later Survey Personnel or Location save updates this row instead of
-    adding a second one.
-    """
-    import importlib
-    import uuid
-    from datetime import datetime
-
-    from sqlalchemy import select
-
-    submission_id = getattr(farmer, "submission_id", None)
-    if not submission_id:
-        return False
-    models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
-    core_models = importlib.import_module("openg2p_registry_core.models")
-    Livestock = models.G2PIntakeFormLivestock
-    Submission = core_models.G2PIntakeFormSubmission
-    register_id = (
-        await session.execute(select(Submission.register_id).where(Submission.submission_id == submission_id))
-    ).scalar()
-    if str(register_id or "") != _LIVESTOCK_FORM_REGISTER_ID:
-        return False  # the Farmer register's own form has no Livestock row
-    exists = (
-        await session.execute(select(Livestock.internal_record_id).where(Livestock.submission_id == submission_id))
-    ).first()
-    if exists:
-        return False
-    actor = getattr(farmer, "created_by", None) or "system"
-    now = datetime.now()
-    session.add(Livestock(
-        submission_id=submission_id,
-        application_reference=getattr(farmer, "application_reference", None),
-        internal_record_id=str(uuid.uuid4()),
-        created_by=actor,
-        created_at=now,
-        last_approved_at=now,
-        last_approved_by=actor,
-        record_status="ACTIVE",
-    ))
-    await session.flush()
-    return True

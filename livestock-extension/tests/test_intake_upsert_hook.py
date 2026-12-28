@@ -129,7 +129,7 @@ def test_a_deleted_row_is_not_counted_as_saved():
 
 
 def test_the_intake_service_runs_the_hook_after_the_required_field_check():
-    native = importlib.import_module(PACKAGE + ".farmer_reference.validate")
+    native = importlib.import_module(PACKAGE + ".awe_proxy")
     required = importlib.import_module(PACKAGE + ".required_intake")
     order = native.FarmerLinkIntakeService.__mro__
     assert order.index(required.RequiredFieldsMixin) < order.index(hook_module.IntakeUpsertHook)

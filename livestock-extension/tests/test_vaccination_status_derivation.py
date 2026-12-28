@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import Date, DateTime, String
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from seed_rows import sections, widgets
 
 pytest.importorskip("aiosqlite")
 
@@ -18,7 +19,6 @@ PACKAGE = "openg2p_registry_livestock_extension"
 service = importlib.import_module(PACKAGE + ".register_domain.services.vaccination_status_service")
 
 ROOT = Path(__file__).resolve().parents[2]
-META = ROOT / "livestock-extension" / "src" / PACKAGE / "meta_data" / "register-metadata"
 TODAY = date(2026, 12, 4)
 
 
@@ -32,13 +32,11 @@ def test_status_from_the_latest_vaccination():
 
 
 def test_the_staff_form_shows_the_status_read_only_and_defaults_to_none():
-    for name in ("g2p_register_sections.sql", "patch_ls_animal_details_sync_ui_schema.sql"):
-        sql = (META / name).read_text(encoding="utf-8")
-        widgets = re.findall(r'\{"widget": "select", "column-key": "vaccination_status"[^\]]*?"widget-required": (?:true|false)\}', sql)
-        assert len(widgets) == 1, name
-        assert '"widget-readonly": true' in widgets[0], name
-        assert '"widget-data-default": "NONE"' in widgets[0], name
-        assert '"widget-required": false' in widgets[0], name
+    (column,) = [c for w in widgets(sections()["livestock_animal_details_section_01"])
+                 for c in w.get("widget-data-columns", []) if c["column-key"] == "vaccination_status"]
+    assert column["widget-readonly"] is True
+    assert column["widget-data-default"] == "NONE"
+    assert column["widget-required"] is False
 
 
 class Base(DeclarativeBase):

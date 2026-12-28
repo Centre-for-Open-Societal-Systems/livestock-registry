@@ -2,7 +2,7 @@
 
     eoan/livestock-registry/<image>[-<rpVersion>]:<version>-<branch>.<build>
 
-    eoan/livestock-registry/staff-api-1.2.2-rc.614:1.0.0-develop.230     an OpenG2P platform role
+    eoan/livestock-registry/staff-api-1.2.2-rc.625:1.0.0-develop.230     an OpenG2P platform role
     eoan/livestock-registry/registry-connector-api:1.0.0-develop.230     any other image
 
 <version> is in init.yaml at the root of this repository. <rpVersion>, the OpenG2P registry platform the images are

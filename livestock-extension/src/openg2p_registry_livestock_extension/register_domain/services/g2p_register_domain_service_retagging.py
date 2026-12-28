@@ -272,8 +272,8 @@ class G2PRegisterDomainServiceRetagging(AuditSnapshotMixin, G2PRegisterDomainSer
         row.applied_on = local_today()
         await session.flush()
         _logger.info(
-            "Retagging %s applied: animal %s ear tag %s -> %s (reason %s)",
-            row.internal_record_id, animal.internal_record_id, old_tag, new_tag, row.reason,
+            "Retagging %s applied: new ear tag on animal %s",
+            row.internal_record_id, animal.internal_record_id,
         )
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:

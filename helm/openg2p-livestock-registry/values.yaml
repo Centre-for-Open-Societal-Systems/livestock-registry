@@ -36,6 +36,25 @@ global:
   idGeneratorHostname: idgenerator-livestock.development.oanstaging.com
 registry:
   staffApi:
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-staff-api 1.2.2 (docker/staff-api/Dockerfile in
+    # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
+    # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
+    # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
+    # pin (appVersion) changes.
+    command: ["sh", "-c"]
+    args:
+      - >-
+        python3 -m openg2p_registry_staff_api.main migrate &&
+        exec ${STAFF_PORTAL_WORKER_TYPE} "openg2p_registry_staff_api.main:app" --workers ${STAFF_PORTAL_NO_OF_WORKERS}
+        --worker-class uvicorn.workers.UvicornWorker --bind ${STAFF_PORTAL_HOST}:${STAFF_PORTAL_PORT}
+    # Wait until the app user can create tables in the app database, not only until the server answers. The grants come
+    # from the postgres-init Job, which runs alongside this pod. PGPASSWORD is mapped from the pod's own secret env.
+    postgresCheckerInit:
+      args:
+        - -c
+        - |-
+          export PGPASSWORD="${REGISTRY_STAFF_PORTAL_API_DB_PASSWORD}"
+          until [ "$(psql -h "${REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME}" -p "${REGISTRY_STAFF_PORTAL_API_DB_PORT:-5432}" -U "${REGISTRY_STAFF_PORTAL_API_DB_USERNAME}" -d "${REGISTRY_STAFF_PORTAL_API_DB_DBNAME:-registrydb}" -tAc "select has_schema_privilege(current_user,'public','CREATE')")" = t ]; do sleep 3; done
     image:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/staff-api
       tag: bf78e69a5fd6@sha256:189809772e28eafdeea66070dddfbe92d7ea840b2633dbc068a6f4fb85ae5ed2
@@ -46,7 +65,6 @@ registry:
       REGISTRY_CORE_DOCUMENT_UPLOAD_ALLOWED_MIME_TYPES: image/png,image/jpeg,image/webp,application/pdf,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip
       REGISTRY_STAFF_PORTAL_API_DOCUMENT_UPLOAD_ALLOWED_EXTENSIONS: png,jpg,jpeg,webp,pdf,csv,xlsx,xls
       REGISTRY_STAFF_PORTAL_API_DOCUMENT_UPLOAD_ALLOWED_MIME_TYPES: image/png,image/jpeg,image/webp,application/pdf,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip
-      APPROVER_RESOLVER_SECRET: livestock-approver-resolver-secret
       KEYCLOAK_BASE_URL: https://keycloak.development.oanstaging.com
       KEYCLOAK_REALM: '{{ tpl .Values.global.keycloakRealm $ }}'
       AUTH_CLIENT_ID: '{{ tpl .Values.global.authClientId $ }}'
@@ -82,6 +100,11 @@ registry:
       # column is unique, so two submissions in the same second can collide.
       REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:4}'
     envVarsFrom:
+      # Deploy provisions this Secret in the registry namespace.
+      APPROVER_RESOLVER_SECRET:
+        secretKeyRef:
+          name: livestock-approver-resolver
+          key: secret
       AUTH_CLIENT_SECRET:
         secretKeyRef:
           name: '{{ tpl .Values.global.authClientSecret $ }}'
@@ -94,6 +117,25 @@ registry:
       gateway:
         host: staff-livestock.development.oanstaging.com
   partnerApi:
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.2.2 (docker/partner-api/Dockerfile in
+    # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
+    # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
+    # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
+    # pin (appVersion) changes.
+    command: ["sh", "-c"]
+    args:
+      - >-
+        python3 -m openg2p_registry_partner_api.main migrate &&
+        exec ${PARTNER_WORKER_TYPE} "openg2p_registry_partner_api.main:app" --workers ${PARTNER_NO_OF_WORKERS}
+        --worker-class uvicorn.workers.UvicornWorker --bind ${PARTNER_HOST}:${PARTNER_PORT}
+    # Wait until the app user can create tables in the app database, not only until the server answers. The grants come
+    # from the postgres-init Job, which runs alongside this pod. PGPASSWORD is mapped from the pod's own secret env.
+    postgresCheckerInit:
+      args:
+        - -c
+        - |-
+          export PGPASSWORD="${REGISTRY_PARTNER_API_DB_PASSWORD}"
+          until [ "$(psql -h "${REGISTRY_PARTNER_API_DB_HOSTNAME}" -p "${REGISTRY_PARTNER_API_DB_PORT:-5432}" -U "${REGISTRY_PARTNER_API_DB_USERNAME}" -d "${REGISTRY_PARTNER_API_DB_DBNAME:-registrydb}" -tAc "select has_schema_privilege(current_user,'public','CREATE')")" = t ]; do sleep 3; done
     image:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/partner-api
       tag: bf78e69a5fd6@sha256:99c37673cb62b52476a408531ffb73fa92d8d06d5ba0e61ea8790d116297f785
@@ -128,6 +170,11 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/celery
       tag: bf78e69a5fd6@sha256:982e8272993305d90d34ea5a449f915c5ad21689ba0788c48806fd003b1c143a
     envVars:
+      # The worker's task modules each run their own event loop but share pooled database connections, and a
+      # connection only works on the loop that opened it: 0 replaces it at every use. The pool then logs
+      # "Exception terminating connection" often; that is expected. Remove when the platform no longer pools
+      # connections across its task loops.
+      REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE: '0'
       CELERY_OPTS: worker -Q registry_worker_queue --loglevel=info --concurrency=4
       REGISTRY_CELERY_WORKERS_VALIDATE_ATTRIBUTE_VALUES: 'true'
       ODK_HOOKS_ENABLED: 'true'
@@ -161,6 +208,28 @@ registry:
           name: '{{ tpl .Values.global.authClientSecret $ }}'
           key: '{{ tpl .Values.global.authClientSecretKey $ }}'
   celeryBeat:
+    # Gate the producer on the same Redis broker that Celery uses.
+    initContainers: |
+      - name: wait-for-redis
+        image: docker.io/library/redis:7.4-alpine
+        securityContext:
+          runAsUser: 65534
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        command: ["/bin/sh", "-ec"]
+        args:
+          - |
+            until [ "$(timeout 5 redis-cli --raw -u "$REGISTRY_CELERY_BEAT_CELERY_BROKER_URL" PING 2>/dev/null)" = PONG ]; do
+              echo "Waiting for the Celery Redis broker"
+              sleep 2
+            done
+        env:
+          {{- $broker := pick (merge (deepCopy .Values.celeryBeat.envVars) .Values.celeryBeat.envVarsFrom) "REGISTRY_CELERY_BEAT_CELERY_BROKER_URL" }}
+          {{- $context := merge (dict "Values" (merge (deepCopy .Values.celeryBeat) (dict "global" .Values.global))) $ }}
+          {{- include "celeryBeat.baseEnvVars" (dict "envVars" $broker "context" $context) | nindent 4 }}
     image:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/celery
       tag: bf78e69a5fd6@sha256:982e8272993305d90d34ea5a449f915c5ad21689ba0788c48806fd003b1c143a
@@ -184,7 +253,6 @@ registry:
     loadImages: false
     loadTemplates: true
     envVars:
-      APPROVER_RESOLVER_SECRET: livestock-approver-resolver-secret
   iamRegister:
     applicationDescription: Livestock Registry
   idgenerator:
@@ -301,12 +369,6 @@ reporting:
       memory: 128Mi
     limits:
       memory: 512Mi
-# Schema and data migrations from the db-seed image (/seed/migrations), applied
-# once each by apply-migrations.sh. Needs a db-seed image that ships them.
-# Uses reporting.db for the connection and reporting.image for the image.
-schemaMigrations:
-  enabled: false
-  waitForSchemaSeconds: 600
 odkGeoSync:
   enabled: false
   schedule: 17 1 * * *
@@ -414,7 +476,7 @@ farmerReference:
   # <farmer release>-dci-signing-public (key public-key.pem) and in its log.
   sourcePublicKey: ''
   # Server-owned mapping of the signed Farmer Registry record onto the fields Livestock reads
-  # (RecordContract in the extension): the Farmer ID, the Fayda ID and the record status the
+  # (RecordContract in the extension): the Farmer ID, the Fayda Alias Number and the record status the
   # lookup checks. Not a client trust setting. Only these keys are accepted.
   recordContract:
     source_id: farmer_reference.source_record_id

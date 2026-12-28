@@ -24,6 +24,7 @@ from .domain_validation_utils import (
     submission_ids_of,
     live_rows,
 )
+from .ear_tag_check import EarTagExistsMixin
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -43,7 +44,7 @@ _REQUIRED_FIELDS = {
 _CYCLE_WINDOW_DAYS = 21
 
 
-class G2PRegisterDomainServiceBreeding(AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields
@@ -76,16 +77,6 @@ class G2PRegisterDomainServiceBreeding(AuditSnapshotMixin, G2PRegisterDomainServ
         for field, label in _REQUIRED_FIELDS.items():
             if is_blank(record.get(field)):
                 validation_error(f"Please provide the {label} before saving the record.")
-
-    async def _validate_ear_tag_exists(self, record: dict, application_reference: str | None = None) -> None:
-        value = normalize_event_ear_tag(record)
-        if value is None:
-            return
-        if not await ear_tag_exists(value, application_reference=application_reference):
-            validation_error(
-                f"No animal with ear tag {str(value).strip()} in this form or the register. "
-                "Add it under Livestock details first, or check for a typo."
-            )
 
     async def _validate_female_only(self, record: dict) -> None:
         """Breeding is logged against the dam -- only a Female animal can be

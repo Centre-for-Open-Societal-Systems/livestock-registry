@@ -7,6 +7,7 @@ import importlib.util
 import itertools
 import os
 import re
+import shutil
 import sys
 import time
 import types
@@ -16,6 +17,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = ROOT / "docker/db-seed"
+SEARCH = (ROOT / "livestock-extension/src/openg2p_registry_livestock_extension/ingestion_pipeline/enricher_services"
+          / "g2p_livestock_enricher_services.py")
 
 
 @pytest.fixture(scope="module")
@@ -97,7 +100,7 @@ PEOPLE = [
      "geo_pcode": "ET01010102", "latitude": 14.4, "longitude": 37.7},
 ]
 # The Farmer IDs the Farmer registry generated, as the Farmer references in this registry carry them.
-REFERENCES = {"502628318720": "FR-209610506580", "721996394985": "FR-579834743732"}
+REFERENCES = {"502628318720": "FR-9610506580", "721996394985": "FR-9834743732"}
 HERDS = [
     {"individual_id": "ETH-IND-0001",
      "survey_personnel": {"surveyor_name": "Hailu Gebre", "surveyor_mobile_number": "0911223344"},
@@ -151,7 +154,7 @@ def test_a_person_is_identified_by_the_fayda_number_with_birth_date_and_gender_a
 @pytest.mark.parametrize("change, message", [
     ({"herds": [{**HERDS[1], "individual_id": "ETH-IND-0099"}]}, "not a sample person"),
     ({"herds": [{**HERDS[1], "animals": []}]}, "no animals"),
-    ({"people": [PEOPLE[0], {**PEOPLE[1], "national_id": None}]}, "no Fayda ID"),
+    ({"people": [PEOPLE[0], {**PEOPLE[1], "national_id": None}]}, "no Fayda Alias Number"),
     ({"people": [PEOPLE[0], {**PEOPLE[1], "geo_pcode": "ET99"}]}, "pack's geography"),
 ])
 def test_bad_samples_fail(loader, change, message):
@@ -290,8 +293,8 @@ def ask(loader, monkeypatch, answer):
 
 
 def test_the_farmer_id_is_the_farmer_registrys_answer_for_the_persons_fin(loader, monkeypatch):
-    got, fake = ask(loader, monkeypatch, "FR-209610506580")
-    assert got == {"farmer_id": "FR-209610506580"}
+    got, fake = ask(loader, monkeypatch, "FR-9610506580")
+    assert got == {"farmer_id": "FR-9610506580"}
     assert fake.asked == ["502628318720"]  # asked by the FIN, never by name
 
 
@@ -309,18 +312,21 @@ def test_any_other_lookup_failure_is_an_error_for_that_person(loader, monkeypatc
 def test_the_lookup_is_the_applications_own_configured_lookup(loader, monkeypatch, tmp_path):
     for name in ("REGISTRY_FARMER_REFERENCE_DCI_URL",):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("FARMER_LOOKUP_PATH", str(ROOT / "livestock-extension/src/openg2p_registry_livestock_extension"))
+    seed = tmp_path / "seed"  # as the db-seed image holds it
+    seed.mkdir()
+    shutil.copy(SEARCH, seed / "farmer_search.py")
+    monkeypatch.setenv("FARMER_LOOKUP_PATH", str(seed))
     monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.delitem(sys.modules, "farmer_search", raising=False)
     pytest.importorskip("httpx")
     pytest.importorskip("jwt")
-    with pytest.raises(Exception, match="LOOKUP_CONFIGURATION_REQUIRED"):
-        loader.farmer_lookup()  # unconfigured: refused, never a made-up answer
+    with pytest.raises(RuntimeError, match="REGISTRY_FARMER_REFERENCE_DCI_URL is not set"):
+        loader.farmer_lookup().lookup_sync("502628318720")  # unconfigured: refused, never a made-up answer
 
 
 def test_the_seed_image_carries_the_lookup_the_application_uses():
     dockerfile = (SEED / "Dockerfile").read_text(encoding="utf-8")
-    for name in ("__init__.py", "configuration.py", "lookup.py", "profile.py"):
-        assert f"farmer_reference/{name}" in dockerfile, name
+    assert f"COPY {SEARCH.relative_to(ROOT).as_posix()} /seed/farmer_search.py" in dockerfile
 
 
 def test_the_connection_is_read_only(loader, monkeypatch):
@@ -408,9 +414,15 @@ def test_other_statuses_are_returned_and_lasting_failures_raise(loader, monkeypa
 def test_tls_checks_follow_the_chart_setting(loader, monkeypatch):
     import ssl
     monkeypatch.delenv("INTAKE_SEED_VERIFY_TLS", raising=False)
-    assert loader.tls_context().verify_mode == ssl.CERT_REQUIRED  # verification is the default
+    context = loader.tls_context()
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname
+    assert context.minimum_version == ssl.TLSVersion.TLSv1_2
     monkeypatch.setenv("INTAKE_SEED_VERIFY_TLS", "false")  # an explicit opt-out supplied by Helm
-    assert loader.tls_context().verify_mode == ssl.CERT_NONE
+    context = loader.tls_context()
+    assert context.verify_mode == ssl.CERT_NONE
+    assert not context.check_hostname
+    assert context.minimum_version == ssl.TLSVersion.TLSv1_2
 
 
 def test_the_task_is_found_on_a_later_page(loader):

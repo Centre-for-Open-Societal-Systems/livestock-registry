@@ -4,12 +4,15 @@ import os
 import re
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import String
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from seed_rows import rows, sections, widgets
 PACKAGE = "openg2p_registry_livestock_extension"
 if os.environ.get("REGISTRY_EXTENSION_MODULE", PACKAGE) != PACKAGE:
     pytest.skip("Livestock register ids", allow_module_level=True)
@@ -20,7 +23,6 @@ MIGRATIONS = ROOT / "docker" / "db-seed" / "migrations"
 FARMER = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
 LIVESTOCK = "997676d3-7008-59f9-b23e-613ad79bbb08"
 
-link = importlib.import_module(PACKAGE + ".farmer_reference.link")
 
 
 def _sql(path: Path) -> str:
@@ -29,9 +31,8 @@ def _sql(path: Path) -> str:
 
 def _definitions() -> dict[str, tuple[str, str]]:
     """register_id -> (mnemonic, master_register_id) from the seed rows."""
-    sql = _sql(META / "register-metadata" / "g2p_register_definitions.sql")
-    rows = re.findall(r"^\('([0-9a-f-]+)','(\w+)','[^']*','[^']*',(NULL|'[0-9a-f-]+'),", sql, re.M)
-    return {rid: (name, master.strip("'") if master != "NULL" else None) for rid, name, master in rows}
+    return {r["register_id"]: (r["register_mnemonic"], r.get("master_register_id"))
+            for r in rows("g2p_register_definitions")}
 
 
 def test_seed_makes_livestock_a_child_of_farmer():
@@ -43,17 +44,6 @@ def test_seed_makes_livestock_a_child_of_farmer():
     assert {"Animal", "HealthEvent", "Vaccination", "VitalEvent", "Breeding"} <= set(children)
 
 
-def test_existing_databases_get_the_master_from_the_overlay():
-    overlay = META / "zz-oan" / "12_livestock_master_farmer.sql"
-    sql = " ".join(_sql(overlay).split())
-    assert f"""SET "master_register_id" = '{FARMER}'""" in sql
-    assert f"""WHERE "register_id" = '{LIVESTOCK}'""" in sql
-    # Nothing later puts Livestock back at the top level.
-    for path in sorted((META / "zz-oan").glob("*.sql")):
-        if path.name > overlay.name:
-            assert "master_register_id" not in _sql(path), path.name
-
-
 class Base(DeclarativeBase):
     pass
 
@@ -63,6 +53,10 @@ class Farmer(Base):
     internal_record_id: Mapped[str] = mapped_column(String, primary_key=True)
     functional_record_id: Mapped[str] = mapped_column(String)
     record_status: Mapped[str] = mapped_column(String)
+    farmer_name: Mapped[str] = mapped_column(String, nullable=True)
+    first_name: Mapped[str] = mapped_column(String, nullable=True)
+    middle_name: Mapped[str] = mapped_column(String, nullable=True)
+    last_name: Mapped[str] = mapped_column(String, nullable=True)
 
 
 class Holding(Base):
@@ -71,24 +65,34 @@ class Holding(Base):
     internal_record_id: Mapped[str] = mapped_column(String, primary_key=True)
     link_internal_record_id: Mapped[str] = mapped_column(String, nullable=True)
     farmer_id: Mapped[str] = mapped_column(String, nullable=True)
+    farmer_name: Mapped[str] = mapped_column(String, nullable=True)
+
+
+async def link_farmer(session, holding):
+    """The Livestock service's link step, against the local tables of this test."""
+    module = pytest.importorskip(PACKAGE + ".register_domain.services.g2p_register_domain_service_livestock")
+    service = object.__new__(module.G2PRegisterDomainServiceLivestock)
+    with patch.object(module, "_extension_models", lambda: SimpleNamespace(G2PRegisterFarmer=Farmer)):
+        await service._link_local_farmer(holding, session)
 
 
 class LinkTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        pytest.importorskip("openg2p_registry_core")
         self.engine = create_async_engine("sqlite+aiosqlite://")
         async with self.engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False, autoflush=False)
         async with self.sessions.begin() as session:
             session.add_all([
-                Farmer(internal_record_id="farmer-1", functional_record_id="FR-000000000001", record_status="ACTIVE"),
-                Farmer(internal_record_id="farmer-2", functional_record_id="FR-000000000002", record_status="ARCHIVED"),
-                Farmer(internal_record_id="farmer-3", functional_record_id="FR-000000000003", record_status="ACTIVE"),
-                Farmer(internal_record_id="farmer-4", functional_record_id="FR-000000000003", record_status="ACTIVE"),
-                Holding(internal_record_id="h1", farmer_id="FR-000000000001"),
-                Holding(internal_record_id="h2", farmer_id="FR-000000000002"),
-                Holding(internal_record_id="h3", farmer_id="FR-000000000003"),
-                Holding(internal_record_id="h4", farmer_id="FR-000000000009"),
+                Farmer(internal_record_id="farmer-1", functional_record_id="FR-0000000001", record_status="ACTIVE"),
+                Farmer(internal_record_id="farmer-2", functional_record_id="FR-0000000002", record_status="ARCHIVED"),
+                Farmer(internal_record_id="farmer-3", functional_record_id="FR-0000000003", record_status="ACTIVE"),
+                Farmer(internal_record_id="farmer-4", functional_record_id="FR-0000000003", record_status="ACTIVE"),
+                Holding(internal_record_id="h1", farmer_id="FR-0000000001"),
+                Holding(internal_record_id="h2", farmer_id="FR-0000000002"),
+                Holding(internal_record_id="h3", farmer_id="FR-0000000003"),
+                Holding(internal_record_id="h4", farmer_id="FR-0000000009"),
                 Holding(internal_record_id="h5", farmer_id=None),
             ])
 
@@ -98,8 +102,9 @@ class LinkTests(unittest.IsolatedAsyncioTestCase):
     async def linked(self, holding):
         async with self.sessions.begin() as session:
             row = await session.get(Holding, holding)
-            changed = await link.link_local_farmer(session, Farmer, row)
-            return changed, row.link_internal_record_id
+            before = row.link_internal_record_id
+            await link_farmer(session, row)
+            return row.link_internal_record_id != before, row.link_internal_record_id
 
     async def test_the_one_active_local_farmer_with_that_farmer_id_becomes_the_parent(self):
         self.assertEqual(await self.linked("h1"), (True, "farmer-1"))
@@ -107,8 +112,9 @@ class LinkTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_second_pass_changes_nothing(self):
         async with self.sessions.begin() as session:
             row = await session.get(Holding, "h1")
-            self.assertTrue(await link.link_local_farmer(session, Farmer, row))
-            self.assertFalse(await link.link_local_farmer(session, Farmer, row))
+            await link_farmer(session, row)
+            await link_farmer(session, row)
+            self.assertEqual(row.link_internal_record_id, "farmer-1")
 
     async def test_a_farmer_only_in_the_farmer_registry_leaves_the_link_empty(self):
         self.assertEqual(await self.linked("h4"), (False, None))

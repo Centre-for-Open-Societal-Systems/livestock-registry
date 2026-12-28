@@ -100,7 +100,7 @@ http.createServer(async (req, res) => {
     const query = criteria.query.value.expression.query;
     const finRequest = ['fin-valid','fin-zero','fin-wrong-identity'].includes(mode);
     const expectedIdentity = finRequest ? '000000000001' : '0000000000000001';
-    if ((query.functional_record_id && query.functional_record_id.$eq !== 'FR-000000000001') ||
+    if ((query.functional_record_id && query.functional_record_id.$eq !== 'FR-0000000001') ||
         (!finRequest && !query.functional_record_id) || query.record_status.$eq !== 'ACTIVE' ||
         (query.foundational_id?.$eq !== expectedIdentity && query.internal_record_id?.$eq !== 'synthetic-source-person')) throw Error();
     const consentToken = criteria.authorize.consent_jws;
@@ -112,7 +112,7 @@ http.createServer(async (req, res) => {
         consent.data_scopes.join(',') !== 'farmer_personal_details' ||
         Date.parse(consent.validity.valid_until) <= Date.now()) throw Error();
   } catch { res.statusCode=422; return res.end(JSON.stringify({error:'invalid signed request or consent'})); }
-  const record = {internal_record_id:'synthetic-source-person',functional_record_id:'FR-000000000001',
+  const record = {internal_record_id:'synthetic-source-person',functional_record_id:'FR-0000000001',
     foundational_id:'0000000000000001',record_status:'ACTIVE',last_approved_at:new Date(Date.now()-60000).toISOString(),
     first_name:'Synthetic',last_name:'Farmer',woreda_id:'synthetic-woreda',email:null,
     household_income:999999,documents:['must-not-copy'],animal_count:100};

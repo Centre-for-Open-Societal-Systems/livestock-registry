@@ -1,0 +1,12 @@
+{
+  "component": "livestock-registry-dashboard-ui",
+  "sourceRepository": "https://github.com/Centre-for-Open-Societal-Systems/oan_livestock_dashboard.git",
+  "sourceBranch": "main",
+  "chart": {
+    "name": "livestock-registry-dashboard",
+    "version": "0.1.2",
+    "url": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/59f9fd3136f1964732f7c35a2c74144ae41c9532/repository/livestock-registry-dashboard-0.1.2.tgz",
+    "sha256": "c1a5cce9b82070b782aefa954b74a11907ace7babafe90ad913614fe0d4c9ff0"
+  },
+  "promoted": false
+}

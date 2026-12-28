@@ -83,7 +83,7 @@ async def sync_animal_vaccination_status(session, animal, vaccination_model, as_
     if animal.vaccination_status != status:
         animal.vaccination_status = status
         await session.flush()
-        _logger.info("Animal %s: vaccination_status set to %s", identifiers[0], status)
+        _logger.info("Animal %s: vaccination_status set to %s", animal.internal_record_id, status)
     return status
 
 
@@ -124,5 +124,5 @@ def flag_overdue_vaccinations(engine: Engine, as_of: date | None = None) -> list
         flagged = conn.execute(query, {"as_of": as_of}).scalars().all()
 
     if flagged:
-        _logger.info("Vaccination status: flagged %d animal(s) OVERDUE: %s", len(flagged), flagged)
+        _logger.info("Vaccination status: flagged %d animal(s) OVERDUE", len(flagged))
     return list(flagged)

@@ -9,7 +9,7 @@ finalize through this service.
 - save: the section being saved, merged with what the submission already
   stores for it, must have every required field. "Next" on an empty required
   section is refused, naming the fields;
-- finalize: the Farmer ID and one Fayda ID must be stored, and every section of the form must be complete, including sections
+- finalize: the Farmer ID and one Fayda Alias Number must be stored, and every section of the form must be complete, including sections
   never opened, so an incomplete submission never starts an approval.
 
 An incomplete ingestion is refused with the same readable sentence. The
@@ -129,7 +129,7 @@ class RequiredFieldsMixin:
             intake_class = await self._resolve_intake_form_class(section_register_id, session)
             rows = await self._get_intake_rows(intake_class, submission.submission_id, session)
         except Exception as error:  # noqa: BLE001 - an unknown submission is the platform's to report
-            _logger.warning("required fields: no stored rows for submission %s (%s)", submission_id, error)
+            _logger.warning("required fields: no stored rows for submission %s (%s)", submission_id, type(error).__name__)
             return {}
         return {str(k): self._serialize_model(v, _STORED_ONLY) for k, v in rows.items()}
 

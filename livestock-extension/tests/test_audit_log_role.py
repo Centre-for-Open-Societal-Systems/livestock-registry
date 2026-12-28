@@ -14,13 +14,13 @@ jwt = pytest.importorskip("jwt")
 pytest.importorskip("aiosqlite")
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
+from seed_rows import sections, widgets
 
 PACKAGE = "openg2p_registry_livestock_extension"
 audit_roles = importlib.import_module(PACKAGE + ".audit_roles")
 awe_proxy = importlib.import_module(PACKAGE + ".awe_proxy")
 snapshot = importlib.import_module(PACKAGE + ".register_domain.services.audit_snapshot")
 
-META = Path(__file__).resolve().parents[2] / "livestock-extension" / "src" / PACKAGE / "meta_data" / "register-metadata"
 AUDIT_SECTION = "livestock_audit_log_details_section_01"
 CLIENT = "livestock-registry-staff-portal"
 
@@ -112,6 +112,8 @@ def test_an_approve_decision_on_a_change_request_records_the_role_before_it_is_s
         return {"ok": True}
 
     monkeypatch.setattr(audit_roles, "record_decision_roles", record)
+    monkeypatch.setattr(awe_proxy.ScopedAweProxyControllerService, "_refuse_intake_without_farmer",
+                        lambda self, submission_id: asyncio.sleep(0))
     monkeypatch.setattr(awe_proxy.G2PAweProxyControllerService, "submit_task_decision", submit)
     service = object.__new__(awe_proxy.ScopedAweProxyControllerService)
 
@@ -162,13 +164,9 @@ def test_the_audit_line_carries_the_approvers_role(monkeypatch):
     assert [(line["user_name"], line["user_role"]) for line in added] == [("nina.patel", "Woreda Approver")]
 
 
-@pytest.mark.parametrize("name", ["g2p_register_sections.sql", "patch_ls_audit_log_details_sync_ui_schema.sql"])
-def test_the_audit_table_has_no_related_record_column_but_shows_the_role(name):
-    line = next(line for line in (META / name).read_text(encoding="utf-8").splitlines()
-                if '{"panels"' in line and (f"'{AUDIT_SECTION}'" in line or line.startswith("SET section_ui_schema")))
-    schema = re.search(r"'(\{\"panels\".*\})'", line).group(1)
-    keys = re.findall(r'"column-key": "([^"]+)"', schema)
-    json.loads(schema)
+def test_the_audit_table_has_no_related_record_column_but_shows_the_role():
+    ui = sections()[AUDIT_SECTION]
+    keys = [column["column-key"] for widget in widgets(ui) for column in widget.get("widget-data-columns", [])]
     assert "res_record_id" not in keys
-    assert "Related Record" not in schema
+    assert "Related Record" not in str(ui)
     assert {"res_model", "animal_id", "user_name", "user_role", "changes", "event_timestamp"} <= set(keys)

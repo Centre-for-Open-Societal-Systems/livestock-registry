@@ -54,17 +54,6 @@ class G2PRegisterHistoryAuditLog(G2PRegisterHistory, G2PAuditLog):
 class G2PIntakeFormAuditLog(G2PIntakeForm, G2PRegister, G2PAuditLog):
     __tablename__ = "g2p_intake_form_audit_logs"
 
-    async def get_link_internal_record_id(self, session):
-        from .livestock import G2PIntakeFormLivestock
-        result = await session.execute(
-            select(G2PIntakeFormLivestock).where(
-                G2PIntakeFormLivestock.submission_id == self.submission_id
-            )
-        )
-        livestock = result.scalars().first()
-        if livestock:
-            self.link_internal_record_id = livestock.internal_record_id
-
     def get_search_text_fields(self) -> str:
         """Return audit log fields used to build search_text."""
         return G2PRegisterDomainServiceAuditLog().construct_search_text(self.to_dict())

@@ -6,7 +6,7 @@ openg2p-data, seeded into the Farmer Registry from the same data). This loader
 never creates a Farmer and never invents a Farmer ID: the Farmer Registry
 generates every Farmer ID. The loader asks the Farmer Registry for a sample
 person's Farmer ID by the person's FIN, with the same signed, consent-carrying
-lookup the application's Validate and Submit use (farmer_reference/lookup.py,
+search the application's Farmer enricher uses (farmer_search.py,
 configured by REGISTRY_FARMER_REFERENCE_*), and enters the person's records with
 that ID. The registry's database is not read for this; every write goes through
 the staff API.
@@ -31,7 +31,7 @@ passes (global.aweApproverUserPassword). The loader never uses the password
 grant and never changes Keycloak.
 
 The staff IAM address is STAFF_IAM_URL when set. The platform's db-seed job
-(registry chart 1.2.2-rc.614) passes the staff API, the Keycloak token URL and
+(registry chart 1.2.2-rc.625) passes the staff API, the Keycloak token URL and
 the sample users, but no IAM address, so without it the loader takes IAM's
 public host from the Keycloak host the job does pass: keycloak.<domain> gives
 staff-iam.<domain>, the platform's own host names. It must be the public host:
@@ -257,7 +257,7 @@ def plan(people: list[dict], herds: list[dict], places: dict,
         if person is None:
             raise RuntimeError(f"livestock.json names {who}, who is not a sample person")
         if not person.get("national_id"):
-            raise RuntimeError(f"{who} has no Fayda ID")
+            raise RuntimeError(f"{who} has no Fayda Alias Number")
         stages = []
         for form, personnel_section, lists in STAGES:
             if not sample.get(lists[0][1]):
@@ -296,27 +296,24 @@ def plan(people: list[dict], herds: list[dict], places: dict,
 
 
 def farmer_lookup():
-    """The application's Farmer Registry lookup (farmer_reference/, copied into this image), configured
-    from REGISTRY_FARMER_REFERENCE_*; one question answered synchronously."""
+    """The application's Farmer Registry search (farmer_search.py, copied into this image), configured from
+    REGISTRY_FARMER_REFERENCE_*; one question answered synchronously."""
     seed = os.environ.get("FARMER_LOOKUP_PATH") or os.path.dirname(os.path.abspath(__file__))
     if seed not in sys.path:
         sys.path.insert(0, seed)
-    from farmer_reference.configuration import configured_lookup
-    from farmer_reference.profile import FarmerReferenceError
+    from farmer_search import FarmerSearchError, search_farmer
 
     class Lookup:
-        def __init__(self):
-            self.client = configured_lookup()
-
         def lookup_sync(self, fin: str) -> str:
-            import asyncio
             try:
-                return asyncio.run(self.client.lookup(None, None, fin=fin)).profile["farmer_id"]
-            except FarmerReferenceError as error:
-                code = str(error)
-                if code in {"FARMER_REFERENCE_NOT_FOUND", "FARMER_REFERENCE_SOURCE_NOT_APPROVED"}:
-                    raise LookupError(code) from None
-                raise RuntimeError(f"Farmer Registry lookup failed: {code}") from None
+                profile = search_farmer(fin=fin)
+                if profile.get("record_status") == "INACTIVE":
+                    raise LookupError("The farmer is inactive in the Farmer Registry")
+                return profile["farmer_id"]
+            except FarmerSearchError as error:
+                if error.absent:
+                    raise LookupError(str(error)) from None
+                raise RuntimeError(f"Farmer Registry lookup failed: {error}") from None
 
     return Lookup()
 
@@ -324,6 +321,7 @@ def farmer_lookup():
 def tls_context() -> ssl.SSLContext:
     """Certificates are checked unless INTAKE_SEED_VERIFY_TLS is false."""
     context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     if os.environ.get("INTAKE_SEED_VERIFY_TLS", "true").strip().lower() == "false":
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
@@ -529,13 +527,13 @@ class Registry:
 
         The Farmer Registry generates every Farmer ID and holds the sample people seeded from the same
         openg2p-data pack. The question is the application's own signed, consent-carrying lookup
-        (farmer_reference/lookup.py, the code Validate and Submit use), configured by the same
+        (farmer_search.py, the code the Farmer enricher uses), configured by the same
         REGISTRY_FARMER_REFERENCE_* settings; the response signature is verified and the FIN must match.
         A person the Farmer Registry does not have yet, or has not approved, is ReferencePending (the
         person waits for the next run); any other failure is an error for this person only."""
         try:
             found = farmer_lookup().lookup_sync(fayda_id)
-        except LookupError as error:  # NOT_FOUND or SOURCE_NOT_APPROVED
+        except LookupError as error:  # absent: not there or not approved
             raise ReferencePending(f"the Farmer Registry has no approved farmer for Fayda number {fayda_id} yet: {error}") from None
         return {"farmer_id": found}
 

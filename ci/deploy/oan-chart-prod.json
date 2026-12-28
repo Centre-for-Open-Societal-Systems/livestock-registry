@@ -1,0 +1,29 @@
+{
+  "registry": {
+    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/eb6908dd453d5e266237f2c12a309edbbdc9760f/repository/staging/",
+    "name": "openg2p-livestock-registry",
+    "version": "1.0.0-rc.484",
+    "sha256": "b27aa4f8d5f412f43bc7bf5e5c5dd0198f8ab8ddca8f5bdd56e2f5cb780c2f37",
+    "sourceCommit": "6c3a0bddbb99701ef143cf3e57fb3630e7b7146c",
+    "promotedFrom": "0.0.0-develop.468",
+    "platformVersion": "1.2.2-rc.614",
+    "promotionReady": true,
+    "environment": "prod",
+    "namespace": "live",
+    "release": "livestock-registry",
+    "upgradeFrom": [],
+    "cluster": {
+      "kubeconfigCredential": "prod-livestock-kubeconfig",
+      "apiServers": ["https://rancher.ati.gov.et/k8s/clusters/c-m-jxz2kvq4"]
+    },
+    "values": {
+      "commit": "0b34d378ef2e5ebd514b76f780e92e988d9269c4",
+      "files": [
+        {"path": "environments/ati/values/domain.yaml", "sha256": "56c017564f20ce7c1d7596ada9059b1a37b2f372bea64639e5c875a085e03aef"},
+        {"path": "environments/ati/values/hosts/livestock.yaml", "sha256": "f2034bf4c3851d710063cf3d92219eb819b4c2b61ef467857bf5ab6b03b01848"},
+        {"path": "environments/ati/values/livestock.yaml", "sha256": "a7d79425633c6a2ead666212a2cff234d1f2e0133e3463748b8fb8fbf9315d27"}
+      ],
+      "hostsCheck": {"path": "environments/ati/install/hosts-check.sh", "sha256": "426f9fbec65f5a57d7045f7873eebbcf5d87228bee853892346285201bc6771f"}
+    }
+  }
+}

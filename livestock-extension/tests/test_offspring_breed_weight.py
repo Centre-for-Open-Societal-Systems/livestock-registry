@@ -37,7 +37,7 @@ def vital_columns(path):
     raise AssertionError(f"no vital event table in {path.name}")
 
 
-@pytest.mark.parametrize("name", ["g2p_register_sections.sql", "patch_ls_vital_event_details_sync_ui_schema.sql"])
+@pytest.mark.parametrize("name", ["g2p_register_sections.sql"])
 def test_birth_dialog_offers_breed_and_weight_of_the_offspring(name):
     columns = vital_columns(METADATA / name)
     keys = list(columns)
@@ -52,13 +52,10 @@ def test_birth_dialog_offers_breed_and_weight_of_the_offspring(name):
         assert not column.get("widget-required")
 
 
-def test_model_and_migration_carry_the_columns():
+def test_the_model_carries_the_columns():
     model = (EXT / "register_domain" / "models" / "vital_event.py").read_text(encoding="utf-8")
     assert "offspring_breed: Mapped[str] = mapped_column(String, nullable=True)" in model
     assert "offspring_weight: Mapped[float] = mapped_column(Float, nullable=True)" in model
-    migration = (ROOT / "docker" / "db-seed" / "migrations" / "0012_vital_events_offspring_breed_weight.sql").read_text(encoding="utf-8")
-    for table in ("g2p_register_vital_events", "g2p_register_history_vital_events", "g2p_intake_form_vital_events"):
-        assert f"ALTER TABLE {table}\n    ADD COLUMN IF NOT EXISTS offspring_breed VARCHAR," in migration
 
 
 @pytest.fixture
@@ -70,15 +67,9 @@ def service(monkeypatch):
 
     checked = []
 
-    async def known(record, field, attribute_id, label):
-        checked.append(("known", record[field], attribute_id))
-        if record[field] == "BREED_UNKNOWN":
-            module.validation_error(f"{label} 'BREED_UNKNOWN' is not in the list.")
-
     async def belongs(value_id, species, kind, list_code=None):
         checked.append(("species", value_id, species))
 
-    monkeypatch.setattr(module, "validate_known_code", known)
     monkeypatch.setattr(module, "validate_belongs_to_species", belongs)
     return module.G2PRegisterDomainServiceVitalEvent.__new__(module.G2PRegisterDomainServiceVitalEvent), checked
 
@@ -93,17 +84,16 @@ def test_both_are_optional(service):
     assert checked == []
 
 
-def test_a_birth_breed_is_checked_against_the_list_and_the_species(service):
+def test_a_birth_breed_is_checked_against_the_species(service):
     svc, checked = service
     check(svc, event_type="BIRTH", species="CATTLE", offspring_breed="BREED_HYBRID", offspring_weight="28.5")
-    assert checked == [("known", "BREED_HYBRID", "LIVESTOCK_BREED"), ("species", "BREED_HYBRID", "CATTLE")]
+    assert checked == [("species", "BREED_HYBRID", "CATTLE")]
 
 
 @pytest.mark.parametrize("record, message", [
     ({"event_type": "MORTALITY", "offspring_weight": 20}, "only recorded for a birth"),
     ({"event_type": "BIRTH", "offspring_weight": 0}, "greater than zero"),
     ({"event_type": "BIRTH", "offspring_weight": "-3"}, "greater than zero"),
-    ({"event_type": "BIRTH", "offspring_breed": "BREED_UNKNOWN"}, "not in the list"),
 ])
 def test_wrong_values_are_refused(service, record, message):
     svc, _ = service

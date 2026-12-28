@@ -9,13 +9,16 @@ validation message in the extension that names a field by its key.
 import ast
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "livestock-extension/tests"))
+import seed_rows  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "livestock-extension/src/openg2p_registry_livestock_extension"
 META = PACKAGE / "meta_data"
-OVERLAY = META / "zz-oan/85_readable_text.sql"
 
 # Known short forms (DOVAR and LITS are source systems) and the date format
 # mask are allowed to stay in capitals.
@@ -61,39 +64,11 @@ def json_in(path):
 
 
 def translations():
-    """English translations as the replay leaves them: the seed row, then every
-    overlay that merges named keys, in file order."""
-    merged = {}
-    seed = list(literals((META / "registry-configurations/registry_languages.sql").read_text(encoding="utf-8")))
-    for literal in seed:
-        if literal.startswith('{"'):
-            merged.update(json.loads(literal))
-    for path in sorted(META.rglob("*.sql")):
-        if path.name == "registry_languages.sql":
-            continue
-        body = path.read_text(encoding="utf-8")
-        if "registry_languages" not in body:
-            continue
-        for literal in literals(body):
-            if literal.startswith("{") and '":' in literal:
-                try:
-                    parsed = json.loads(literal)
-                except ValueError:
-                    continue
-                if parsed and all(isinstance(v, str) for v in parsed.values()):
-                    merged.update(parsed)
-    return merged
-
-
-def overlay_maps():
-    body = OVERLAY.read_text(encoding="utf-8")
-    maps = [json.loads(m) for m in re.findall(r":= '(\{.*?\})';", body, re.S)]
-    labels, placeholders = maps
-    return labels, placeholders
+    """English translations as seeded."""
+    return seed_rows.translations()
 
 
 def visible_texts():
-    labels, placeholders = overlay_maps()
     shown = translations()
     found = []
 
@@ -101,8 +76,7 @@ def visible_texts():
         if isinstance(node, dict):
             for key, value in node.items():
                 if isinstance(value, str) and key in TEXT_KEYS:
-                    text = placeholders.get(value) or (labels.get(value) if key == "label" else None) or value
-                    found.append((where, key, shown.get(text, text)))
+                    found.append((where, key, shown.get(value, value)))
                 else:
                     walk(value, where)
         elif isinstance(node, list):
@@ -110,7 +84,7 @@ def visible_texts():
                 walk(value, where)
 
     for path in sorted(META.rglob("*.sql")):
-        if path.name in ("registry_languages.sql", "85_readable_text.sql"):
+        if path.name == "registry_languages.sql":
             continue
         for parsed in json_in(path):
             walk(parsed, path.name)
@@ -147,18 +121,6 @@ class ReadableTextTests(unittest.TestCase):
         bad = {k: v for k, v in translations().items()
                if k.startswith(("validation_", "ls_")) and isinstance(v, str) and looks_like_code(v)}
         self.assertEqual({}, bad)
-
-    def test_overlay_runs_after_the_other_text_overlays(self):
-        files = sorted(str(p.relative_to(META)).replace("\\", "/") for p in META.rglob("*.sql"))
-        mine = files.index("zz-oan/85_readable_text.sql")
-        for earlier in ("zz-oan/30_label_casing.sql", "zz-oan/40_farmer_tab_layout.sql"):
-            self.assertLess(files.index(earlier), mine)
-
-    def test_overlay_keeps_option_values(self):
-        body = OVERLAY.read_text(encoding="utf-8")
-        self.assertNotIn("'{value}'", body)
-        self.assertIn("jsonb_set(result, '{label}'", body)
-        self.assertNotIn("NOT IN", body)
 
     def test_validation_messages_do_not_name_fields_by_key(self):
         offenders = []

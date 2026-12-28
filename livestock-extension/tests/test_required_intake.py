@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 from openg2p_registry_core.errors import G2PRegistryException
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
+from seed_rows import sections
 
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_livestock_extension")
 intake = importlib.import_module(PACKAGE + ".required_intake")
@@ -50,7 +51,7 @@ def section(section_id, register_id, is_list, schema):
 
 SECTIONS = [
     section("lookup", ROOT, False, {"section-title": "Farmer lookup", "panels": [{"widgets": [
-        widget("farmer_id", "Farmer ID", required=True), widget("fayda_id", "Fayda ID", required=True)]}]}),
+        widget("farmer_id", "Farmer ID", required=True), widget("fayda_id", "Fayda Alias Number", required=True)]}]}),
     section("location", ROOT, False, {"section-title": "Livestock Location", "panels": [{"widgets": [
         widget("kebele", "Kebele", required=True),
         widget("water_source", "Water Source", kind="select"),
@@ -139,7 +140,7 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
         return caught.exception.message
 
     async def fill_form(self, submission_id="s1"):
-        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-000000000001",
+        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-0000000001",
                                     "fayda_fin": "001234567890"}], submission_id)
         await self.save("location", [{"internal_record_id": "root", "kebele": "Kebele 01"}], submission_id)
         await self.save("animals", [{"species": "CATTLE", "breed": "BORAN"}], submission_id)
@@ -208,7 +209,7 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
         # The person filled the lookup and the location and pressed Submit; the animals
         # section was never opened, so its (optional) table is fine, but a row saved
         # earlier with a gap is not.
-        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-000000000001",
+        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-0000000001",
                                     "fayda_fin": "001234567890"}])
         await self.save("location", [{"internal_record_id": "root", "kebele": "Kebele 01"}])
         self.service.rows[("s1", ANIMALS)] = {"a": {"species": "CATTLE"}}
@@ -225,7 +226,7 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
         await self.save("animals", [{"species": "CATTLE", "breed": "BORAN"}])
         message = await self.refused(self.service.finalize_submission_with_session("s1", None, "tester"))
         self.assertIn("Farmer ID: enter", message)
-        # Many farmers have no Fayda ID yet: it is never what blocks a form.
+        # Many farmers have no Fayda Alias Number yet: it is never what blocks a form.
         self.assertNotIn("Fayda", message)
         self.assertEqual(self.service.finalized, [])
 
@@ -233,7 +234,7 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
         for ids in ({"fayda_fin": "001234567890"}, {"fayda_fan_id": "1234567890123456"},
                     {"fayda_fin": None, "fayda_fan_id": ""}):
             service = Service()
-            service.rows[("s", ROOT)] = {"root": {"farmer_id": "FR-000000000001", **ids,
+            service.rows[("s", ROOT)] = {"root": {"farmer_id": "FR-0000000001", **ids,
                                                   "kebele": "Kebele 01"}}
             service.rows[("s", ANIMALS)] = {"a": {"species": "CATTLE", "breed": "BORAN"}}
             await service.finalize_submission_with_session("s", None, "tester")
@@ -254,7 +255,7 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_odk_and_partner_ingestion_is_refused_the_same_way(self):
         # The worker saves the sections the payload carries, then finalizes with no bearer.
-        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-000000000001",
+        await self.save("lookup", [{"internal_record_id": "root", "farmer_id": "FR-0000000001",
                                     "fayda_fin": "001234567890"}], "odk")
         await self.save("animals", [{"species": "CATTLE", "breed": "BORAN"}], "odk")
         message = await self.refused(self.service.finalize_submission_with_session("odk", None))
@@ -294,7 +295,7 @@ class RequiredIntakeTests(unittest.IsolatedAsyncioTestCase):
 class IntakeServiceOrderTests(unittest.TestCase):
     def test_the_mixin_follows_the_fayda_view_and_direct_approval_stays_before_the_platform_class(self):
         from importlib import import_module
-        native = import_module(PACKAGE + ".farmer_reference.validate")
+        native = import_module(PACKAGE + ".awe_proxy")
         direct = import_module(PACKAGE + ".direct_approval")
         view = import_module(PACKAGE + ".fayda_id_view")
         mro = native.FarmerLinkIntakeService.__mro__
@@ -304,33 +305,31 @@ class IntakeServiceOrderTests(unittest.TestCase):
 
     def test_no_class_redefines_a_direct_approval_method(self):
         from importlib import import_module
-        native = import_module(PACKAGE + ".farmer_reference.validate")
+        native = import_module(PACKAGE + ".awe_proxy")
         direct = import_module(PACKAGE + ".direct_approval")
-        runtime = import_module(PACKAGE + ".farmer_reference.runtime")
-        for cls in (intake.RequiredFieldsMixin, native.FarmerLinkIntakeService, runtime.GuardedChangeRequestService):
+        for cls in (intake.RequiredFieldsMixin, native.FarmerLinkIntakeService, native.GuardedChangeRequestService):
             for name in ("approve_submission", "approve_change_request"):
-                if cls is runtime.GuardedChangeRequestService and name == "approve_submission":
+                if cls is native.GuardedChangeRequestService and name == "approve_submission":
                     continue
                 self.assertNotIn(name, vars(cls), f"{cls.__name__} must not redefine {name}")
         self.assertIn("approve_submission", vars(direct.DirectApprovalClosed))
 
 
-class OverlayFileTests(unittest.TestCase):
-    META = __import__("pathlib").Path(intake.__file__).parent / "meta_data"
+class SeededRequiredFieldTests(unittest.TestCase):
+    def test_the_survey_and_location_fields_are_required(self):
+        def walk(node):
+            if isinstance(node, dict):
+                yield node
+                for value in node.values():
+                    yield from walk(value)
+            elif isinstance(node, list):
+                for value in node:
+                    yield from walk(value)
 
-    def test_required_fields_overlay_sorts_after_the_layout_files_and_stays_targeted(self):
-        files = sorted(str(p.relative_to(self.META)).replace("\\", "/") for p in self.META.rglob("*.sql"))
-        overlay = files.index("zz-oan/45_required_fields.sql")
-        self.assertTrue(all(files.index(n) < overlay for n in files if n.startswith("register-metadata/")))
-        self.assertTrue(all(files.index(n) < overlay for n in files if n.startswith("zz-oan/") and n < "zz-oan/45"))
-        sql = (self.META / "zz-oan" / "45_required_fields.sql").read_text(encoding="utf-8")
-        self.assertNotIn("NOT IN", sql.upper())
         for section_id, widget_id in (("livestock_survey_personnel_section_02", "surveyor_name"),
                                       ("livestock_livestock_location_section_03", "livestock_geo_hierarchy")):
-            self.assertIn(f"'{section_id}'", sql)
-            self.assertIn(f"'{widget_id}'", sql)
-        self.assertIn("RAISE EXCEPTION", sql)
-        self.assertNotIn("section_ui_schema = '", sql)  # never replaces a whole section
+            (found,) = [w for w in walk(sections()[section_id]) if w.get("widget-id") == widget_id]
+            self.assertTrue(found.get("widget-required"), (section_id, widget_id))
 
 
 class IdentityProblemTests(unittest.TestCase):

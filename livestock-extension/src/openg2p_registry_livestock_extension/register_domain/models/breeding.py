@@ -59,17 +59,6 @@ class G2PRegisterHistoryBreeding(G2PRegisterHistory, G2PBreeding):
 class G2PIntakeFormBreeding(G2PIntakeForm, G2PRegister, G2PBreeding):
     __tablename__ = "g2p_intake_form_breedings"
 
-    async def get_link_internal_record_id(self, session):
-        from .livestock import G2PIntakeFormLivestock
-        result = await session.execute(
-            select(G2PIntakeFormLivestock).where(
-                G2PIntakeFormLivestock.submission_id == self.submission_id
-            )
-        )
-        livestock = result.scalars().first()
-        if livestock:
-            self.link_internal_record_id = livestock.internal_record_id
-
     def get_search_text_fields(self) -> str:
         """Return breeding fields used to build search_text."""
         return G2PRegisterDomainServiceBreeding().construct_search_text(self.to_dict())

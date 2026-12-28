@@ -1,11 +1,11 @@
-"""The Farmer lookup box shows the saved Fayda ID and a re-save keeps it."""
+"""The Farmer lookup box shows the saved Fayda Alias Number and a re-save keeps it."""
 import importlib
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 PACKAGE = "openg2p_registry_livestock_extension"
-native = importlib.import_module(PACKAGE + ".farmer_reference.validate")
+native = importlib.import_module(PACKAGE + ".awe_proxy")
 view = importlib.import_module(PACKAGE + ".fayda_id_view")
 rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 
@@ -39,7 +39,7 @@ class ReadTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_saved_fin_is_returned_as_fayda_id(self):
         for method in ("_build_section_payloads", "get_tab_records"):
-            records = await self.read(method, {"farmer_id": "FR-906129387150", "fayda_fin": FIN, "fayda_fan_id": None})
+            records = await self.read(method, {"farmer_id": "FR-6129387150", "fayda_fin": FIN, "fayda_fan_id": None})
             self.assertEqual(records[0]["fayda_id"], FIN)
             self.assertEqual(records[0]["fayda_fin"], FIN)
 
@@ -59,7 +59,7 @@ class SaveTests(unittest.IsolatedAsyncioTestCase):
         service._resolve_intake_form_class = AsyncMock(return_value=Row)
         service._get_intake_rows = AsyncMock(return_value=stored_rows)
         # The required-field check and the post-save domain hook have their own tests;
-        # here only the Fayda ID handling is under test.
+        # here only the Fayda Alias Number handling is under test.
         service._required_on_save = AsyncMock(return_value=[])
         service._run_post_intake_upsert = AsyncMock()
         platform = AsyncMock(return_value="submission")
@@ -72,7 +72,7 @@ class SaveTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_blank_box_keeps_a_stored_fin_or_fan(self):
         for row in (Row(fin=FIN), Row(fan=FAN)):
-            payload = [{"internal_record_id": "r1", "farmer_id": "FR-906129387150", "fayda_id": ""}]
+            payload = [{"internal_record_id": "r1", "farmer_id": "FR-6129387150", "fayda_id": ""}]
             sent = await self.save(payload, {"r1": row})
             self.assertNotIn("fayda_id", sent[0])
             self.assertEqual(rules.clean_records(sent), [])
@@ -80,20 +80,20 @@ class SaveTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("fayda_fan_id", sent[0])
 
     async def test_blank_box_next_to_the_stored_columns_is_not_refused(self):
-        payload = [{"internal_record_id": "r1", "farmer_id": "FR-906129387150", "fayda_fin": FIN,
+        payload = [{"internal_record_id": "r1", "farmer_id": "FR-6129387150", "fayda_fin": FIN,
                     "fayda_fan_id": None, "fayda_id": None}]
         sent = await self.save(payload, {})
         self.assertEqual(rules.clean_records(sent), [])
         self.assertEqual(sent[0]["fayda_fin"], FIN)
 
     async def test_unchanged_value_posted_back_keeps_the_stored_value(self):
-        payload = [{"internal_record_id": "r1", "farmer_id": "FR-906129387150", "fayda_id": FIN}]
+        payload = [{"internal_record_id": "r1", "farmer_id": "FR-6129387150", "fayda_id": FIN}]
         sent = await self.save(payload, {"r1": Row(fin=FIN)})
         self.assertEqual(rules.clean_records(sent), [])
         self.assertEqual((sent[0]["fayda_fin"], sent[0]["fayda_fan_id"]), (FIN, None))
 
     async def test_changed_value_still_updates(self):
-        payload = [{"internal_record_id": "r1", "farmer_id": "FR-906129387150", "fayda_id": OTHER_FIN}]
+        payload = [{"internal_record_id": "r1", "farmer_id": "FR-6129387150", "fayda_id": OTHER_FIN}]
         sent = await self.save(payload, {"r1": Row(fin=FIN)})
         self.assertEqual(rules.clean_records(sent), [])
         self.assertEqual((sent[0]["fayda_fin"], sent[0]["fayda_fan_id"]), (OTHER_FIN, None))
@@ -104,7 +104,7 @@ class SaveTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_blank_box_with_nothing_stored_saves_a_farmer_without_a_fayda_id(self):
         for rows in ({}, {"r1": Row()}):
-            payload = [{"internal_record_id": "r1", "farmer_id": "FR-906129387150", "fayda_id": ""}]
+            payload = [{"internal_record_id": "r1", "farmer_id": "FR-6129387150", "fayda_id": ""}]
             sent = await self.save(payload, rows)
             self.assertIn("fayda_id", sent[0])
             self.assertEqual(rules.clean_records(sent), [])

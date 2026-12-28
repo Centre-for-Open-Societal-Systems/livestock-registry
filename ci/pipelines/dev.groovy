@@ -25,7 +25,7 @@ pipeline {
         // The dashboard images are built from their own source repositories but published here, under this job's names.
         DASHBOARD_API_ECR = 'eoan/livestock-registry/dashboard-api'
         DASHBOARD_UI_ECR = 'eoan/livestock-registry/dashboard-ui'
-        RP_VERSION       = '1.2.2-rc.614' // Same native platform as the immutable central profile
+        RP_VERSION       = '1.2.2-rc.625' // Same native platform as the immutable central profile
         HELM_RELEASE     = 'livestock-registry'
         HELM_NAMESPACE   = 'live'
         // Chart ownership: immutable OAN oan-helm profile in ci/deploy/oan-chart.json.
@@ -64,7 +64,7 @@ pipeline {
 
         stage('Validate refactor contracts') {
             steps {
-                sh 'docker run --rm --network none --entrypoint python -v "$PWD:/work:ro" -w /work openg2p/openg2p-registry-staff-api:1.2.2-rc.614 ci/refactor/check_port.py . livestock'
+                sh 'docker run --rm --network none --entrypoint python -v "$PWD:/work:ro" -w /work openg2p/openg2p-registry-staff-api:1.2.2-rc.625 ci/refactor/check_port.py . livestock'
                 sh 'docker build --quiet -f ci/refactor/profile-tests.Dockerfile -t oan/livestock-reference-tests:rc557 .'
                 sh 'docker run --rm --memory=768m --network none --entrypoint bash -v "$PWD:/work:ro" -w /work -e REGISTRY_EXTENSION_MODULE=openg2p_registry_livestock_extension -e PYTHONPATH=/work/livestock-extension/src oan/livestock-reference-tests:rc557 ci/validate.sh --native'
                 sh 'docker run --rm --network none --entrypoint python -v "$PWD:/work:ro" -w /work oan/livestock-reference-tests:rc557 -m unittest discover -s test -p test_oan_chart.py -v'
@@ -267,7 +267,7 @@ pipeline {
             // verified central chart archive, not a checkout of its own: it
             // deploys offline, without GitHub access.
             steps {
-                sh 'docker run --rm --user "$(id -u):$(id -g)" --entrypoint python -v "$PWD:/work" -w /work openg2p/openg2p-registry-staff-api:1.2.2-rc.614 ci/deploy/oan_chart.py prefetch registry'
+                sh 'docker run --rm --user "$(id -u):$(id -g)" --entrypoint python -v "$PWD:/work" -w /work openg2p/openg2p-registry-staff-api:1.2.2-rc.625 ci/deploy/oan_chart.py prefetch registry'
                 stash name: 'deploy', includes: 'init.yaml,ci/**,scripts/**,.central-charts/**,helm/openg2p-livestock-registry/Chart.yaml'
             }
         }
@@ -494,10 +494,9 @@ EOF
                             > live-rendered-\${BUILD_NUMBER}.yaml
                         echo "Rendered \$(wc -l < live-rendered-\${BUILD_NUMBER}.yaml) lines against the currently-deployed values (image tags only overridden). Archived for audit."
 
-                        # No --atomic/--wait: `live`'s pre-existing, not-fixable-from-here
-                        # id-generator GitLab-403 pull failure means its ReplicaSet can
-                        # never finish rolling out, so a --wait'd upgrade would block for
-                        # the full --timeout and --atomic would auto-roll-back every run.
+                        # No --atomic/--wait: a slow rollout of a workload the checks below
+                        # do not cover (the id generator, for one) must neither hold the
+                        # build for the full --timeout nor roll the whole release back.
                         # --cleanup-on-fail is kept for some safety net on a genuine hook
                         # failure; the explicit `kubectl rollout status` checks below are
                         # the real verification step, scoped to the three deployments

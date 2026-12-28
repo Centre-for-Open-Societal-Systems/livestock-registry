@@ -11,7 +11,7 @@ from openg2p_registry_core.errors import G2PRegistryException
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
 
 from openg2p_registry_livestock_extension import service_bearer as sb
-from openg2p_registry_livestock_extension.farmer_reference.validate import FarmerLinkIntakeService
+from openg2p_registry_livestock_extension.awe_proxy import FarmerLinkIntakeService
 
 ENV = {
     "REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL": "https://keycloak.example/realms/staff/protocol/openid-connect/token",

@@ -19,7 +19,6 @@ from .animal_sex import OFFSPRING_SEX_VALUES, SEX_FEMALE, normalize_sex, sex_cod
 from .domain_validation_utils import (
     field_label,
     normalize_event_ear_tag,
-    validate_known_code,
     animal_identified_by,
     _animal_models,
     as_float,
@@ -42,6 +41,7 @@ from .domain_validation_utils import (
     submission_ids_of,
     live_rows,
 )
+from .ear_tag_check import EarTagExistsMixin
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -63,7 +63,7 @@ _REQUIRED_FIELDS = {
 }
 
 
-class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceVitalEvent(EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields
@@ -90,7 +90,6 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
             normalize_disease_type(record)
             self._validate_required_fields(record)
             self._validate_disease_type(record)
-            await validate_known_code(record, "disease_type", "LIVESTOCK_DISEASE", "Disease")
             await validate_species_matches(record)
             self._validate_not_in_future(record, "event_date")
             self._validate_not_in_future(record, "date_onset")
@@ -138,16 +137,6 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
         if is_blank(record.get("disease_type")):
             validation_error("Please provide the disease before saving the record.")
 
-    async def _validate_ear_tag_exists(self, record: dict, application_reference: str | None = None) -> None:
-        value = normalize_event_ear_tag(record)
-        if value is None:
-            return
-        if not await ear_tag_exists(value, application_reference=application_reference):
-            validation_error(
-                f"No animal with ear tag {str(value).strip()} in this form or the register. "
-                "Add it under Livestock details first, or check for a typo."
-            )
-
     def _validate_not_in_future(self, record: dict, field: str) -> None:
         value = parse_date(record.get(field))
         if value is not None and value > local_today():
@@ -170,7 +159,6 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
         if weight is not None and weight <= 0:
             validation_error("Birth weight must be greater than zero.")
         if not is_blank(breed):
-            await validate_known_code(record, "offspring_breed", "LIVESTOCK_BREED", "Breed of offspring")
             await validate_belongs_to_species(breed, record.get("species"), "Breed of offspring", "LIVESTOCK_BREED")
 
     def _validate_offspring_count(self, record: dict) -> None:
@@ -471,7 +459,7 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
         await session.flush()
         _logger.info(
             "%s event %s: set animal %s health_status to %s",
-            event_type, vital_event.internal_record_id, animal.ear_tag_id or animal.secondary_identifier, new_status,
+            event_type, vital_event.internal_record_id, animal.internal_record_id, new_status,
         )
 
     async def post_intake_upsert(self, rows: list, session) -> None:
@@ -628,8 +616,8 @@ class G2PRegisterDomainServiceVitalEvent(AuditSnapshotMixin, G2PRegisterDomainSe
 
         await refresh_total_animals(session, vital_event.link_internal_record_id)
         _logger.info(
-            "Birth event %s: created %d offspring Animal row(s) under livestock %s: %s",
-            vital_event.internal_record_id, count, vital_event.link_internal_record_id, created_tags,
+            "Birth event %s: created %d offspring Animal row(s) under livestock %s",
+            vital_event.internal_record_id, count, vital_event.link_internal_record_id,
         )
 
     async def _next_ear_tag_number(self, session, G2PRegisterAnimal, G2PIntakeFormAnimal) -> int:

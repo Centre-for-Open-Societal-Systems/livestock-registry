@@ -4,34 +4,23 @@ The platform validator rejects any other tab_label when a tab is rebuilt from th
 metadata cache, which made the change request search fail with SYS-ERR-001.
 """
 
-import json
 import re
-from pathlib import Path
 
-META = Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_livestock_extension" / "meta_data"
-SEED = META / "register-metadata" / "g2p_register_ui_tabs.sql"
-OVERLAY = META / "zz-oan" / "50_tab_label_keys.sql"
+from seed_rows import rows, translations
+
 KEY = re.compile(r"^[a-z][a-z0-9_]*$")  # G2PRegisterUITab.validate_tab_label
 
 
 def seeded_tabs():
-    return dict(re.findall(r"^\('([^']+)','[^']+','([^']+)',", SEED.read_text(encoding="utf-8"), re.M))
+    return {r["tab_id"]: r["tab_label"] for r in rows("g2p_register_ui_tabs")}
 
 
-def test_seeded_labels_are_keys():
+def test_seeded_labels_are_translated_keys():
     tabs = seeded_tabs()
     assert tabs
     for tab_id, label in tabs.items():
         assert KEY.match(label), (tab_id, label)
-
-
-def test_overlay_rekeys_and_translates_every_tab():
-    text = OVERLAY.read_text(encoding="utf-8")
-    rekeyed = set(re.findall(r"^\s+'([a-z_]+)',?$", text, re.M))
-    translations = json.loads(re.search(r"\('(\{.*?\})'::jsonb", text, re.S).group(1))
-    for tab_id, label in seeded_tabs().items():
-        assert tab_id in rekeyed
-        assert translations.get(label), label
+        assert translations().get(label), label
 
 
 def test_platform_validator_accepts_the_labels():

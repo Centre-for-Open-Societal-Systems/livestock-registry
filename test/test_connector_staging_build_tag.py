@@ -103,13 +103,13 @@ class ConnectorBuildTagTest(unittest.TestCase):
         # unique, so the promoted staff-api digest still carries its own.
         eoan = "123456789012.dkr.ecr.ap-south-1.amazonaws.com/eoan/livestock-registry"
         code, out = self.run_script(COMMIT, "staging\t1.0.0-rc.464\t0.0.0-develop.57", [
-            f"registry-connector-1.2.2-rc.614:0.0.0-develop.57={CONNECTOR}",
-            f"registry-connector-ui-1.2.2-rc.614:0.0.0-develop.57={CONNECTOR_UI}"],
-            staff_api=eoan + "/staff-api-1.2.2-rc.614")
+            f"registry-connector-1.2.2-rc.625:0.0.0-develop.57={CONNECTOR}",
+            f"registry-connector-ui-1.2.2-rc.625:0.0.0-develop.57={CONNECTOR_UI}"],
+            staff_api=eoan + "/staff-api-1.2.2-rc.625")
         self.assertEqual(code, 0, out)
         self.assertIn("Promoted chart is build 0.0.0-develop.57", out)
-        self.assertIn(f"api, worker, beat: {eoan}/registry-connector-1.2.2-rc.614@{CONNECTOR}", out)
-        self.assertIn(f"ui: {eoan}/registry-connector-ui-1.2.2-rc.614@{CONNECTOR_UI}", out)
+        self.assertIn(f"api, worker, beat: {eoan}/registry-connector-1.2.2-rc.625@{CONNECTOR}", out)
+        self.assertIn(f"ui: {eoan}/registry-connector-ui-1.2.2-rc.625@{CONNECTOR_UI}", out)
 
     def test_a_chart_on_the_init_yaml_names_finds_registry_connector_api_without_a_suffix(self):
         # The connector images are not platform images: eoan/livestock-registry/registry-connector-api and
@@ -118,7 +118,7 @@ class ConnectorBuildTagTest(unittest.TestCase):
         code, out = self.run_script(COMMIT, "1.0.0-staging.3	1.0.0-develop.230", [
             f"registry-connector-api:1.0.0-develop.230={CONNECTOR}",
             f"registry-connector-ui:1.0.0-develop.230={CONNECTOR_UI}"],
-            staff_api=eoan + "/staff-api-1.2.2-rc.614")
+            staff_api=eoan + "/staff-api-1.2.2-rc.625")
         self.assertEqual(code, 0, out)
         self.assertIn("Promoted chart is build 1.0.0-develop.230", out)
         self.assertIn(f"api, worker, beat: {eoan}/registry-connector-api@{CONNECTOR}", out)

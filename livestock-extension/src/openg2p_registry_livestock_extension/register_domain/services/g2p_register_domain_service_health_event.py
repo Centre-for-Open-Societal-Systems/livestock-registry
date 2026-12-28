@@ -13,7 +13,6 @@ from .domain_validation_utils import (
     field_label,
     normalize_event_ear_tag,
     validate_animal_not_deceased,
-    validate_known_code,
     animal_identified_by,
     _animal_models, ear_tag_exists, is_blank, parse_date, validate_species_matches, validation_error,
     fill_species_and_age_from_animal,
@@ -29,6 +28,8 @@ from .domain_validation_utils import (
 # block is edited by other in-flight work on this file, and a separate
 # statement keeps the two changes from landing on the same lines.
 from .domain_validation_utils import event_already_recorded, first_repeated_key
+from .ear_tag_check import EarTagExistsMixin
+from .event_intake_check import EventIntakeCheckMixin
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -67,7 +68,7 @@ _REQUIRED_FIELDS = {
 }
 
 
-class G2PRegisterDomainServiceHealthEvent(AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceHealthEvent(EventIntakeCheckMixin, EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields
@@ -87,7 +88,6 @@ class G2PRegisterDomainServiceHealthEvent(AuditSnapshotMixin, G2PRegisterDomainS
             normalize_disease_type(record)
             self._validate_required_fields(record)
             self._validate_disease_type(record)
-            await validate_known_code(record, "disease_type", "LIVESTOCK_DISEASE", "Disease")
             self._validate_event_dates_required(record)
             await validate_species_matches(record)
             self._validate_not_in_future(record, "date_onset")
@@ -102,7 +102,7 @@ class G2PRegisterDomainServiceHealthEvent(AuditSnapshotMixin, G2PRegisterDomainS
 
     def _validate_event_dates_required(self, record: dict) -> None:
         """Date of Onset / Date of Resolution as the Health Event Details
-        dialog asks for them (see patch_ls_health_event_details_sync_ui_schema.sql):
+        dialog asks for them (see the health event section):
             DISEASE    onset required; resolution optional (an animal still sick has none)
             INJURY     onset required; resolution optional
             TREATMENT  onset required (the form hides resolution)
@@ -126,16 +126,6 @@ class G2PRegisterDomainServiceHealthEvent(AuditSnapshotMixin, G2PRegisterDomainS
             return
         if is_blank(record.get("disease_type")):
             validation_error("Please provide the disease before saving the record.")
-
-    async def _validate_ear_tag_exists(self, record: dict, application_reference: str | None = None) -> None:
-        value = normalize_event_ear_tag(record)
-        if value is None:
-            return
-        if not await ear_tag_exists(value, application_reference=application_reference):
-            validation_error(
-                f"No animal with ear tag {str(value).strip()} in this form or the register. "
-                "Add it under Livestock details first, or check for a typo."
-            )
 
     def _validate_not_in_future(self, record: dict, field: str) -> None:
         value = parse_date(record.get(field))
@@ -235,7 +225,7 @@ class G2PRegisterDomainServiceHealthEvent(AuditSnapshotMixin, G2PRegisterDomainS
         await session.flush()
         _logger.info(
             "%s health event %s: set animal %s health_status to %s",
-            event_type, health_event.internal_record_id, animal.ear_tag_id or animal.secondary_identifier, new_status,
+            event_type, health_event.internal_record_id, animal.internal_record_id, new_status,
         )
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
@@ -360,12 +350,3 @@ class G2PRegisterDomainServiceHealthEvent(AuditSnapshotMixin, G2PRegisterDomainS
                     f"A {event_type} health event for animal '{ear_tag_id}' on {onset} "
                     "is already recorded."
                 )
-
-    async def post_intake_upsert(self, rows: list, session) -> None:
-        """Scoped ear-tag check (see ensure_ear_tags_belong_to_submission)
-        and the intake-side duplicate check: only here do the rows carry the
-        submission they belong to, which the search must leave out."""
-        await ensure_ear_tags_belong_to_submission(rows)
-        await self._validate_no_duplicate_events(
-            intake_rows_as_records(rows), search=("intake",), exclude_submission_ids=submission_ids_of(rows)
-        )

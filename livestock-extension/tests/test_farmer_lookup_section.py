@@ -1,9 +1,9 @@
-"""The Livestock intake form starts with Farmer lookup: Farmer ID and an optional Fayda ID.
+"""The Livestock intake form starts with Farmer lookup: Farmer ID and an optional Fayda Alias Number.
 
-The metadata replays (register metadata, then the overlays that run after it) must
+The seeded register metadata must
 leave exactly two widgets on the first section of the intake form,
-retire the old Farmer Identity binding, and stay identical on a second replay.
-Saving the section through the native intake service stores the typed Fayda ID in
+not bind the old Farmer Identity section, and stay identical on a second replay.
+Saving the section through the native intake service stores the typed Fayda Alias Number in
 the FAN or FIN field by its length.
 """
 
@@ -37,13 +37,6 @@ def widgets(node):
             yield from widgets(value)
 
 
-def test_overlay_runs_after_every_register_metadata_file():
-    # The seed applies every file under meta_data in sorted path order.
-    files = sorted(str(path.relative_to(META)).replace("\\", "/") for path in META.rglob("*.sql"))
-    lookup = files.index("zz-oan/10_farmer_lookup.sql")
-    assert all(index < lookup for index, name in enumerate(files) if name.startswith("register-metadata/"))
-
-
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
 class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -54,7 +47,7 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
         await self.fixture.asyncTearDown()
 
     async def replay(self):
-        paths = sorted((META / "register-metadata").glob("*.sql")) + sorted((META / "zz-oan").glob("*.sql"))
+        paths = sorted((META / "register-metadata").glob("*.sql"))
         async with self.fixture.engine.begin() as connection:
             raw = await connection.get_raw_connection()
             for path in paths:
@@ -87,7 +80,7 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
                              list(range(1, len(ordered) + 1)))
         self.assertFalse(OLD & {section for tab, section, _ in first if tab in TABS})
 
-        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.validate")
+        native = importlib.import_module("openg2p_registry_extensions.awe_proxy")
         service = native.G2PIntakeFormDataService.get_component()
         root = native.domain_models().G2PIntakeFormLivestock
         async with self.fixture.sessions.begin() as session:
@@ -96,9 +89,9 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
             fields = [w for w in widgets(section.section_ui_schema)]
             self.assertEqual([w["widget-id"] for w in fields], ["farmer_id", "fayda_id"])
             self.assertTrue(all(w["widget"] == "text" for w in fields))
-            # The Farmer ID is required; the Fayda ID is optional.
+            # The Farmer ID is required; the Fayda Alias Number is optional.
             self.assertEqual([w["widget-required"] for w in fields], [True, False])
-            self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda ID (FAN or FIN)"])
+            self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda Alias Number (FAN or FIN)"])
             self.assertNotIn("identity_verification", str(section.section_ui_schema))
 
             tab = await session.get(G2PIntakeFormUITab, "0ebdc221-187d-5df6-9dc3-c6f4c4ee160e")
@@ -106,12 +99,12 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
                                     ("0012 3456 7890 1234", "0012345678901234", None),
                                     ("", None, None)):
                 submission = await service.save_intake_form_submission_with_session(
-                    None, LOOKUP, [{"farmer_id": "FR-000000000001", "fayda_id": typed}],
+                    None, LOOKUP, [{"farmer_id": "FR-0000000001", "fayda_id": typed}],
                     section.section_register_id, tab.form_id, REGISTER, "synthetic-lookup-test", session)
                 submission.application_reference = "lookup-" + uuid4().hex
                 await session.flush()
                 row = (await session.execute(select(root).where(
                     root.submission_id == submission.submission_id))).scalar_one()
-                self.assertEqual(row.farmer_id, "FR-000000000001")
+                self.assertEqual(row.farmer_id, "FR-0000000001")
                 self.assertEqual(row.fayda_fan_id, fan)
                 self.assertEqual(row.fayda_fin, fin)

@@ -10,13 +10,8 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from ...required_fields import join_sentences
+from .identifier_rules import normalize_farmer_id, normalize_fin, normalize_uid
 from .local_date import local_today
-from ...farmer_reference.profile import (
-    FarmerReferenceError,
-    normalize_farmer_id,
-    normalize_fin,
-    normalize_uid,
-)
 
 PERSON_NAMES = frozenset(
     {
@@ -56,9 +51,9 @@ DATE_FIELDS = frozenset(
 PAST_ONLY = frozenset({"date_of_birth", "registration_date"})
 LABELS = {
     "farmer_id": "Farmer ID",
-    "fayda_fin": "FIN (Fayda ID)",
-    "fayda_fan_id": "Fayda ID (FAN)",
-    "fayda_id": "Fayda ID (FAN or FIN)",
+    "fayda_fin": "FIN (Fayda Alias Number)",
+    "fayda_fan_id": "Fayda Alias Number (FAN)",
+    "fayda_id": "Fayda Alias Number (FAN or FIN)",
     "da_name": "DA Name",
     "surveyor_name": "DA Name",
     "ai_technician_name": "AI Technician Name",
@@ -69,14 +64,14 @@ LABELS = {
 MESSAGES = {
     "validation_rule_name_format": "{label}: use 1-100 letters, spaces, hyphens or apostrophes. Remove digits and other symbols.",
     "validation_rule_amharic_name_format": "{label}: use 1-100 Ethiopic letters, spaces, hyphens or apostrophes. Remove digits and other symbols.",
-    "validation_rule_farmer_id_format": "{label}: enter FR- followed by exactly 10 digits (or exactly 12 for older IDs), preserving leading zeroes.",
+    "validation_rule_farmer_id_format": "{label}: enter FR- followed by exactly 10 digits, preserving leading zeroes.",
     "validation_rule_fin_format": "{label}: enter exactly 12 digits. Use the FAN field for a 16-digit FAN.",
     "validation_rule_fan_format": "{label}: enter exactly 16 digits, optionally separated by spaces. Use the FIN field for a 12-digit FIN.",
     "validation_rule_date_format": "{label}: enter a real date. API/import dates use Gregorian YYYY-MM-DD; correct the date before saving.",
     "validation_rule_date_min": "{label}: the date is before 1900. Enter a date on or after 1900-01-01.",
     "validation_rule_date_future": "{label}: the date is in the future. Enter today or an earlier date.",
-    "validation_rule_farmer_id_required": "{label}: enter the farmer's Farmer Registry ID (FR- followed by 10 digits, or 12 for older IDs).",
-    "validation_rule_fayda_one_of": "Fayda ID: enter the 16-digit FAN or the 12-digit FIN.",
+    "validation_rule_farmer_id_required": "{label}: enter the farmer's Farmer Registry ID (FR- followed by 10 digits).",
+    "validation_rule_fayda_one_of": "Fayda Alias Number: enter the 16-digit FAN or the 12-digit FIN.",
     "validation_rule_fayda_id_format": "{label}: enter the 16-digit FAN or the 12-digit FIN, digits only.",
 }
 
@@ -149,9 +144,10 @@ def clean_records(records):
                     "fayda_fin": (normalize_fin, "validation_rule_fin_format"),
                     "fayda_fan_id": (normalize_uid, "validation_rule_fan_format"),
                 }[field]
-                try:
-                    record[key] = normalizer(value)
-                except FarmerReferenceError:
+                normalized = normalizer(value)
+                if normalized:
+                    record[key] = normalized
+                else:
                     problems.append(Issue(field, error_key))
             elif field in DATE_FIELDS:
                 parsed = (
@@ -172,9 +168,9 @@ def clean_records(records):
 
 
 def split_fayda_id(record):
-    """Store the one typed Fayda ID of the Farmer lookup section as FAN or FIN.
+    """Store the one typed Fayda Alias Number of the Farmer lookup section as FAN or FIN.
 
-    The section asks for a single, optional Fayda ID. Sixteen digits are a FAN
+    The section asks for a single, optional Fayda Alias Number. Sixteen digits are a FAN
     and twelve digits are a FIN; the value is stored in the existing fayda_fan_id
     or fayda_fin field and the other one is cleared, so the Farmer reference
     lookup, dedup and stored data keep their two separate fields. Left blank,
@@ -185,7 +181,7 @@ def split_fayda_id(record):
         value = record.pop(key)
         prefix = key[: -len("fayda_id")]
         if value is None or isinstance(value, str) and not value.strip():
-            # No Fayda ID: identity_issues still asks for the Farmer ID.
+            # No Fayda Alias Number: identity_issues still asks for the Farmer ID.
             record[prefix + "fayda_fan_id"] = None
             record[prefix + "fayda_fin"] = None
             continue
@@ -199,7 +195,7 @@ def split_fayda_id(record):
 
 
 def identity_issues(record):
-    """A farmer is identified by its Farmer ID; a Fayda ID (FIN or FAN) is optional.
+    """A farmer is identified by its Farmer ID; a Fayda Alias Number (FIN or FAN) is optional.
 
     Checked only on records that carry the identity fields (the intake's
     Farmer Identity section), so other sections and child rows are untouched.

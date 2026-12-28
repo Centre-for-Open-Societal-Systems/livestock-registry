@@ -3,14 +3,14 @@ import logging
 from openg2p_registry_core.models import G2PRegisterChangeRequest
 from openg2p_registry_core.services import G2PRegisterDomainService
 
-from ...farmer_reference.profile import FarmerReferenceError, normalize_uid
+from ...master_data_lists import geo_chain
 from sqlalchemy import select
 
 from .local_date import local_today
 from .admin_area_sync import sync_admin_area
 from .audit_snapshot import AuditSnapshotMixin
 
-from .identifier_rules import title_case_label as _label
+from .identifier_rules import normalize_uid, title_case_label as _label
 from .domain_validation_utils import (
     compose_farmer_name,
     is_blank,
@@ -23,38 +23,11 @@ from .domain_validation_utils import (
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
-# LivestockStateEnum is NOT imported at module level here (unlike the rest of this
-# file's plain `from ..models... import` style would suggest): this is the extension's
-# only service module that needs something from ..models, and models/*.py each import
-# back from ..services at module level (G2PRegisterDomainServiceLivestock included) —
-# so a top-level `from ..models.enums import LivestockStateEnum` here deadlocks that
-# cycle the moment this module is the first thing to touch the services package.
-# _stage_order_to_state() below fetches it lazily instead, the same way
-# _extension_models() fetches the models themselves further down this file.
-
-
-def _stage_order_to_state():
-    """stage_order (on the registry.intake_form.livestock AWE policy) -> the
-    intermediate state that stage's approval moves a Livestock intake draft to.
-
-    Empty: approval is a single Woreda stage (Oct 2026 decision, replacing
-    gen1's Kebele -> Woreda -> Zone -> Region ladder), so there is no state
-    between DRAFT and VERIFIED. The final approval is handled separately in
-    post_approval_stage via event_type == "request_approved" and always means
-    VERIFIED. Mapping stage 1 here (it was KEBELE_APPROVED) would label a
-    Woreda-approved record "Kebele approved", and could even overwrite
-    VERIFIED when stage 1's stage_completed event arrives after
-    request_approved. KEBELE/WOREDA/ZONE_APPROVED stay in LivestockStateEnum
-    for records approved under the old ladder.
-    """
-    return {}
-
-
 # Livestock's own register_id and Farmer's, from g2p_register_definitions.sql.
 # Livestock is a child register of Farmer (Livestock's master_register_id is
 # Farmer's register_id). A Livestock record names its farmer by farmer_id (the
 # Farmer Registry's Farmer ID), checked against the Farmer Registry at Submit
-# (farmer_reference/validate.py). The platform's parent link,
+# (awe_proxy.py). The platform's parent link,
 # link_internal_record_id, is set only when this registry also holds that farmer.
 LIVESTOCK_REGISTER_ID = "997676d3-7008-59f9-b23e-613ad79bbb08"
 FARMER_REGISTER_ID = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
@@ -81,9 +54,7 @@ def _extension_models():
 def mark_verified(register_row) -> bool:
     """An approved intake reaching the register is VERIFIED, dated today.
 
-    post_approval_stage used to set this on the intake draft as AWE stages
-    completed, but registry-platform 1.2 never calls it, so every approved
-    holding kept a blank state. post_ingest runs once per approved intake on
+    post_ingest runs once per approved intake on
     every channel (web, ODK, File Import), after the approval chain, which is
     the moment a holding is verified. An ARCHIVED holding and one already
     VERIFIED are left alone. True if the state changed.
@@ -116,6 +87,14 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
             self._validate_mobile_number(record, "surveyor_mobile_number")
             self._validate_mobile_number(record, "supervisor_mobile_number")
             self._validate_not_in_future(record, "registration_date")
+            kebele_id = record.get("kebele_id")
+            if kebele_id and record.get("edit_action") != "DELETE":
+                chain = await geo_chain(kebele_id)
+                if not chain or (chain[-1].get("level_mnemonic") or "").casefold() != "kebele":
+                    validation_error(
+                        "Kebele: the supplied code could not be verified in Master Data. "
+                        "Use the current Kebele code and try again."
+                    )
 
     def _validate_farmer_id(self, record: dict) -> None:
         validate_farmer_id(record)
@@ -124,10 +103,10 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
         value = record.get("fayda_fan_id")
         if value is None or str(value).strip() == "":
             return
-        try:
-            record["fayda_fan_id"] = normalize_uid(value)
-        except FarmerReferenceError:
-            validation_error("Fayda ID (FAN): enter exactly 16 digits, optionally spaced in four groups. Use the FIN field for a 12-digit FIN")
+        normalized = normalize_uid(value)
+        if not normalized:
+            validation_error("Fayda Alias Number (FAN): enter exactly 16 digits, optionally spaced in four groups. Use the FIN field for a 12-digit FIN")
+        record["fayda_fan_id"] = normalized
 
     def _validate_mobile_number(self, record: dict, field: str) -> None:
         validate_mobile_number(record, field)
@@ -180,60 +159,6 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
         await sync_admin_area(livestock)
         await self._link_local_farmer(livestock, session)
 
-    async def post_approval_stage(
-        self, submission, stage_order: int | None, event_type: str, session
-    ) -> None:
-        """Sets the Livestock intake draft's own `state` as AWE stages complete
-        — see LivestockStateEnum and _stage_order_to_state (single Woreda stage
-        today, so only the final approval changes it, to VERIFIED). Called by the
-        core-patched g2p_awe_webhook_service.py (Fix 5, docker/staff-api/
-        core-patches/apply_patches.py) once per approved stage:
-        event_type="stage_completed" for the non-final stages (Kebele/
-        Woreda/Zone), and once more with event_type="request_approved" for
-        whichever stage is last (Region) — always VERIFIED regardless of
-        that stage's literal stage_order number, so this stays correct even
-        if the policy's stage count ever changes.
-
-        Runs on the still-draft G2PIntakeFormLivestock row, not the live
-        register row: the live register row for this submission does not
-        exist yet at KEBELE/WOREDA/ZONE_APPROVED time (it's only created
-        once the whole submission is approved and later ingested by the
-        celery worker) — and by the time it IS created, ingestion copies
-        this draft row's fields verbatim, `state` included, so setting it
-        here is all that's needed for it to reach the live register too.
-        """
-        new_state = (
-            _extension_models().LivestockStateEnum.VERIFIED
-            if event_type == "request_approved"
-            else _stage_order_to_state().get(stage_order)
-        )
-        if new_state is None:
-            return
-
-        G2PIntakeFormLivestock = _extension_models().G2PIntakeFormLivestock
-        livestock_row = (
-            await session.execute(
-                select(G2PIntakeFormLivestock).where(
-                    G2PIntakeFormLivestock.submission_id == submission.submission_id
-                )
-            )
-        ).scalar_one_or_none()
-        if not livestock_row:
-            return
-        # Never move a fully approved record back to an intermediate state: AWE
-        # delivers stage_completed and request_approved concurrently, so a stage
-        # event can arrive after the final one.
-        verified = _extension_models().LivestockStateEnum.VERIFIED.value
-        if livestock_row.state == verified and new_state.value != verified:
-            return
-        livestock_row.state = new_state.value
-        livestock_row.state_date = local_today()
-        await session.flush()
-        _logger.info(
-            "Submission %s: state -> %s (stage_order=%s, event_type=%s)",
-            submission.submission_id, new_state.value, stage_order, event_type,
-        )
-
     async def post_ingest(self, register_id: str, register_row, session) -> None:
         if register_id != LIVESTOCK_REGISTER_ID:
             return
@@ -245,8 +170,24 @@ class G2PRegisterDomainServiceLivestock(AuditSnapshotMixin, G2PRegisterDomainSer
         await refresh_total_animals(session, register_row.internal_record_id)
 
     async def _link_local_farmer(self, livestock, session) -> None:
-        from ...farmer_reference.link import link_local_farmer
-        await link_local_farmer(session, _extension_models().G2PRegisterFarmer, livestock)
+        """When exactly one active Farmer here has the record's Farmer ID, point the parent link at it and give a
+        record with no farmer_name that Farmer's name (the intake names the farmer by ID only, G2R-837).
+        Otherwise both stay as they are; no Farmer is created or changed."""
+        if not livestock.farmer_id:
+            return
+        farmer = _extension_models().G2PRegisterFarmer
+        local = (await session.execute(select(farmer).where(
+            farmer.functional_record_id == livestock.farmer_id,
+            farmer.record_status == "ACTIVE"))).scalars().all()
+        if len(local) != 1:
+            return
+        livestock.link_internal_record_id = local[0].internal_record_id
+        if not (livestock.farmer_name or "").strip():
+            parts = (local[0].first_name, local[0].middle_name, local[0].last_name)
+            name = (local[0].farmer_name or "").strip() or " ".join(
+                part.strip() for part in parts if (part or "").strip())
+            if name:
+                livestock.farmer_name = name
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing search text for livestock record")

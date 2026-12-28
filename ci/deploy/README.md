@@ -33,6 +33,18 @@ A corrupt cached archive fails closed and does not trigger a network fallback.
 Manual runs can prefetch on a connected machine and carry that directory with
 the same immutable profile. Cached archives are not editable Helm sources.
 
+## Production pin
+
+`oan-chart-prod.json` pins what production (ATI's oan-cluster, release `livestock-registry`, namespace `live`) runs:
+an rc of oan-helm's `repository/staging/` at a full commit with its SHA-256, ATI's values
+(`environments/ati/values/{domain,hosts/livestock,livestock}.yaml`) and `install/hosts-check.sh` at one oan-helm
+commit with their SHA-256, the versions production may be upgraded from (`upgradeFrom`), and the kubeconfig
+credential and API server. `deploy-prod.sh` uses it (operator actions `prod-dry-run`, `prod-deploy` on `main`); see
+[deployment](../../docs/deployment.md#production) and [prod rollback](../../docs/prod-rollback.md).
+
+Read-only checks: `python3 ci/deploy/oan_chart.py values-files prod`, `python3 ci/deploy/oan_chart.py url prod`.
+Unit checks: `python3 -m pytest -q test/test_prod_pin.py`.
+
 ## Build, deploy, rollback, oan-helm pull request and pin updates (New Dev)
 
 One pipeline (`ci/pipelines/dev.groovy`). Every `develop` build runs these stages (no parameter to tick; the

@@ -312,5 +312,17 @@
   "WOINA_DEGA": "Woina Dega",
   "WURCH": "Wurch",
   "YEAR_ROUND": "Year Round",
-  "ZINC_PHOSPHIDE": "Zinc Phosphide"
+  "ZINC_PHOSPHIDE": "Zinc Phosphide",
+  "ls_farmer_record_header": "Record status",
+  "ls_record_header": "Record status",
+  "livestock_farmer_livestock_records_tab": "Livestock records",
+  "ls_farmer_livestock_records": "Livestock records",
+  "Record number": "Record number",
+  "Record status": "Record status",
+  "Registration date": "Registration date",
+  "Total animals": "Total animals",
+  "Active": "Active",
+  "Inactive": "Inactive",
+  "Archived": "Archived",
+  "Livestock records": "Livestock records"
 }

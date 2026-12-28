@@ -29,6 +29,8 @@ commonEnv:
 # lookup key, whose public half Partner Management holds for
 # Live_stock_partner_internal. Same settings as the crop connector.
 extraEnv:
+  CONNECTOR_ADMIN_AUTH_ISSUER: https://keycloak.development.oanstaging.com/realms/staff
+  CONNECTOR_ADMIN_AUTH_JWKS_URL: http://commons-keycloak.commons.svc.cluster.local:80/realms/staff/protocol/openid-connect/certs
   CONNECTOR_VALIDATE_MAPPED_PAYLOAD: "true"
   CONNECTOR_SIGNING_KID: livestock-lookup-ed25519-d50109ec16dc9ab4
 extraEnvFrom:

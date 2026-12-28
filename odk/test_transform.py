@@ -161,7 +161,7 @@ def main():
 
 
 def check_without_fayda(template, base, failures):
-    """Form v11: the Fayda ID is optional. A farmer without one (the question left
+    """Form v11: the Fayda Alias Number is optional. A farmer without one (the question left
     blank, so ODK omits it or sends null) is sent with the Farmer ID alone."""
     for blank in ("omitted", None, ""):
         farmer = dict(base["farmer"])
@@ -172,9 +172,9 @@ def check_without_fayda(template, base, failures):
         out = render(template, {**base, "farmer": farmer})
         for section in ("livestock_farmer_lookup", "ls_livestock_location"):
             row = out[section][0]
-            check(row["farmer_id"] == farmer["farmer_id"], f"no Fayda ID ({blank!r}): {section} farmer_id {row['farmer_id']!r}", failures)
+            check(row["farmer_id"] == farmer["farmer_id"], f"no Fayda Alias Number ({blank!r}): {section} farmer_id {row['farmer_id']!r}", failures)
             check(row["fayda_fan_id"] is None and row["fayda_fin"] is None,
-                  f"no Fayda ID ({blank!r}): {section} has FAN {row['fayda_fan_id']!r} / FIN {row['fayda_fin']!r}", failures)
+                  f"no Fayda Alias Number ({blank!r}): {section} has FAN {row['fayda_fan_id']!r} / FIN {row['fayda_fin']!r}", failures)
 
 
 def check_breed_map(template, base, failures):

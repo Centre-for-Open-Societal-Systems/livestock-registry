@@ -14,6 +14,8 @@ def call() {
         parameters {
             booleanParam(name: 'LOAD_SAMPLE_DATA', defaultValue: false,
                 description: 'Load the sample records (db-seed hook) during this staging deploy. Leave off for a clean registry.')
+            booleanParam(name: 'FRESH_INSTALL', defaultValue: false,
+                description: 'Start Livestock staging on empty databases. The old ones are renamed, not dropped. Needed after a change no upgrade can apply.')
         }
         stages {
             stage('Checks green') {
@@ -43,6 +45,12 @@ def call() {
                           git clone --quiet --depth 1 --filter=blob:none --sparse \\
                             https://github.com/Centre-for-Open-Societal-Systems/oan-helm.git .oan-helm
                           git -C .oan-helm sparse-checkout set scripts/ci environments/staging/values
+                          if [ "${FRESH_INSTALL:-false}" = true ]; then
+                            # Nothing is removed unless this source tree can be promoted.
+                            DRY_RUN=1 python3 .oan-helm/scripts/ci/promote_chart.py --chart openg2p-livestock-registry --release livestock-registry \\
+                              --namespace live --overlay environments/staging/values/livestock.yaml --output fresh-check
+                            bash ci/deploy/fresh-install-staging.sh
+                          fi
                           bash .oan-helm/scripts/ci/deliver_staging.sh openg2p-livestock-registry livestock-registry live livestock.yaml $sample
                         '''
                     }
