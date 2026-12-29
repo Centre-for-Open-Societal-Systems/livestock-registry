@@ -8,7 +8,7 @@ from a code prefix). The document is
 ``{"hierarchy": [{"level_id": "l1", "level_mnemonic": "region",
 "level_value_id": "ET04", "level_value_mnemonic": "Oromia"}, ...],
 "lowest_level_value_id": ...}``; region_id ... kebele_id are filled from it so
-approver routing, alerts, reminders and reports keep reading one column per
+approver routing and reports keep reading one column per
 level. No Master Data call happens here; the names come from the document and
 are refreshed from Master Data by admin_area_sync.
 """
