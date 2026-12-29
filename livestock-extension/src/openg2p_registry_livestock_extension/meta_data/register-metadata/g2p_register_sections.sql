@@ -623,7 +623,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-placeholder": "DD/MM/YYYY"
         },
         {
-         "widget": "radio",
+         "widget": "select",
          "column-key": "pregnancy_confirmed",
          "widget-type": "input",
          "widget-label": "Pregnancy confirmed",
@@ -889,7 +889,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-placeholder": "DD/MM/YYYY"
         },
         {
-         "widget": "radio",
+         "widget": "select",
          "column-key": "is_notifiable",
          "widget-type": "input",
          "widget-label": "Notifiable disease",
@@ -1603,7 +1603,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
         },
         {
-         "widget": "radio",
+         "widget": "select",
          "column-key": "is_active",
          "widget-type": "input",
          "widget-label": "Active",
@@ -1874,7 +1874,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         },
         {
-         "widget": "radio",
+         "widget": "select",
          "column-key": "is_notifiable",
          "widget-type": "input",
          "widget-label": "Notifiable disease",
