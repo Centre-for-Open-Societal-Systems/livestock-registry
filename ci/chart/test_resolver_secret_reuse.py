@@ -67,9 +67,11 @@ class ResolverSecretReuse(unittest.TestCase):
         self.assertIn("old-secret/old-key", forms)
 
     def test_every_helm_command_of_the_deploy_applies_the_drops(self):
-        commands = re.findall(r"^\s*(?:if ! )?helm (?:template|upgrade) .*?(?<!\\)\\\n.*?\$\{LEGACY_VALUE_DROPS\[@\]\}",
+        commands = re.findall(r"^\s*(?:if ! )?helm (?:template|upgrade) .*?(?<!\\)\n",
                               DEPLOY.read_text(encoding="utf-8"), flags=re.M | re.S)
         self.assertEqual(len(commands), 2)
+        for command in commands:
+            self.assertIn('"${LEGACY_VALUE_DROPS[@]}"', command)
 
 
 if __name__ == "__main__":
