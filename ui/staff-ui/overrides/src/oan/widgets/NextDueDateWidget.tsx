@@ -65,7 +65,7 @@ export function NextDueDateWidget({ config }: { config: Config }) {
     useEffect(() => {
         if (!baseId) return;
         let cancelled = false;
-        listValues(dataSourceRequestHandler as never, offset.listCode || 'VACCINE_TYPE').then((values) => {
+        void listValues(dataSourceRequestHandler as never, offset.listCode || 'VACCINE_TYPE').then((values) => {
             if (!cancelled) setRows(values);
         });
         return () => {

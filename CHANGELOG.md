@@ -6,6 +6,15 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Fixed
+
+- The ARTI logo in the staff portal header shows 32 px tall and no longer overflows the header: openg2p-data is
+  pinned to `228300d` (its PR #120; was `7c216d4`).
+- A partner (DCI) search for a livestock holding linked to a farmer failed with `SYS-ERR-001`: the response
+  template now reads the parent farmer, which the platform attaches as one object, not a list.
+- The Animals page left a failed read of its filter lists or holding numbers unhandled (an "Uncaught (in promise)"
+  error in the browser console when offline); the reads are now caught and tried again on the next page load.
+
 ### Removed
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
@@ -43,6 +52,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `22bdfd8`).
 - `scripts/bump-rp-version.sh` moves every copy of the platform version (the pipelines, `ci/refactor` and the
   Dockerfiles), not only the Dockerfiles and the `Jenkinsfile` (#265).
 

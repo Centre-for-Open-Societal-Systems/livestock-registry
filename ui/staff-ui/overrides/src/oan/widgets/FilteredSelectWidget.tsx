@@ -68,7 +68,7 @@ export function FilteredSelectWidget({ config }: { config: Config }) {
 
     useEffect(() => {
         let cancelled = false;
-        listValues(dataSourceRequestHandler as never, listCode).then((values) => {
+        void listValues(dataSourceRequestHandler as never, listCode).then((values) => {
             if (!cancelled) setRows(values);
         });
         return () => {
@@ -78,7 +78,7 @@ export function FilteredSelectWidget({ config }: { config: Config }) {
 
     useEffect(() => {
         let cancelled = false;
-        listValues(dataSourceRequestHandler as never, lookupList).then((values) => {
+        void listValues(dataSourceRequestHandler as never, lookupList).then((values) => {
             if (!cancelled) setLookup(values);
         });
         return () => {

@@ -27,73 +27,74 @@
 {% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
 {% set farmer_id_check = (farmer_code or '') | string | trim | upper %}
 {% if farmer_id_check and not (farmer_id_check.startswith('FR-') and farmer_id_check[3:].isdigit() and farmer_id_check.isascii() and farmer_id_check | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
+{#- A value of the message as a JSON string, whatever characters it holds. -#}
+{% macro text(value) %}{{ (value if value is not none else "") | string | tojson }}{% endmacro %}
 {% set fayda_id = farmer.get('fayda_id') or farmer.get('fayda_fin') or farmer.get('fayda_fan_id') or farmer_identifier.get('identifier_value', '') %}
 
 {
   "livestock_farmer_lookup": [
     {
       "record_name": {{ farmer_code | tojson }},
-      "farmer_id": "{{ farmer_code }}",
+      "farmer_id": {{ text(farmer_code) }},
       "fayda_fin": {{ (fayda_id if fayda_id | length == 12 else none) | tojson }},
       "fayda_fan_id": {{ (fayda_id if fayda_id and fayda_id | length != 12 else none) | tojson }},
-      "oan_id": "{{ holding.get('oan_id', '') }}",
-      "secondary_identifier": "{{ holding.get('secondary_identifier', '') }}",
-      "registration_date": "{{ (holding.get('registration_date', '') or '').split('T')[0] }}",
-      "status": "{{ (holding.get('status', '') or '') | upper | replace(' ', '_') }}",
-      "state": "{{ state }}",
-      "source_system": "{{ source_system }}",
+      "oan_id": {{ text(holding.get('oan_id', '')) }},
+      "secondary_identifier": {{ text(holding.get('secondary_identifier', '')) }},
+      "registration_date": {{ text((holding.get('registration_date', '') or '').split('T')[0]) }},
+      "status": {{ text((holding.get('status', '') or '') | upper | replace(' ', '_')) }},
+      "state": {{ text(state) }},
+      "source_system": {{ text(source_system) }},
       "total_animals": {{ animals | length }}
     }
   ],
   "ls_survey_personnel": [
     {
-      "surveyor_name": "{{ survey.get('surveyor_name', '') }}",
-      "surveyor_mobile_number": "{{ survey.get('surveyor_mobile_number', '') }}",
-      "supervisor_name": "{{ survey.get('supervisor_name', '') }}",
-      "supervisor_mobile_number": "{{ survey.get('supervisor_mobile_number', '') }}"
+      "surveyor_name": {{ text(survey.get('surveyor_name', '')) }},
+      "surveyor_mobile_number": {{ text(survey.get('surveyor_mobile_number', '')) }},
+      "supervisor_name": {{ text(survey.get('supervisor_name', '')) }},
+      "supervisor_mobile_number": {{ text(survey.get('supervisor_mobile_number', '')) }}
     }
   ],
   "ls_livestock_location": [
     {
-      "locality": "{{ place.get('name', '') }}",
-      "latitude": "{{ geo.get('latitude', '') }}",
-      "longitude": "{{ geo.get('longitude', '') }}"
+      "locality": {{ text(place.get('name', '')) }},
+      "latitude": {{ text(geo.get('latitude', '')) }},
+      "longitude": {{ text(geo.get('longitude', '')) }}
     }
   ],
   "ls_animal_details": [
 {% for animal in animals %}
     {# DCI sex (male / female) as the Master Data LIVESTOCK_SEX code. #}
     {% set sex = {"MALE": "SEX_MALE", "FEMALE": "SEX_FEMALE"}.get((animal.get("sex", "") or "") | upper, "") %}
-    {% set health = (animal.get("health_status", "") or "HEALTHY") | upper | replace(" ", "_") %}
-    {% if health not in ["HEALTHY", "SICK", "QUARANTINED", "DECEASED"] %}{% set health = "HEALTHY" %}{% endif %}
+    {#- An unknown health status, event type, cause or outcome is passed on, so that the Master Data check refuses it by name. -#}
+    {% set health = (animal.get("health_status", "") or "HEALTHY") | string | upper | replace(" ", "_") %}
     {
-      "ear_tag_id": "{{ animal.get('ear_tag_id', '') }}",
-      "secondary_identifier": "{{ animal.get('secondary_identifier', '') }}",
-      "animal_name": "{{ animal.get('name', '') }}",
-      "species": "{{ (animal.get('species', '') or '') | upper | replace(' ', '_') }}",
-      "breed": "{{ (animal.get('breed', '') or '') | upper | replace(' ', '_') }}",
-      "gender": "{{ sex }}",
-      "date_of_birth": "{{ (animal.get('birth_date', '') or '').split('T')[0] }}",
-      "weight": "{{ animal.get('weight', '') }}",
-      "health_status": "{{ health }}",
-      "vaccination_status": "{{ (animal.get('vaccination_status', '') or 'NONE') | upper | replace(' ', '_') | replace('-', '_') }}",
-      "registration_date": "{{ (animal.get('registration_date', '') or '').split('T')[0] }}"
+      "ear_tag_id": {{ text(animal.get('ear_tag_id', '')) }},
+      "secondary_identifier": {{ text(animal.get('secondary_identifier', '')) }},
+      "animal_name": {{ text(animal.get('name', '')) }},
+      "species": {{ text((animal.get('species', '') or '') | upper | replace(' ', '_')) }},
+      "breed": {{ text((animal.get('breed', '') or '') | upper | replace(' ', '_')) }},
+      "gender": {{ text(sex) }},
+      "date_of_birth": {{ text((animal.get('birth_date', '') or '').split('T')[0]) }},
+      "weight": {{ text(animal.get('weight', '')) }},
+      "health_status": {{ text(health) }},
+      "vaccination_status": {{ text((animal.get('vaccination_status', '') or 'NONE') | upper | replace(' ', '_') | replace('-', '_')) }},
+      "registration_date": {{ text((animal.get('registration_date', '') or '').split('T')[0]) }}
     }{% if not loop.last %},{% endif %}
 {% endfor %}
   ],
   "ls_health_event_details": [
 {% for event in health_events %}
-    {% set event_type = (event.get("event_type", "") or "DISEASE") | upper %}
-    {% if event_type not in ["DISEASE", "INJURY", "TREATMENT", "RECOVERY"] %}{% set event_type = "DISEASE" %}{% endif %}
+    {% set event_type = (event.get("event_type", "") or "DISEASE") | string | upper %}
     {
-      "ear_tag_id": "{{ event.get('ear_tag_id', '') }}",
-      "species": "{{ (event.get('species', '') or '') | upper | replace(' ', '_') }}",
-      "event_type": "{{ event_type }}",
-      "disease_type": "{{ (event.get('disease_type', '') or '') | upper | replace(' ', '_') }}",
-      "date_onset": "{{ (event.get('date_onset', '') or '').split('T')[0] }}",
-      "date_resolution": "{{ (event.get('date_resolution', '') or '').split('T')[0] }}",
-      "treatment": "{{ event.get('treatment', '') }}",
-      "veterinarian_name": "{{ event.get('veterinarian', '') }}",
+      "ear_tag_id": {{ text(event.get('ear_tag_id', '')) }},
+      "species": {{ text((event.get('species', '') or '') | upper | replace(' ', '_')) }},
+      "event_type": {{ text(event_type) }},
+      "disease_type": {{ text((event.get('disease_type', '') or '') | upper | replace(' ', '_')) }},
+      "date_onset": {{ text((event.get('date_onset', '') or '').split('T')[0]) }},
+      "date_resolution": {{ text((event.get('date_resolution', '') or '').split('T')[0]) }},
+      "treatment": {{ text(event.get('treatment', '')) }},
+      "veterinarian_name": {{ text(event.get('veterinarian', '')) }},
       "is_notifiable": {{ "true" if event.get("is_notifiable") else "false" }}
     }{% if not loop.last %},{% endif %}
 {% endfor %}
@@ -101,50 +102,46 @@
   "ls_vaccination_details": [
 {% for vaccination in vaccinations %}
     {
-      "ear_tag_id": "{{ vaccination.get('ear_tag_id', '') }}",
-      "species": "{{ (vaccination.get('species', '') or '') | upper | replace(' ', '_') }}",
-      "vaccine_type": "{{ (vaccination.get('vaccine', '') or '') | upper | replace(' ', '_') }}",
-      "vaccination_date": "{{ (vaccination.get('vaccination_date', '') or '').split('T')[0] }}",
-      "next_due_date": "{{ (vaccination.get('next_due_date', '') or '').split('T')[0] }}",
-      "batch_number": "{{ vaccination.get('batch_number', '') }}",
-      "administered_by": "{{ vaccination.get('administered_by', '') }}"
+      "ear_tag_id": {{ text(vaccination.get('ear_tag_id', '')) }},
+      "species": {{ text((vaccination.get('species', '') or '') | upper | replace(' ', '_')) }},
+      "vaccine_type": {{ text((vaccination.get('vaccine', '') or '') | upper | replace(' ', '_')) }},
+      "vaccination_date": {{ text((vaccination.get('vaccination_date', '') or '').split('T')[0]) }},
+      "next_due_date": {{ text((vaccination.get('next_due_date', '') or '').split('T')[0]) }},
+      "batch_number": {{ text(vaccination.get('batch_number', '')) }},
+      "administered_by": {{ text(vaccination.get('administered_by', '')) }}
     }{% if not loop.last %},{% endif %}
 {% endfor %}
   ],
   "ls_vital_event_details": [
 {% for event in vital_events %}
-    {% set event_type = (event.get("event_type", "") or "BIRTH") | upper %}
-    {% if event_type not in ["BIRTH", "MORTALITY", "DISEASE"] %}{% set event_type = "BIRTH" %}{% endif %}
-    {% set cause = (event.get("cause", "") or "UNKNOWN") | upper %}
-    {% if cause not in ["DISEASE", "ACCIDENT", "PREDATION", "SLAUGHTER", "UNKNOWN"] %}{% set cause = "UNKNOWN" %}{% endif %}
+    {% set event_type = (event.get("event_type", "") or "BIRTH") | string | upper %}
+    {% set cause = (event.get("cause", "") or "UNKNOWN") | string | upper %}
     {
-      "ear_tag_id": "{{ event.get('ear_tag_id', '') }}",
-      "species": "{{ (event.get('species', '') or '') | upper | replace(' ', '_') }}",
-      "event_type": "{{ event_type }}",
-      "event_date": "{{ (event.get('event_date', '') or '').split('T')[0] }}",
-      "cause": "{{ cause }}",
+      "ear_tag_id": {{ text(event.get('ear_tag_id', '')) }},
+      "species": {{ text((event.get('species', '') or '') | upper | replace(' ', '_')) }},
+      "event_type": {{ text(event_type) }},
+      "event_date": {{ text((event.get('event_date', '') or '').split('T')[0]) }},
+      "cause": {{ text(cause) }},
       "offspring_count": {{ event.get("offspring_count", 0) | int }},
-      "reporting_officer": "{{ event.get('reporting_officer', '') }}"
+      "reporting_officer": {{ text(event.get('reporting_officer', '')) }}
     }{% if not loop.last %},{% endif %}
 {% endfor %}
   ],
   "ls_breeding_details": [
 {% for breeding in breedings %}
-    {% set event_type = (breeding.get("event_type", "") or "NATURAL") | upper %}
-    {% if event_type not in ["NATURAL", "AI"] %}{% set event_type = "NATURAL" %}{% endif %}
-    {% set outcome = (breeding.get("outcome", "") or "PENDING") | upper %}
-    {% if outcome not in ["PENDING", "SUCCESSFUL", "FAILED"] %}{% set outcome = "PENDING" %}{% endif %}
+    {% set event_type = (breeding.get("event_type", "") or "NATURAL") | string | upper %}
+    {% set outcome = (breeding.get("outcome", "") or "PENDING") | string | upper %}
     {
-      "ear_tag_id": "{{ breeding.get('ear_tag_id', '') }}",
-      "species": "{{ (breeding.get('species', '') or '') | upper | replace(' ', '_') }}",
-      "event_type": "{{ event_type }}",
-      "breeding_date": "{{ (breeding.get('breeding_date', '') or '').split('T')[0] }}",
-      "sire_or_semen_id": "{{ breeding.get('sire_or_semen_id', '') }}",
-      "ai_technician_name": "{{ breeding.get('ai_technician', '') }}",
-      "semen_batch_number": "{{ breeding.get('semen_batch_number', '') }}",
-      "expected_calving_date": "{{ (breeding.get('expected_calving_date', '') or '').split('T')[0] }}",
+      "ear_tag_id": {{ text(breeding.get('ear_tag_id', '')) }},
+      "species": {{ text((breeding.get('species', '') or '') | upper | replace(' ', '_')) }},
+      "event_type": {{ text(event_type) }},
+      "breeding_date": {{ text((breeding.get('breeding_date', '') or '').split('T')[0]) }},
+      "sire_or_semen_id": {{ text(breeding.get('sire_or_semen_id', '')) }},
+      "ai_technician_name": {{ text(breeding.get('ai_technician', '')) }},
+      "semen_batch_number": {{ text(breeding.get('semen_batch_number', '')) }},
+      "expected_calving_date": {{ text((breeding.get('expected_calving_date', '') or '').split('T')[0]) }},
       "pregnancy_confirmed": {{ "true" if breeding.get("pregnancy_confirmed") else "false" }},
-      "outcome": "{{ outcome }}"
+      "outcome": {{ text(outcome) }}
     }{% if not loop.last %},{% endif %}
 {% endfor %}
   ]
