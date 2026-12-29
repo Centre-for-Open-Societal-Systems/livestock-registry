@@ -65,16 +65,11 @@ def test_lekatit_import_validates_against_current_master_data(monkeypatch):
     validation = importlib.import_module(PACKAGE + '.register_domain.services.domain_validation_utils')
 
     class MasterData:
-        async def _load_geo_index(self):
-            return {
-                '10107101005': {
-                    'level_value_id': '10107101005',
-                    'level_mnemonic': 'kebele',
-                    'level_value_mnemonic': 'Lekatit',
-                    'parent_level_value_id': 'ET010108',
-                },
-                'ET010108': {'level_value_id': 'ET010108', 'level_mnemonic': 'woreda'},
-            }
+        async def geo_unit(self, unit_id):
+            if unit_id != '10107101005':
+                return None
+            kebele = SimpleNamespace(unit_id=unit_id, level_mnemonic='kebele', name='Lekatit', status='ACTIVE')
+            return SimpleNamespace(unit=kebele, units=(kebele,), active=True)
 
     monkeypatch.setattr(lists, '_client', MasterData)
     service = services.G2PRegisterDomainServiceLivestock()

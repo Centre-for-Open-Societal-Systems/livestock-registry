@@ -77,6 +77,9 @@ class MasterDataReads:
             })
         return _geo_index[2]
 
+    async def geo_unit(self, unit_id: str):
+        return await _platform_client().geo_unit(unit_id)
+
 
 def _client():
     return MasterDataReads()
@@ -185,74 +188,37 @@ _geo_label_cache: dict[str, str] = {}
 async def geo_label(level_value_id: str | None) -> Optional[str]:
     """The display name of a geo unit id (``10101888001`` -> ``Badme``),
     None when Master Data does not know it."""
-    if not level_value_id:
+    if not level_value_id or not str(level_value_id).strip():
         return None
     key = str(level_value_id).strip()
     if key in _geo_label_cache:
         return _geo_label_cache[key]
     try:
-        client = _client()
-        index = await client._load_geo_index()
+        chain = await _client().geo_unit(key)
     except Exception as exc:
-        _logger.warning("Master Data geo index unavailable: %s", exc)
+        _logger.warning("Master Data geo unit %s unavailable: %s (%s)", level_value_id, exc, type(exc).__name__)
         return None
-    node = index.get(key) if index else None
-    label = (node or {}).get("level_value_mnemonic") or None
+    label = chain.unit.name if chain and chain.active else None
     if label:
         _geo_label_cache[key] = label
     return label
 
 
 async def geo_chain(level_value_id: str | None) -> list[dict[str, Any]]:
-    """The geo unit and its parents, most general first, as hierarchy entries
-    (``level_mnemonic``, ``level_value_id``, ``level_value_mnemonic``); [] when
-    Master Data does not know the id. A parent is followed by id or, for a
-    Master Data whose values point at their parent by name, by that name, at
-    the level just above the child (a zone and a woreda may share a name)."""
+    """The active geo unit and its parents, most general first; [] when unknown."""
     if not level_value_id or not str(level_value_id).strip():
         return []
     try:
-        index = await _client()._load_geo_index()
+        result = await _client().geo_unit(str(level_value_id).strip())
     except Exception as exc:
-        _logger.warning("Master Data geo index unavailable: %s", exc)
+        _logger.warning("Master Data geo unit %s unavailable: %s (%s)", level_value_id, exc, type(exc).__name__)
         return []
-    index = index or {}
-    chain: list[dict[str, Any]] = []
-    current = str(level_value_id).strip()
-    # The cycle guard holds unit ids: a zone and a woreda may share a name.
-    seen: set[str] = set()
-    while current:
-        node = index.get(current)
-        if node is None and chain:
-            parent_level = _parent_level(chain[-1].get("level_mnemonic"))
-            named = [n for n in index.values() if n.get("level_value_mnemonic") == current
-                     and (n.get("level_mnemonic") or "").casefold() == parent_level]
-            node = named[0] if parent_level and len(named) == 1 else None
-        if node is None:
-            break
-        node_id = str(node.get("level_value_id") or current)
-        if node_id in seen:
-            break
-        seen.add(node_id)
-        chain.append({
-            "level_mnemonic": node.get("level_mnemonic"),
-            "level_value_id": node.get("level_value_id"),
-            "level_value_mnemonic": node.get("level_value_mnemonic"),
-        })
-        current = node.get("parent_level_value_id")
-    chain.reverse()
+    if not result or not result.active:
+        return []
+    chain = [{"level_mnemonic": unit.level_mnemonic, "level_value_id": unit.unit_id,
+              "level_value_mnemonic": unit.name} for unit in result.units]
+    _geo_label_cache.update({str(unit.unit_id): unit.name for unit in result.units if unit.name})
     return chain
-
-
-GEO_LEVELS = ("region", "zone", "woreda", "kebele")
-
-
-def _parent_level(level: str | None) -> str | None:
-    """The level above ``level`` (zone -> region); None at the top or for a level outside the four."""
-    level = (level or "").casefold()
-    if level not in GEO_LEVELS or level == GEO_LEVELS[0]:
-        return None
-    return GEO_LEVELS[GEO_LEVELS.index(level) - 1]
 
 
 async def geo_id_for(level: str, name: str | None, parent_id: str | None = None,

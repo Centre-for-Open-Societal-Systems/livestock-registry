@@ -10,7 +10,9 @@ import asyncio
 import importlib
 import json
 import os
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from jinja2 import Environment
@@ -100,3 +102,37 @@ def test_an_empty_document_in_the_record_overwrites_the_platforms_chain_so_the_f
     assert row.geo_code_hierarchy_json is None
     asyncio.run(sync.sync_admin_area(row))
     assert chain(row) == PLACES
+
+
+def test_section_save_reads_only_the_chosen_place_from_a_large_geography(monkeypatch):
+    catalogue = CatalogueStub()
+    levels = [{"level_id": str(i), "level_mnemonic": level} for i, (level, _, _) in enumerate(PLACES)]
+    units = [{"unit_id": value_id, "level_id": str(i), "name": name,
+              "parent_unit_id": PLACES[i - 1][1] if i else None}
+             for i, (_, value_id, name) in enumerate(PLACES)]
+    units += [{"unit_id": f"X{i}", "level_id": "0", "name": f"Place {i}"}
+              for i in range(22718 - len(units) - 1)]
+    units.append({"unit_id": "RETIRED", "level_id": "0", "name": "Retired", "status": "RETIRED"})
+    catalogue.publish_geography(levels, units)
+    respond = catalogue._handle
+
+    def delayed(request):
+        time.sleep(0.05)
+        return respond(request)
+
+    catalogue._handle = delayed
+    previous = set_master_data_client(catalogue.client(poll_seconds=0))
+    try:
+        init_cache()
+        for unit_id, expected in ((KEBELE, PLACES), ("MISSING", None), ("RETIRED", None)):
+            lists._geo_label_cache.clear()
+            row = SimpleNamespace(geo_lowest_level_value_id=unit_id, geo_code_hierarchy_json=None,
+                                  **{f"{level}{suffix}": None for level, _, _ in PLACES
+                                     for suffix in ("", "_id")})
+            asyncio.run(sync.sync_admin_area(row))
+            assert bool(row.geo_code_hierarchy_json) is (expected is not None)
+            assert catalogue.calls["/catalogue/get_geo_units"] == 0
+            assert catalogue.calls["/catalogue/get_geo_unit"] == 1
+            catalogue.calls.clear()
+    finally:
+        set_master_data_client(previous)
