@@ -34,7 +34,7 @@ No registry code was modified in runs 1 and 2. Fixes found in run 3 are in their
 - ODK: Collect form → ODK Central → connector → partner API → intake → approval. File import (Excel template, grouped by farmer). DCI search by Farmer ID and ear tag.
 - Dialog behaviour: breed and vaccine filtered by species, ear-tag picker of the submission's animals, Species/Age auto-fill, live age, date defaults, ear-tag format check.
 - Server rules: duplicate ear tag and event checks, BIRTH reserves offspring ear tags and creates calves, next due date from the vaccine schedule, health/vaccination status auto-update, deceased handling, Region/Zone/Woreda/Kebele names on records.
-- Background jobs: overdue vaccination status, audit retention. Animals finder with bulk status update. Dashboard reporting views. Local docker-compose stack.
+- Background jobs: overdue vaccination status. Animals finder with bulk status update. Dashboard reporting views. Local docker-compose stack.
 - All of it was built on platform patches (core find/replace at build, runtime monkeypatches, compiled UI bundle edits). Removing those patches is the point of the refactor.
 
 ## 2. New in the refactor (verified)
