@@ -72,13 +72,17 @@ def verify(path, pin):
         info = read("Chart.yaml")
         if info["name"] != pin["name"] or info["version"] != pin["version"]:
             raise ValueError("Wrong central chart name/version")
-        if pin.get("platformVersion"):
+        # A central archive may still contain the platform chart that was current
+        # when it was published. The local build pin remains authoritative for
+        # the platform version we build and test against.
+        platform = pin.get("archivePlatformVersion") or pin.get("platformVersion")
+        if platform:
             dependency = {"alias":"registry","name":"openg2p-registry", "repository":"https://openg2p.github.io/openg2p-helm",
-                          "version":pin["platformVersion"]}
-            if info.get("dependencies") != [dependency] or info.get("appVersion") != pin["platformVersion"]:
+                          "version":platform}
+            if info.get("dependencies") != [dependency] or info.get("appVersion") != platform:
                 raise ValueError("Central chart/platform pin mismatch")
             child = read("charts/openg2p-registry/Chart.yaml")
-            if child["name"] != dependency["name"] or child["version"] != pin["platformVersion"]:
+            if child["name"] != dependency["name"] or child["version"] != platform:
                 raise ValueError("Wrong packaged native platform")
             if not pin["promotionReady"]:
                 member = archive.extractfile(pin["name"] + "/templates/refactor-promotion-gate.yaml")
@@ -87,6 +91,9 @@ def verify(path, pin):
     return pin
 
 def fetch(pin, destination):
+    if pin.get("archivePlatformVersion"):
+        raise ValueError("The pinned central chart archive is still on platform %s; use the chart this build packaged"
+                         % pin["archivePlatformVersion"])
     target_dir = Path(destination)
     target_dir.mkdir(parents=True,exist_ok=True)
     target = target_dir / (pin["name"] + "-" + pin["version"] + ".tgz")

@@ -20,12 +20,26 @@ def test_rp_pin_is_in_lockstep():
 # The files that name the platform version outside the chart: what CI runs (the pipelines, the test image, the
 # refactor checks and probes) and the images. scripts/bump-rp-version.sh moves every copy in these files.
 PLATFORM_FILES=('Jenkinsfile','ci/pipelines/*.groovy','ci/refactor/*','docker/*/Dockerfile')
-VERSION=re.compile(r'\b\d+\.\d+\.\d+-rc\.\d+\b')
 
 def platform_copies(root):
-    """{file: platform versions it names} for every file in PLATFORM_FILES."""
-    return {path.relative_to(root).as_posix():set(VERSION.findall(path.read_text(encoding='utf-8')))
-            for pattern in PLATFORM_FILES for path in sorted(root.glob(pattern)) if path.is_file()}
+    """{file: platform versions it names}, matching only platform pin locations."""
+    copies = {}
+    for pattern in PLATFORM_FILES:
+        for path in sorted(root.glob(pattern)):
+            if not path.is_file():
+                continue
+            body = path.read_text(encoding='utf-8')
+            relative = path.relative_to(root).as_posix()
+            if path.parent.parent.name == 'docker':
+                matches = re.findall(r'^ARG RP_VERSION=(\S+)', body, re.M)
+            else:
+                matches = re.findall(r"RP_VERSION\s*=\s*'([^']+)'", body)
+                matches += re.findall(r'openg2p/openg2p-registry-[\w-]+:(\d+\.\d+\.\d+(?:-rc\.\d+)?)', body)
+                matches += re.findall(r'"native_platform":"([^"]+)"', body)
+                matches += re.findall(r'if pins != \{"([^\"]+)"\}', body)
+            if matches:
+                copies[relative] = set(matches)
+    return copies
 
 def test_every_platform_copy_follows_the_pin():
     pin=json.loads((ROOT/'ci/deploy/oan-chart.json').read_text())['registry']['platformVersion']

@@ -1,7 +1,7 @@
 """The dev deploy must not carry the approver resolver credential as a literal.
 
-The deploy reuses the live release's saved values, and a release deployed before the credential moved to a
-Secret saves it as a literal env value. ci/deploy/legacy-value-drops.sh removes it; these tests fail if the
+The deploy reuses the live release's saved values, and a release deployed before the chart dropped
+this setting may hold it as a literal env value. ci/deploy/legacy-value-drops.sh removes it; these tests fail if the
 literal renders again or if a helm command of the deploy stops using the drops. Only key names are printed.
 """
 import os
@@ -19,7 +19,7 @@ DEPLOY = ROOT / "ci" / "deploy" / "deploy-livestock-dev.sh"
 DROPS = ROOT / "ci" / "deploy" / "legacy-value-drops.sh"
 HELM = os.environ.get("HELM", "helm")
 KEY = "APPROVER_RESOLVER_SECRET"
-# What `helm get values --all` holds for a release deployed before the Secret reference existed.
+# What `helm get values --all` holds for a release deployed with the credential in its values.
 SAVED = {"registry": {"staffApi": {"envVars": {KEY: "saved-literal"}}, "dbSeed": {"envVars": {KEY: "saved-literal"}}}}
 
 
@@ -40,9 +40,9 @@ def render_forms(extra):
         for container in pod.get("initContainers", []) + pod["containers"]:
             for entry in container.get("env", []):
                 if entry["name"] == KEY:
-                    ref = entry.get("valueFrom", {}).get("secretKeyRef")
+                    ref = (entry.get("valueFrom") or {}).get("secretKeyRef")
                     forms.append("literal" if "value" in entry else
-                                 f"{ref['name']}/{ref['key']}" if ref else "unknown")
+                                 f"{ref['name']}/{ref['key']}" if ref else "unset")
     return forms
 
 
@@ -55,8 +55,8 @@ class ResolverSecretReuse(unittest.TestCase):
     def test_saved_literal_would_render_without_the_drops(self):
         self.assertIn("literal", render_forms([]))
 
-    def test_saved_literal_renders_as_the_secret_reference_with_the_drops(self):
-        self.assertEqual(render_forms(drop_flags()), ["livestock-approver-resolver/secret"] * 2)
+    def test_saved_literal_is_not_rendered_with_the_drops(self):
+        self.assertEqual(render_forms(drop_flags()), ["unset"] * 2)
 
     def test_every_helm_command_of_the_deploy_applies_the_drops(self):
         commands = re.findall(r"^\s*(?:if ! )?helm (?:template|upgrade) .*?(?<!\\)\n",
@@ -68,3 +68,4 @@ class ResolverSecretReuse(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

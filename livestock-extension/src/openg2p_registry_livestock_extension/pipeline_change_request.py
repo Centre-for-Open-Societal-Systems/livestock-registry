@@ -1,6 +1,6 @@
 """Make a change request raised by the ingestion pipeline go through approval.
 
-The platform's Celery worker (registry-platform 1.2.2-rc.625), when it turns an UPDATE from the pipeline into
+The platform's Celery worker (registry-platform 1.3.2), when it turns an UPDATE from the pipeline into
 a change request, has two gaps that this module closes for the Celery worker only:
 
 * it never creates the section payload validator that creating the request calls, so every pipeline
@@ -17,6 +17,7 @@ Remove it when the platform does both itself.
 import importlib
 import logging
 import sys
+from contextvars import ContextVar
 
 from sqlalchemy import exists, select, update
 
@@ -129,17 +130,65 @@ def install_farmer_ingest() -> None:
     def refuse(message):
         raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
 
+    pending_delivery = ContextVar("farmer_pending_delivery", default=None)
+
+    async def previous_delivery(model, data_model_id, partner, message_id, session):
+        lock_key = f"farmer-ingest:{partner.partner_id}:{data_model_id}:{message_id}"
+        # The platform uses this same transaction to insert and commit the raw row.
+        # Concurrent deliveries wait here, then see the committed original.
+        await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0))))
+        earlier = await session.scalar(
+            select(IncomingRawData.ingest_correlation_id)
+            .join(IncomingRawDataPayload, IncomingRawDataPayload.ingest_id == IncomingRawData.ingest_id)
+            .where(
+                IncomingRawData.partner_id == partner.partner_id,
+                IncomingRawData.data_model_id == data_model_id,
+                # The second also finds a delivery stored before the key path used the event ID.
+                or_(IncomingRawData.ingest_message_id == message_id,
+                    IncomingRawDataPayload.raw_data_json[("body", "message", "payload", "event_id")]
+                    .as_string() == message_id),
+            )
+            .order_by(IncomingRawData.receipt_date_time, IncomingRawData.ingest_id)
+            .limit(1)
+        )
+        if earlier is not None:
+            template_store_id = None
+            if model.response_template_document_id:
+                template_store_id = await G2PTemplateService.get_component().resolve_template_store_id(
+                    session, model.response_template_document_id)
+            return earlier, template_store_id
+        return None
+
     class FarmerIngestService(G2PIngestService):
         async def ingest_data(self, *args, **kwargs):
+            verify_signature = kwargs.get("verify_signature", False)
+            verifier = kwargs.get("signature_verifier")
+            context_token = pending_delivery.set(None)
+            if verify_signature and verifier is not None:
+                async def verify_then_check(partner_id, signature, payload):
+                    await verifier(partner_id, signature, payload)
+                    context = pending_delivery.get()
+                    if context is None:
+                        return
+                    model, data_model_id, partner, message_id, session = context
+                    repeated = await previous_delivery(model, data_model_id, partner, message_id, session)
+                    if repeated is not None:
+                        raise RepeatedDelivery(*repeated)
+
+                kwargs["signature_verifier"] = verify_then_check
             try:
                 return await super().ingest_data(*args, **kwargs)
             except RepeatedDelivery as delivery:
                 return delivery.result
+            finally:
+                pending_delivery.reset(context_token)
 
         # Overrides a private platform method because the platform has no hook between receiving a
         # message and storing it. Remove this when the platform ignores a repeated message ID itself.
-        async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
-            match = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
+        async def _match_model_signature_pattern(self, data_model_id, ingest_data, session,
+                                                 require_signature=True, **kwargs):
+            match = await super()._match_model_signature_pattern(
+                data_model_id, ingest_data, session, require_signature=require_signature, **kwargs)
             model = await session.get(DataModel, data_model_id)
             partner, _, notice, key_path = match
             if model.data_model_mnemonic != "FARMER_REGISTRY_FARMER_PROFILE_V1" or key_path.is_list:
@@ -154,30 +203,12 @@ def install_farmer_ingest() -> None:
             if len(set(named)) != 1 or not isinstance(message_id, str) or not message_id.strip():
                 refuse("The Farmer notice must have an event ID and matching Farmer IDs.")
 
-            # The platform uses this same transaction to insert and commit the raw row.
-            # Concurrent deliveries wait here, then see the committed original.
-            lock_key = f"farmer-ingest:{partner.partner_id}:{data_model_id}:{message_id}"
-            await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0))))
-            earlier = await session.scalar(
-                select(IncomingRawData.ingest_correlation_id)
-                .join(IncomingRawDataPayload, IncomingRawDataPayload.ingest_id == IncomingRawData.ingest_id)
-                .where(
-                    IncomingRawData.partner_id == partner.partner_id,
-                    IncomingRawData.data_model_id == data_model_id,
-                    # The second also finds a delivery stored before the key path used the event ID.
-                    or_(IncomingRawData.ingest_message_id == message_id,
-                        IncomingRawDataPayload.raw_data_json[("body", "message", "payload", "event_id")]
-                        .as_string() == message_id),
-                )
-                .order_by(IncomingRawData.receipt_date_time, IncomingRawData.ingest_id)
-                .limit(1)
-            )
-            if earlier is not None:
-                template_store_id = None
-                if model.response_template_document_id:
-                    template_store_id = await G2PTemplateService.get_component().resolve_template_store_id(
-                        session, model.response_template_document_id)
-                raise RepeatedDelivery(earlier, template_store_id)
+            if require_signature:
+                pending_delivery.set((model, data_model_id, partner, message_id, session))
+            else:
+                repeated = await previous_delivery(model, data_model_id, partner, message_id, session)
+                if repeated is not None:
+                    raise RepeatedDelivery(*repeated)
             return match
 
     _use_in_place_of(FarmerIngestService(), G2PIngestService)

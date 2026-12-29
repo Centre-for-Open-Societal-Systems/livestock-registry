@@ -35,8 +35,7 @@ come from Master Data; the registry no longer has its own attribute tables.
   holds a non-numeric value is left as it is and named in a `WARNING` line of
   the job log. It then loads the registry metadata, the Ethiopia geo
   hierarchy and the livestock code lists into Master Data, the AWE policy/stages/approver
-  rules, the AWE callback secret, and rewrites the approver-resolver rule URLs
-  to this release's staff API.
+  rules, and the AWE callback secret.
 - Duplicate-key errors in the db-seed log are normal (seed files are re-run);
   the job must end `Completed`.
 
@@ -66,10 +65,11 @@ the chart.
 
 ## 4. What the chart sets (for reference)
 
-- Celery worker: `ODK_HOOKS_ENABLED=true`, AWE settings under its own prefix
-  (`REGISTRY_CELERY_WORKERS_AWE_*`), the service-account token settings
-  (`..._AWE_TOKEN_URL`, `..._CLIENT_ID`, client secret from the portal
-  client's secret), and on dev the `live-ca-bundle` with `SSL_CERT_FILE`.
+- Partner API: `REGISTRY_PARTNER_API_AWE_*` settings for its AWE integration.
+- Celery worker: `ODK_HOOKS_ENABLED=true`, `REGISTRY_CELERY_WORKERS_AWE_*`
+  settings for its AWE integration, and the extension service-token settings
+  (`..._TOKEN_URL`, `..._CLIENT_ID`, and client secret from the portal client's
+  secret). Dev also sets `live-ca-bundle` and `SSL_CERT_FILE`.
 - Partner API and celery beat: `ODK_HOOKS_ENABLED=true`. The staff API never
   loads the ODK hooks.
 - AWE: one approval stage, `Woreda Approval`, mode `any-n` with 1 (any one

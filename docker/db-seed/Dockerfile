@@ -1,10 +1,13 @@
 # Native seeding machinery; no database imports, worker or bundle patches.
-ARG RP_VERSION=1.2.2-rc.625
+ARG RP_VERSION=1.3.2
 FROM openg2p/openg2p-registry-db-seed:${RP_VERSION}
 RUN rm -rf /seed/meta_data/* /seed/awe_meta_data/* /seed/templates/* /seed/seed-data/*
 COPY livestock-extension/src/openg2p_registry_livestock_extension/meta_data/ /seed/meta_data/
 COPY livestock-extension/src/openg2p_registry_livestock_extension/templates/ /seed/templates/
 COPY livestock-extension/src/openg2p_registry_livestock_extension/awe_meta_data/ /seed/awe_meta_data/
+# The platform treats approval policies as sample data and skips them unless LOAD_SAMPLE_DATA is on. These are the
+# Livestock Registry's own policies, so they are always loaded.
+ENV LOAD_AWE_POLICIES=true
 # Reporting layer applied by the chart's lr-reporting-views hook (post-install and
 # post-upgrade): the Master Data geography copy, the code-list labels and the
 # lr_rpt_* views the dashboard API reads. The hook runs these paths from this image.

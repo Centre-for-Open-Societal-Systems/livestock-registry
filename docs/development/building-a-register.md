@@ -70,7 +70,7 @@ and panels hold widgets.
 
 ### Widgets
 
-`ui/staff-ui/deps.json` pins the platform staff UI to commit `29d2a239`. At that commit the widget library has these
+`ui/staff-ui/deps.json` pins the platform staff UI to commit `18c49c01`. At that commit the widget library has these
 22 widgets; read its source at that commit, not only the public docs:
 
 `text`, `textarea`, `number`, `boolean`, `date`, `datetime`, `select`, `multi-select`, `radio`, `checkbox`, `file`,
@@ -152,8 +152,9 @@ Check these for every change to metadata, templates or models.
 - [ ] In a `dialog-table`, columns are named by `column-key`, and their conditions read the same row.
 - [ ] Child records in outgoing data are keyed by the mnemonic in `snake_case`, never a plural.
 - [ ] In an incoming template for an update, the keys are `section_mnemonic` values. Other keys are dropped.
-- [ ] A consent scope name is a top-level key of `templates/openg2p_livestock_to_dci.json.j2`. Another name releases nothing
-      (`test/test_consent_scopes.py`).
+- [ ] A consent names data scopes as `livestock-registry.<section_mnemonic>` (platform 1.3). Another name releases
+      nothing. A record is returned only when a column in `REGISTRY_PARTNER_API_DCI_CONSENT_SUBJECT_FIELDS` holds the
+      consent's subject (`test/test_consent_scopes.py`).
 - [ ] Every `attribute_id` exists in the Master Data of that environment.
 - [ ] Rows written by raw SQL have no `record_name`, `search_text` or place hierarchy unless the SQL sets them, so
       search does not find them.

@@ -1,19 +1,20 @@
 """The livestock code lists and geography, read from Master Data.
 
-registry-platform 1.2 keeps no copy of a country's code lists: species, breed,
-vaccine, disease and the like live in the Master Data service and the platform
-reads them over HTTP (openg2p_registry_core.helpers.master_data.MasterDataClient,
-settings ``registry_<app>_master_data_api_url`` / ``_token_url`` /
-``_client_id`` / ``_client_secret``). The platform's own client only exposes
-the set of codes per list, which is what its validator needs. The livestock
-rules also need a value's label (for a message a user can act on), its parent
-(a breed's or vaccine's species) and the values of one list (ODK
-normalisation), so this module fetches every value once and serves those from
-a cache with the platform's ``master_data_cache_seconds`` lifetime.
+The registry keeps no copy of a country's code lists: species, breed, vaccine,
+disease and the like live in the Master Data service. They are read through the
+platform's client of Master Data's catalogue API
+(openg2p_registry_core.helpers.get_master_data_client, settings
+``registry_<app>_master_data_api_url`` / ``_token_url`` / ``_client_id`` /
+``_client_secret``), which caches every published version and keeps serving the
+last good one while Master Data is down. The livestock rules also need a value's
+label (for a message a user can act on), its parent (a breed's or vaccine's
+species) and the values of one list (ODK normalisation), so this module indexes
+the values of every list and serves those from its own short cache.
 
 Every lookup degrades the way the old table lookups did: a Master Data that is
 not configured or not reachable yields "unknown" (``None`` / the raw id), never
-an exception out of a validation.
+an exception out of a validation. A list Master Data does not have is an empty
+list, not a Master Data that is down.
 """
 
 from __future__ import annotations
@@ -24,96 +25,92 @@ from typing import Any, Optional
 
 _logger = logging.getLogger("livestock-master-data")
 
-_ATTRIBUTE_PAGE_SIZE = 500
-_ATTRIBUTE_MAX_PAGES = 50
+_CACHE_SECONDS = 300.0
 
 _values_by_id: dict[str, dict[str, Any]] = {}
 _values_by_attribute: dict[str, list[dict[str, Any]]] = {}
 _values_expire_at = 0.0
-_values_loaded = False
+
+# One index of the geography per process: (platform client, geography version, index).
+_geo_index: Optional[tuple[Any, int, dict[str, dict[str, Any]]]] = None
+
+
+def _platform_client():
+    from openg2p_registry_core.helpers import get_master_data_client
+
+    return get_master_data_client()
+
+
+class MasterDataReads:
+    """The reads this module needs, over the platform's Master Data client."""
+
+    async def list_values(self, list_code: str) -> list[dict[str, Any]]:
+        """The active values of one list; [] when Master Data has no such list."""
+        from openg2p_registry_core.helpers import MasterDataNotFound
+
+        try:
+            snapshot = await _platform_client().list_values(list_code)
+        except MasterDataNotFound:
+            return []
+        return [value for value in snapshot.values if value.get("value_id")]
+
+    async def list_ids(self) -> list[str]:
+        return [item["list_id"] for item in await _platform_client().get_lists() if item.get("list_id")]
+
+    async def _load_geo_index(self) -> dict[str, dict[str, Any]]:
+        """{unit id: its unit}, read once per published version of the geography."""
+        global _geo_index
+        client = _platform_client()
+        version = await client.geo_version()
+        if _geo_index is None or _geo_index[0] is not client or _geo_index[1] != version:
+            _, levels = await client.geo_levels(version=version)
+            mnemonics = {level["level_id"]: level.get("level_mnemonic") or "" for level in levels}
+            units = await client.geo_units(version=version)
+            _geo_index = (client, version, {
+                unit["unit_id"]: {
+                    "level_value_id": unit["unit_id"],
+                    "level_mnemonic": mnemonics.get(unit.get("level_id"), ""),
+                    "level_value_mnemonic": unit.get("name") or "",
+                    "parent_level_value_id": unit.get("parent_unit_id") or None,
+                }
+                for unit in units
+            })
+        return _geo_index[2]
 
 
 def _client():
-    from openg2p_registry_core.helpers.master_data import MasterDataClient
-
-    client = MasterDataClient.get_component()
-    if client is None:
-        client = MasterDataClient()
-    return client
-
-
-def _ttl(client) -> float:
-    try:
-        return float(client._cache_ttl(client._settings()))
-    except Exception:
-        return 300.0
-
-
-def is_configured() -> bool:
-    try:
-        client = _client()
-        return bool(client.is_configured(client._settings()))
-    except Exception:
-        return False
+    return MasterDataReads()
 
 
 async def _load_values() -> None:
-    """Fetch every attribute value once; served from the cache until the TTL."""
-    global _values_by_id, _values_by_attribute, _values_expire_at, _values_loaded
+    """Index the values of every list; served from the cache until it expires."""
+    global _values_by_id, _values_by_attribute, _values_expire_at
     now = time.monotonic()
-    if _values_loaded and now < _values_expire_at:
+    if now < _values_expire_at:
         return
 
     client = _client()
-    if not client.is_configured(client._settings()):
-        if not _values_loaded:
-            _logger.warning("Master Data is not configured; code-list lookups return unknown")
-        _values_loaded = True
-        _values_expire_at = now + 30.0
-        return
-
     by_id: dict[str, dict[str, Any]] = {}
     by_attribute: dict[str, list[dict[str, Any]]] = {}
-    for page in range(1, _ATTRIBUTE_MAX_PAGES + 1):
-        payload = await client._post(
-            "/attributes/get_attribute_values",
-            payload={"attribute_id": None},
-            pagination={"current_page": page, "page_size": _ATTRIBUTE_PAGE_SIZE},
-        )
-        if isinstance(payload, dict):
-            rows = payload.get("attribute_values") or []
-        elif isinstance(payload, list):
-            rows = payload
-        else:
-            rows = []
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            value_id = row.get("value_id")
-            attribute_id = row.get("attribute_id")
-            if not value_id or not attribute_id:
-                continue
+    for list_id in await client.list_ids():
+        for row in await client.list_values(list_id):
             entry = {
-                "value_id": value_id,
-                "attribute_id": attribute_id,
+                "value_id": row["value_id"],
+                "attribute_id": list_id,
                 "value_code": row.get("value_code"),
-                "value_display": row.get("value_display"),
-                "parent_value_id": row.get("parent_value_id") or None,
+                "value_display": row.get("display"),
+                "parent_value_id": row.get("parent_code") or None,
                 "sort_order": row.get("sort_order"),
             }
-            by_id[value_id] = entry
-            by_attribute.setdefault(attribute_id, []).append(entry)
-        if len(rows) < _ATTRIBUTE_PAGE_SIZE:
-            break
+            by_id[entry["value_id"]] = entry
+            by_attribute.setdefault(list_id, []).append(entry)
 
     for rows in by_attribute.values():
         rows.sort(key=lambda r: (r.get("sort_order") is None, r.get("sort_order") or 0, r["value_id"]))
 
     _values_by_id = by_id
     _values_by_attribute = by_attribute
-    _values_loaded = True
-    ttl = _ttl(client)
-    _values_expire_at = now + ttl if ttl > 0 else now + 300.0
+    _values_expire_at = now + _CACHE_SECONDS
 
 
 async def get_value(value_id: str | None) -> Optional[dict[str, Any]]:
@@ -150,54 +147,27 @@ async def parent(value_id: str | None) -> Optional[str]:
     return (entry or {}).get("parent_value_id") or None
 
 
-_catalogue_lists: dict[str, tuple[float, dict[str, dict[str, Any]]]] = {}
-
-
 async def get_list(list_code: str) -> dict[str, dict[str, Any]] | None:
     """The ACTIVE values of the published version of one Master Data list,
     keyed by value_id, each with its ``attributes`` (the typed per-value data
     a country pack declares in the list's ``attribute_schema``, e.g. a
-    species' ``requires_ear_tag``). Read from the catalogue API
-    (``/catalogue/get_list_values``), which, unlike the legacy
-    ``/attributes`` API above, returns those attributes. None when Master
-    Data is not configured or not reachable."""
-    now = time.monotonic()
-    cached = _catalogue_lists.get(list_code)
-    if cached and now < cached[0]:
-        return cached[1]
+    species' ``requires_ear_tag``). Empty when Master Data has no such list,
+    None when Master Data is not configured or not reachable."""
     try:
-        client = _client()
-        if not client.is_configured(client._settings()):
-            return None
-        values: dict[str, dict[str, Any]] = {}
-        for page in range(1, _ATTRIBUTE_MAX_PAGES + 1):
-            payload = await client._post(
-                "/catalogue/get_list_values",
-                payload={"list_code": list_code},
-                pagination={"current_page": page, "page_size": _ATTRIBUTE_PAGE_SIZE},
-            )
-            rows = (payload or {}).get("values") if isinstance(payload, dict) else payload
-            rows = rows if isinstance(rows, list) else []
-            for row in rows:
-                if not isinstance(row, dict) or not row.get("value_id"):
-                    continue
-                if str(row.get("status") or "ACTIVE").upper() != "ACTIVE":
-                    continue
-                values[row["value_id"]] = {
-                    "value_id": row["value_id"],
-                    "value_code": row.get("value_code"),
-                    "display": row.get("display"),
-                    "parent_code": row.get("parent_code") or None,
-                    "attributes": row.get("attributes") or {},
-                }
-            if len(rows) < _ATTRIBUTE_PAGE_SIZE:
-                break
+        rows = await _client().list_values(list_code)
     except Exception as exc:
         _logger.warning("Master Data list %s unavailable: %s", list_code, exc)
-        return cached[1] if cached else None
-    ttl = _ttl(client)
-    _catalogue_lists[list_code] = (now + (ttl if ttl > 0 else 300.0), values)
-    return values
+        return None
+    return {
+        row["value_id"]: {
+            "value_id": row["value_id"],
+            "value_code": row.get("value_code"),
+            "display": row.get("display"),
+            "parent_code": row.get("parent_code") or None,
+            "attributes": row.get("attributes") or {},
+        }
+        for row in rows
+    }
 
 
 async def value_attributes(list_code: str, value_id: str | None) -> dict[str, Any]:

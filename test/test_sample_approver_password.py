@@ -120,24 +120,24 @@ class SampleApproverPasswordTest(unittest.TestCase):
 class SampleApproverPasswordRenderTest(unittest.TestCase):
     def render(self, *flags):
         helm = os.environ.get("HELM", "helm")
-        out = subprocess.run([helm, "template", "r", str(CHART), "--show-only", "templates/sample-approver-password.yaml", *flags],
+        out = subprocess.run([helm, "template", "r", str(CHART), *flags],
                              capture_output=True, text=True)
         return out.returncode, out.stdout + out.stderr
 
-    def test_renders_the_hook_with_the_platform_password(self):
+    def test_default_install_does_not_render_sample_password_resources(self):
         if not (CHART / "charts").is_dir():
             self.skipTest("chart dependencies not built (helm dependency build)")
         code, out = self.render()
         self.assertEqual(code, 0, out)
-        self.assertIn("kind: Job", out)
-        self.assertIn('password: "pass"', out)
-        self.assertIn('{ name: USERS, value: "[\\"alex.carter\\",\\"nina.patel\\"]" }', out)
+        self.assertNotIn("r-sample-approver-password", out)
+        self.assertNotIn('password: "pass"', out)
 
-    def test_empty_password_renders_nothing(self):
+    def test_empty_password_keeps_sample_approvers_disabled(self):
         if not (CHART / "charts").is_dir():
             self.skipTest("chart dependencies not built (helm dependency build)")
-        code, out = self.render("--set", "registry.global.aweApproverUserPassword=")
-        self.assertNotIn("kind: Job", out)
+        code, out = self.render("--set", "sampleApproverPassword.enabled=true,sampleApproverPassword.users[0]=alex.carter")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("r-sample-approver-password", out)
 
 
 if __name__ == "__main__":

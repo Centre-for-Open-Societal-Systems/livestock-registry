@@ -27,8 +27,9 @@ class CentralChartTests(unittest.TestCase):
             "promotionReady":False,"environment":"dev"}
 
     def package(self, *, child_version="1.2.2-rc.625", name=None, gate=True):
-        info={"name":name or self.pin["name"],"version":self.pin["version"],"appVersion":self.pin["platformVersion"],
-            "dependencies":[{"name":"openg2p-registry","alias":"registry","repository":"https://openg2p.github.io/openg2p-helm","version":self.pin["platformVersion"]}]}
+        platform = self.pin.get("archivePlatformVersion") or self.pin["platformVersion"]
+        info={"name":name or self.pin["name"],"version":self.pin["version"],"appVersion":platform,
+            "dependencies":[{"name":"openg2p-registry","alias":"registry","repository":"https://openg2p.github.io/openg2p-helm","version":platform}]}
         files={"Chart.yaml":yaml.safe_dump(info),"charts/openg2p-registry/Chart.yaml":yaml.safe_dump({"name":"openg2p-registry","version":child_version})}
         if gate:files["templates/refactor-promotion-gate.yaml"]='{{- fail "develop-refactor is incomplete: acceptance required" -}}'
         with tarfile.open(self.path,"w:gz") as archive:
@@ -80,6 +81,14 @@ class CentralChartTests(unittest.TestCase):
         with patch.object(chart,'CENTRAL_CACHE',cache), patch.object(chart.urllib.request,'urlopen',side_effect=AssertionError('Deploy node must remain offline')):
             result=chart.fetch(self.pin,Path(self.temp.name)/'deploy')
             self.assertEqual(result.read_bytes(),self.path.read_bytes())
+
+    def test_archive_platform_override_checks_old_archive_without_allowing_deploy_fetch(self):
+        self.pin["platformVersion"] = "1.3.2"
+        self.pin["archivePlatformVersion"] = "1.2.2-rc.625"
+        self.package()
+        self.assertEqual(chart.verify(self.path, self.pin), self.pin)
+        with self.assertRaisesRegex(ValueError, "still on platform 1.2.2-rc.625"):
+            chart.fetch(self.pin, Path(self.temp.name) / "deploy")
 
     def test_corrupt_prefetched_archive_fails_without_network_fallback(self):
         self.package()
