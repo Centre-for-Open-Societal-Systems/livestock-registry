@@ -19,4 +19,5 @@ check() {
 }
 
 check "secret=[^[:space:]\"'&#]+" "${scope[@]}"
-check "(^|[[:space:]{,])[\"']?APPROVER_RESOLVER_SECRET[\"']?[[:space:]]*:[[:space:]]*[^[:space:]#]" "${scope[@]}"
+check "APPROVER_RESOLVER_SECRET|livestock-approver-resolver" \
+    ':(glob)helm/openg2p-livestock-registry/values.yaml'

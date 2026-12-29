@@ -100,11 +100,7 @@ registry:
       # column is unique, so two submissions in the same second can collide.
       REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:4}'
     envVarsFrom:
-      # Deploy provisions this Secret in the registry namespace.
-      APPROVER_RESOLVER_SECRET:
-        secretKeyRef:
-          name: livestock-approver-resolver
-          key: secret
+      # Deploy provisions these Secrets in the registry namespace.
       AUTH_CLIENT_SECRET:
         secretKeyRef:
           name: '{{ tpl .Values.global.authClientSecret $ }}'
