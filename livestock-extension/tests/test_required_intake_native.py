@@ -36,9 +36,11 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
-        from openg2p_fastapi_common.context import dbengine
+        from openg2p_fastapi_common.context import async_session_maker, dbengine
         self.previous_engine = dbengine.get()
         dbengine.set(self.fixture.engine)
+        # The platform keeps its session factory; without this it would still use the previous test's database.
+        async_session_maker.set(None)
         from openg2p_registry_core.models import (
             G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection,
             G2PRegisterDefinition, G2PRegisterSection)
@@ -81,8 +83,9 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
                 G2PIntakeFormUITabSection(tab_section_id="b2", tab_id="tab", section_id="animals", section_order=2)])
 
     async def asyncTearDown(self):
-        from openg2p_fastapi_common.context import dbengine
+        from openg2p_fastapi_common.context import async_session_maker, dbengine
         dbengine.set(self.previous_engine)
+        async_session_maker.set(None)
         await self.fixture.asyncTearDown()
 
     async def save(self, session, section_id, payload, submission_id=None):
@@ -137,8 +140,6 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
         from openg2p_registry_core.errors import G2PRegistryException
         from openg2p_registry_core.models import G2PIntakeFormSubmission
         animals = self.native.domain_models().G2PIntakeFormAnimal
-        from openg2p_fastapi_common.context import dbengine
-        self.assertIs(dbengine.get(), self.fixture.engine)
 
         with self.assertRaises(G2PRegistryException):
             await self.save_public("animals", [{"species": "CATTLE", "breed": "BORAN"}, {"species": "GOAT"}])
