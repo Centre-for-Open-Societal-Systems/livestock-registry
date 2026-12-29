@@ -141,17 +141,25 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
         from openg2p_registry_core.models import G2PIntakeFormSubmission
         animals = self.native.domain_models().G2PIntakeFormAnimal
 
-        with self.assertRaises(G2PRegistryException):
-            await self.save_public("animals", [{"species": "CATTLE", "breed": "BORAN"}, {"species": "GOAT"}])
+        with self.assertRaises(G2PRegistryException) as refused:
+            await self.save_public("survey", [{"supervisor_name": "Almaz"}])
+        self.assertIn("Survey personnel: fill in Surveyor Name.", refused.exception.message)
         async with self.fixture.sessions() as session:
             self.assertEqual(await session.scalar(select(func.count()).select_from(G2PIntakeFormSubmission)), 0)
-            self.assertEqual(await session.scalar(select(func.count()).select_from(animals)), 0)
 
         submission_id = await self.save_public("survey", [{"surveyor_name": "Abebe"}])
+        with self.assertRaises(G2PRegistryException) as refused:
+            await self.save_public("animals", [{"species": "CATTLE", "breed": "BORAN"}, {"species": "GOAT"}],
+                                   submission_id)
+        self.assertEqual(refused.exception.message, "Livestock details, row 2: fill in Breed.")
+        async with self.fixture.sessions() as session:
+            self.assertEqual(await session.scalar(select(func.count()).select_from(animals)), 0)
+
         await self.save_public("animals", [{"species": "CATTLE", "breed": "BORAN"}], submission_id)
-        with self.assertRaises(G2PRegistryException):
+        with self.assertRaises(G2PRegistryException) as refused:
             await self.save_public("animals", [{"species": "GOAT", "breed": "ARSI"}, {"species": "SHEEP"}],
                                    submission_id)
+        self.assertEqual(refused.exception.message, "Livestock details, row 2: fill in Breed.")
         async with self.fixture.sessions() as session:
             rows = (await session.execute(select(animals.species, animals.breed).where(
                 animals.submission_id == submission_id))).all()
