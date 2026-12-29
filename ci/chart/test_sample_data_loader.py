@@ -88,7 +88,7 @@ class SampleDataLoader(unittest.TestCase):
         self.assertEqual(env["INTAKE_SEED_SUBMIT_USER"]["value"], "alex.carter")
         self.assertEqual(env["INTAKE_SEED_APPROVER_1"]["value"], "alex.carter")
         self.assertEqual(env["INTAKE_SEED_APPROVER_2"]["value"], "nina.patel")
-        self.assertEqual(env["INTAKE_SEED_VERIFY_TLS"]["value"], "false")
+        self.assertNotIn("INTAKE_SEED_VERIFY_TLS", env)  # unset: the loader checks certificates
         self.assertEqual(env["INTAKE_SEED_PASSWORD"]["valueFrom"]["secretKeyRef"]["name"],
                          "livestock-sample-data-loader-password")
         self.assertNotIn("render-only", str(container))

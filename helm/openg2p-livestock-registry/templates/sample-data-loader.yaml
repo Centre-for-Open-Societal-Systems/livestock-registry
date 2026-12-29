@@ -81,8 +81,6 @@ spec:
               value: {{ $intake.approver1 | default "alex.carter" | quote }}
             - name: INTAKE_SEED_APPROVER_2
               value: {{ $intake.approver2 | default "nina.patel" | quote }}
-            - name: INTAKE_SEED_VERIFY_TLS
-              value: "false"
             {{- range $name, $value := $env }}
             {{- if hasPrefix "REGISTRY_FARMER_REFERENCE_" $name }}
             - name: {{ $name }}
