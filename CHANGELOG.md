@@ -12,6 +12,8 @@ the git log and the pull requests.
   pinned to `228300d` (its PR #120; was `7c216d4`).
 - A partner (DCI) search for a livestock holding linked to a farmer failed with `SYS-ERR-001`: the response
   template now reads the parent farmer, which the platform attaches as one object, not a list.
+- The Animals page left a failed read of its filter lists or holding numbers unhandled (an "Uncaught (in promise)"
+  error in the browser console when offline); the reads are now caught and tried again on the next page load.
 
 ### Removed
 
