@@ -36,6 +36,11 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
+        from openg2p_fastapi_common.context import async_session_maker, dbengine
+        self.previous_engine = dbengine.get()
+        dbengine.set(self.fixture.engine)
+        # The platform keeps its session factory; without this it would still use the previous test's database.
+        async_session_maker.set(None)
         from openg2p_registry_core.models import (
             G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection,
             G2PRegisterDefinition, G2PRegisterSection)
@@ -78,6 +83,9 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
                 G2PIntakeFormUITabSection(tab_section_id="b2", tab_id="tab", section_id="animals", section_order=2)])
 
     async def asyncTearDown(self):
+        from openg2p_fastapi_common.context import async_session_maker, dbengine
+        dbengine.set(self.previous_engine)
+        async_session_maker.set(None)
         await self.fixture.asyncTearDown()
 
     async def save(self, session, section_id, payload, submission_id=None):
@@ -86,6 +94,13 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
             submission_id=submission_id, section_id=section_id, section_payload=payload,
             section_register_id=register, form_id="form", register_id=LIVESTOCK, created_by="tester",
             session=session)
+        return submission.submission_id
+
+    async def save_public(self, section_id, payload, submission_id=None):
+        register = LIVESTOCK if section_id == "survey" else ANIMAL
+        submission = await self.service.save_intake_form_submission(
+            submission_id=submission_id, section_id=section_id, section_payload=payload,
+            section_register_id=register, form_id="form", register_id=LIVESTOCK, created_by="tester")
         return submission.submission_id
 
     async def test_the_registered_service_carries_the_mixin(self):
@@ -120,6 +135,35 @@ class RequiredIntakeNativeTests(unittest.IsolatedAsyncioTestCase):
                                 submission_id)
             self.assertEqual(refused.exception.message, "Livestock details, row 2: fill in Breed.")
             await self.save(session, "animals", [{"species": "CATTLE", "breed": "BORAN"}], submission_id)
+
+    async def test_refused_table_saves_leave_no_partial_rows(self):
+        from openg2p_registry_core.errors import G2PRegistryException
+        from openg2p_registry_core.models import G2PIntakeFormSubmission
+        animals = self.native.domain_models().G2PIntakeFormAnimal
+
+        with self.assertRaises(G2PRegistryException) as refused:
+            await self.save_public("survey", [{"supervisor_name": "Almaz"}])
+        self.assertIn("Survey personnel: fill in Surveyor Name.", refused.exception.message)
+        async with self.fixture.sessions() as session:
+            self.assertEqual(await session.scalar(select(func.count()).select_from(G2PIntakeFormSubmission)), 0)
+
+        submission_id = await self.save_public("survey", [{"surveyor_name": "Abebe"}])
+        with self.assertRaises(G2PRegistryException) as refused:
+            await self.save_public("animals", [{"species": "CATTLE", "breed": "BORAN"}, {"species": "GOAT"}],
+                                   submission_id)
+        self.assertEqual(refused.exception.message, "Livestock details, row 2: fill in Breed.")
+        async with self.fixture.sessions() as session:
+            self.assertEqual(await session.scalar(select(func.count()).select_from(animals)), 0)
+
+        await self.save_public("animals", [{"species": "CATTLE", "breed": "BORAN"}], submission_id)
+        with self.assertRaises(G2PRegistryException) as refused:
+            await self.save_public("animals", [{"species": "GOAT", "breed": "ARSI"}, {"species": "SHEEP"}],
+                                   submission_id)
+        self.assertEqual(refused.exception.message, "Livestock details, row 2: fill in Breed.")
+        async with self.fixture.sessions() as session:
+            rows = (await session.execute(select(animals.species, animals.breed).where(
+                animals.submission_id == submission_id))).all()
+        self.assertEqual(rows, [("CATTLE", "BORAN")])
 
     async def _worker_finalize(self, session, submission_id):
         # The Farmer Registry check is replaced by a mock so the tests can see whether it was asked.
