@@ -6,7 +6,6 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 from sqlalchemy import select
 
 from .local_date import local_today
-from .plain_text import name_part
 
 from .domain_validation_utils import (
     field_label,
@@ -109,7 +108,7 @@ class G2PRegisterDomainServiceVaccination(EventIntakeCheckMixin, EarTagExistsMix
 
         Looks up the APPROVED Vaccine Schedule register, not intake drafts —
         that's the operational, administrator-tuned schedule the overdue
-        sweep (vaccination_status_service.py) and reminder task already
+        sweep (vaccination_status_service.py) already
         trust. Without an approved row the vaccine's interval_days attribute
         in Master Data is the default. Neither leaves next_due_date untouched
         rather than blocking the save — a vaccination is still valid without one.
@@ -284,7 +283,7 @@ class G2PRegisterDomainServiceVaccination(EventIntakeCheckMixin, EarTagExistsMix
         if extra:
             record_name.extend(str(item).strip() for item in extra if str(item).strip())
         record_name.extend(
-            name_part(key, payload.get(key))
+            str(payload.get(key)).strip()
             for key in keys
             if str(payload.get(key) or "").strip()
         )

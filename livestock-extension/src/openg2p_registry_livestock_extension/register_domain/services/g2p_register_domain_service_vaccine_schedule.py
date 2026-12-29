@@ -2,7 +2,6 @@ import logging
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 
-from .plain_text import name_part
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -40,7 +39,7 @@ class G2PRegisterDomainServiceVaccineSchedule(G2PRegisterDomainService):
         if extra:
             record_name.extend(str(item).strip() for item in extra if str(item).strip())
         record_name.extend(
-            name_part(key, payload.get(key))
+            str(payload.get(key)).strip()
             for key in keys
             if str(payload.get(key) or "").strip()
         )
