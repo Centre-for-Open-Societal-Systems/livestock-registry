@@ -1,9 +1,12 @@
 """The post-save domain checks through the registered intake service and real intake tables."""
 import importlib
+import json
 import os
 import unittest
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+from jinja2 import Environment
 from sqlalchemy import func, select
 
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_livestock_extension")
@@ -152,6 +155,29 @@ class IntakeUpsertHookNativeTests(unittest.IsolatedAsyncioTestCase):
                 models.G2PIntakeFormLivestock.submission_id == submission_id))).scalar_one()
             self.assertIsNone(row.latitude)
             self.assertIsNone(row.longitude)
+
+    async def test_rendered_partner_coordinates_save_through_intake_service(self):
+        models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
+        template_path = Path(__file__).resolve().parents[1] / "src/openg2p_registry_livestock_extension/templates/dci_to_openg2p_livestock.json.j2"
+        template = Environment().from_string(template_path.read_text(encoding="utf-8"))
+        cases = [({}, None), ({"latitude": None, "longitude": None}, None),
+                 ({"latitude": 9.01, "longitude": 38.74}, (9.01, 38.74)),
+                 ({"latitude": "9.01", "longitude": "38.74"}, (9.01, 38.74)),
+                 ({"latitude": 0, "longitude": 0}, (0, 0))]
+        for geo, expected in cases:
+            expanded = {"livestock_details": {"farmer_info": {"farmer_id": "FR-0123456789"},
+                                               "place": {"geo": geo}}}
+            rendered = json.loads(template.render(expanded=expanded))["ls_livestock_location"]
+            async with self.fixture.sessions.begin() as session:
+                submission_id = await self.save(session, "survey", [{"surveyor_name": "Abebe"}])
+                await self.save(session, "location", rendered, submission_id)
+                row = (await session.execute(select(models.G2PIntakeFormLivestock).where(
+                    models.G2PIntakeFormLivestock.submission_id == submission_id))).scalar_one()
+                if expected is None:
+                    self.assertIsNone(row.latitude)
+                    self.assertIsNone(row.longitude)
+                else:
+                    self.assertEqual((row.latitude, row.longitude), expected)
 
     async def test_a_worker_transaction_sees_its_own_unsaved_animal(self):
         # The ingest worker saves every section in one transaction and commits

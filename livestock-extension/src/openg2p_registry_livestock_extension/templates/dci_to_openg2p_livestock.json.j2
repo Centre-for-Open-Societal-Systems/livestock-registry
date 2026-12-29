@@ -27,6 +27,12 @@
 {% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
 {% set farmer_id_check = (farmer_code or '') | string | trim | upper %}
 {% if farmer_id_check and not (farmer_id_check.startswith('FR-') and farmer_id_check[3:].isdigit() and farmer_id_check.isascii() and farmer_id_check | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
+{#- A number of the message as a JSON number, or null when it is missing or not a number: the columns refuse empty text. -#}
+{%- macro number(value) -%}
+{%- set raw = (value if value is not none and value is not boolean else '') | string | trim -%}
+{%- set digits = (raw[1:] if raw[:1] in ['+', '-'] else raw).replace('.', '', 1) -%}
+{{- (raw | float) if digits.isdigit() and digits.isascii() else 'null' -}}
+{%- endmacro -%}
 {#- A value of the message as a JSON string, whatever characters it holds. -#}
 {% macro text(value) %}{{ (value if value is not none else "") | string | tojson }}{% endmacro %}
 {% set fayda_id = farmer.get('fayda_id') or farmer.get('fayda_fin') or farmer.get('fayda_fan_id') or farmer_identifier.get('identifier_value', '') %}
@@ -58,8 +64,8 @@
   "ls_livestock_location": [
     {
       "locality": {{ text(place.get('name', '')) }},
-      "latitude": {{ text(geo.get('latitude', '')) }},
-      "longitude": {{ text(geo.get('longitude', '')) }}
+      "latitude": {{ number(geo.get('latitude')) }},
+      "longitude": {{ number(geo.get('longitude')) }}
     }
   ],
   "ls_animal_details": [
@@ -76,7 +82,7 @@
       "breed": {{ text((animal.get('breed', '') or '') | upper | replace(' ', '_')) }},
       "gender": {{ text(sex) }},
       "date_of_birth": {{ text((animal.get('birth_date', '') or '').split('T')[0]) }},
-      "weight": {{ text(animal.get('weight', '')) }},
+      "weight": {{ number(animal.get('weight')) }},
       "health_status": {{ text(health) }},
       "vaccination_status": {{ text((animal.get('vaccination_status', '') or 'NONE') | upper | replace(' ', '_') | replace('-', '_')) }},
       "registration_date": {{ text((animal.get('registration_date', '') or '').split('T')[0]) }}
