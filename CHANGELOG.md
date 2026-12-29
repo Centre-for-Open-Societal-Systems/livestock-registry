@@ -50,6 +50,8 @@ the git log and the pull requests.
 
 ### Changed
 
+- openg2p-data is pinned to `23d39a0` (its PR #125; was `7c216d4`), the same sample pack as the Farmer Registry. The
+  livestock samples themselves are the same.
 - The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `22bdfd8`).
 - `scripts/bump-rp-version.sh` moves every copy of the platform version (the pipelines, `ci/refactor` and the
   Dockerfiles), not only the Dockerfiles and the `Jenkinsfile` (#265).
