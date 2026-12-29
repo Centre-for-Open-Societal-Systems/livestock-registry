@@ -1,17 +1,17 @@
 {
   "registry": {
-    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/eb6908dd453d5e266237f2c12a309edbbdc9760f/repository/staging/",
+    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/d54733a4e9050ba3c0cab50b65e348b713bfad11/repository/staging/",
     "name": "openg2p-livestock-registry",
-    "version": "1.0.0-rc.484",
-    "sha256": "b27aa4f8d5f412f43bc7bf5e5c5dd0198f8ab8ddca8f5bdd56e2f5cb780c2f37",
-    "sourceCommit": "6c3a0bddbb99701ef143cf3e57fb3630e7b7146c",
-    "promotedFrom": "0.0.0-develop.468",
-    "platformVersion": "1.2.2-rc.614",
+    "version": "1.0.5-rc.1",
+    "sha256": "ab261015dc3372c6ed0e5101cda73758d500ebd10f8c8ac75951a4aabab3306a",
+    "sourceCommit": "f2c79c18d3d5c99f3bebc6aefcb788b9bf2a3de1",
+    "promotedFrom": "1.0.5-staging.18",
+    "platformVersion": "1.2.2-rc.625",
     "promotionReady": true,
     "environment": "prod",
     "namespace": "live",
     "release": "livestock-registry",
-    "upgradeFrom": [],
+    "upgradeFrom": ["1.0.0-rc.484"],
     "cluster": {
       "kubeconfigCredential": "prod-livestock-kubeconfig",
       "apiServers": ["https://rancher.ati.gov.et/k8s/clusters/c-m-jxz2kvq4"]
