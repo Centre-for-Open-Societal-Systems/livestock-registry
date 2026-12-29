@@ -124,7 +124,7 @@ class G2PRegisterDomainServiceVaccination(EventIntakeCheckMixin, EarTagExistsMix
 
         Looks up the APPROVED Vaccine Schedule register, not intake drafts —
         that's the operational, administrator-tuned schedule the overdue
-        sweep (vaccination_status_service.py) and reminder task already
+        sweep (vaccination_status_service.py) already
         trust. Without an approved row the vaccine's interval_days attribute
         in Master Data is the default. Neither leaves next_due_date untouched
         rather than blocking the save — a vaccination is still valid without one.

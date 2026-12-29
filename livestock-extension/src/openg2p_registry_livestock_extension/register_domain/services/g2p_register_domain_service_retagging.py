@@ -7,8 +7,8 @@ that change request is approved; then post_approve:
 
   1. moves the animal to the new tag (same animal row, same internal id), and
   2. moves every event line of that animal (health, vaccination, vital,
-     breeding) to the new tag, so the overdue sweep, reminders, duplicate
-     checks and outbreak alert — which all look animals up by ear tag —
+     breeding) to the new tag, so the overdue sweep and duplicate
+     checks — which all look animals up by ear tag —
      keep following it,
 
 while the retagging row itself stays as the permanent old -> new link, with

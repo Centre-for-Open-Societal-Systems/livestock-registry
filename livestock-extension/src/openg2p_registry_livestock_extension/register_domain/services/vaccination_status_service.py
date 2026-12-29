@@ -1,26 +1,20 @@
 """Vaccination Status from the animal's vaccination records: NONE with no
 vaccination on file, OVERDUE once the most recent vaccination's
 next_due_date has passed, UP_TO_DATE otherwise. sync_animal_vaccination_status
-sets it when a vaccination is logged or a new animal is approved; the daily
+sets it when a vaccination is logged or a new animal is approved; the hourly
 sweep below flips animals to OVERDUE as time passes their due date.
 
 Mirrors gen1's `g2p.livestock.vaccination._cron_flag_overdue_vaccinations()`
 (g2p_livestock_registry/models/livestock_event.py). UP_TO_DATE is set the
 moment a Vaccination is logged (see
 g2p_register_domain_service_vaccination.py's post_approve/post_ingest); this
-sweep is the other half — the daily check that notices time has passed the
-due date and flips the animal's status forward. Unlike the email reminders
-(vaccination_reminder_service.py), this changes the animal's own record, not
-just a notification, so it needs no dedup/tracking table of its own — a
-NOT-yet-OVERDUE animal past its due date is, by definition, something this
-sweep should always correct, every run, until a fresh vaccination is logged
-(post_approve/post_ingest resets it to UP_TO_DATE again).
+sweep is the other half: it notices that time has passed the due date and
+flips the animal's status. It needs no tracking table of its own: a
+not-yet-OVERDUE animal past its due date is always corrected, every run,
+until a fresh vaccination is logged.
 
-Plain, engine-parameterized function for the same reason the other reminder
-services are — callable from the scheduled celery-beat task
-(vaccination_reminder_beat_producer.py, which already runs the vaccination
-email reminders daily — this sweep piggybacks on that same task rather than
-adding a whole new core-patch/schedule entry) and callable directly for a
+Plain, engine-parameterized function: run hourly by
+`vaccination_overdue_sweep` (tasks/__init__.py) and callable directly for a
 same-day test.
 """
 
@@ -32,7 +26,7 @@ from sqlalchemy.engine import Engine
 
 from .local_date import local_today
 
-_logger = logging.getLogger("g2p-reminder-alerts")
+_logger = logging.getLogger("g2p-vaccination-status")
 
 UP_TO_DATE = "UP_TO_DATE"
 OVERDUE = "OVERDUE"
