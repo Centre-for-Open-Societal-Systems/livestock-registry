@@ -67,7 +67,7 @@ it and the Jenkins `admin` user approves each run.
 [`ci/deploy/oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) pins:
 
 - the chart: an rc of oan-helm's **staging channel** (`<version>-staging.<n>`, or the earlier `<version>-rc.<n>` line
-  ATI was first installed with), so production runs only what UAT ran, from `repository/staging/` at a full commit,
+  ATI was first installed with), so production runs only what UAT ran, from `repository/main/` (older release candidates `repository/staging/`) at a full commit,
   with its SHA-256, source commit and platform version;
 - the values: ATI's `environments/ati` files at one oan-helm commit, each with its SHA-256, and `hosts-check.sh`
   from the same commit. A change in oan-helm reaches production only through a new pin;
