@@ -63,3 +63,14 @@ def test_child_registers_are_read_under_their_snake_case_mnemonic():
         assert len(response[section]) == 1, section
         empty = sorted(field for field, value in response[section][0].items() if value in ("", 0, False, None))
         assert not empty, (section, empty)
+
+
+def test_a_holding_with_a_parent_farmer_sends_that_farmer():
+    # The parent is attached as one object, not a list like the child registers.
+    farmer = {"farmer_id": "F-1", "first_name": "Abebe", "last_name": "Bekele", "mobile_number": "911111111"}
+    holding = row("Livestock") | {"farmer_id": "F-1", "farmer": farmer}
+    response = json.loads(Environment().from_string(TEMPLATE.read_text(encoding="utf-8")).render(expanded=holding))
+    farmer_info = response["livestock_details"]["farmer_info"]
+    assert farmer_info["phone_number"] == "911111111"
+    name = farmer_info["demographic_info"]["name"]
+    assert (name["given_name"], name["surname"]) == ("Abebe", "Bekele")

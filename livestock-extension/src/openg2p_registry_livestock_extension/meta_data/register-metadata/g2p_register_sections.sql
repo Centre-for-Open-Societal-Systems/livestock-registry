@@ -196,7 +196,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            }
           ],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_date_of_birth_min"
+          "minDateMessage": "validation_date_of_birth_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -282,7 +284,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "registration_date",
          "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-default": "today",
-         "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_registration_date_min"},
+         "widget-data-options": {"minDate": "1900-01-01", "minDateField": "date_of_birth", "minDateMessage": "validation_registration_date_after_birth", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
          "widget-data-placeholder": "DD/MM/YYYY"
         },
         {
@@ -319,122 +321,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
  "section-id": "livestock_animal_details_section_01",
  "section-title": "Livestock details",
  "section-editable": true
-}',FALSE,FALSE,FALSE,FALSE),
-('997676d3-7008-59f9-b23e-613ad79bbb08','livestock_audit_log_details_section_01','6a3699f0-4b17-5d0d-b8b3-4822bfdab7aa',FALSE,'ls_audit_log_details','Audit log details',FALSE,0,TRUE,10,'{
- "panels": [
-  {
-   "panels": [
-    {
-     "widgets": [
-      {
-       "widget": "dialog-table",
-       "widget-id": "ls_audit_log_details_table",
-       "widget-type": "dialog-table",
-       "widget-label": "Audit log details",
-       "widget-readonly": true,
-       "widget-data-path": "6a3699f0-4b17-5d0d-b8b3-4822bfdab7aa.records",
-       "widget-data-columns": [
-        {
-         "widget": "text",
-         "column-key": "res_model",
-         "widget-type": "input",
-         "widget-label": "Record type",
-         "widget-readonly": true,
-         "widget-data-path": "res_model"
-        },
-        {
-         "widget": "text",
-         "column-key": "animal_id",
-         "widget-type": "input",
-         "widget-label": "Animal ID",
-         "widget-readonly": true,
-         "widget-data-path": "animal_id"
-        },
-        {
-         "widget": "select",
-         "column-key": "action_type",
-         "widget-type": "input",
-         "widget-label": "Action",
-         "widget-readonly": true,
-         "widget-data-path": "action_type",
-         "widget-data-source": {
-          "type": "static",
-          "options": [
-           {"label": "Create", "value": "CREATE"},
-           {"label": "Update", "value": "UPDATE"},
-           {"label": "Delete", "value": "DELETE"},
-           {"label": "Import", "value": "IMPORT"},
-           {"label": "Sync", "value": "SYNC"}
-          ]
-         }
-        },
-        {
-         "widget": "text",
-         "column-key": "user_name",
-         "widget-type": "input",
-         "widget-label": "User",
-         "widget-readonly": true,
-         "widget-data-path": "user_name"
-        },
-        {
-         "widget": "text",
-         "column-key": "user_role",
-         "widget-type": "input",
-         "widget-label": "User role",
-         "widget-readonly": true,
-         "widget-data-path": "user_role"
-        },
-        {
-         "widget": "text",
-         "column-key": "changes",
-         "widget-type": "input",
-         "widget-label": "Changes",
-         "widget-readonly": true,
-         "widget-data-path": "changes"
-        },
-        {
-         "widget": "datetime",
-         "column-key": "event_timestamp",
-         "widget-type": "input",
-         "widget-label": "Timestamp",
-         "widget-readonly": true,
-         "widget-data-path": "event_timestamp",
-         "widget-data-format": {"inputMethod": "text", "dateTimeFormat": "DD/MM/YYYY HH:mm:ss"}
-        },
-        {
-         "widget": "text",
-         "column-key": "ip_address",
-         "widget-type": "input",
-         "widget-label": "IP address",
-         "widget-readonly": true,
-         "widget-data-path": "ip_address"
-        },
-        {
-         "widget": "text",
-         "column-key": "session_id",
-         "widget-type": "input",
-         "widget-label": "Session ID",
-         "widget-readonly": true,
-         "widget-data-path": "session_id"
-        }
-       ],
-       "widget-data-operations": {"add": false, "edit": false, "remove": false},
-       "widget-data-dialog-title-add": "Add audit log details",
-       "widget-data-dialog-title-edit": "Edit audit log details"
-      }
-     ],
-     "panel-id": "vertical_panel_ls_audit_log_details_1",
-     "panel-orientation": "vertical"
-    }
-   ],
-   "panel-id": "horizontal_panel_ls_audit_log_details",
-   "panel-orientation": "horizontal"
-  }
- ],
- "section-id": "livestock_audit_log_details_section_01",
- "section-title": "Audit log details",
- "section-editable": false,
- "section-hide-edit-button": true
 }',FALSE,FALSE,FALSE,FALSE),
 ('997676d3-7008-59f9-b23e-613ad79bbb08','livestock_breeding_details_section_01','192c08b0-5403-5167-968a-2676d4af2879',FALSE,'ls_breeding_details','Breeding details',FALSE,0,TRUE,10,'{
  "panels": [
@@ -529,7 +415,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "operator": "notEmpty"}}],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_breeding_date_min"
+          "minDateMessage": "validation_breeding_date_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -623,7 +511,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-placeholder": "DD/MM/YYYY"
         },
         {
-         "widget": "radio",
+         "widget": "select",
          "column-key": "pregnancy_confirmed",
          "widget-type": "input",
          "widget-label": "Pregnancy confirmed",
@@ -648,7 +536,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "pregnancy_confirmed", "value": true, "operator": "equals"}}],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_pregnancy_confirmation_date_min"
+          "minDateField": "breeding_date",
+          "minDateMessage": "validation_pregnancy_confirmation_after_breeding",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -862,7 +753,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            {"action": "require", "condition": {"field": "event_type", "value": "RECOVERY", "operator": "notEquals"}}
           ],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_date_onset_min"
+          "minDateMessage": "validation_date_onset_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -880,16 +773,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            {"action": "require", "condition": {"field": "event_type", "value": "RECOVERY", "operator": "equals"}}
           ],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_date_resolution_min"
-         },
-         "widget-data-validation": {
-          "notBeforeField": "date_onset",
-          "notBeforeFieldMessage": "Date of resolution cannot be before date of onset"
+          "minDateField": "date_onset",
+          "minDateMessage": "validation_date_resolution_after_onset",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
         {
-         "widget": "radio",
+         "widget": "select",
          "column-key": "is_notifiable",
          "widget-type": "input",
          "widget-label": "Notifiable disease",
@@ -1264,7 +1156,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": true,
          "widget-data-path": "retag_date",
          "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
-         "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_retag_date_min"},
+         "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_retag_date_min", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
          "widget-data-placeholder": "DD/MM/YYYY"
         },
         {
@@ -1479,7 +1371,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {
           "actions": [{"action": "require", "condition": {"field": "vaccination_date", "operator": "empty"}}],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_vaccination_date_min"
+          "minDateMessage": "validation_vaccination_date_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -1604,7 +1498,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-validation": {"min": 1}
         },
         {
-         "widget": "radio",
+         "widget": "select",
          "column-key": "is_active",
          "widget-type": "input",
          "widget-label": "Active",
@@ -1740,7 +1634,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            {"action": "require", "condition": {"field": "event_type", "operator": "notEmpty"}}
           ],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_event_date_min"
+          "minDateMessage": "validation_event_date_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -1825,7 +1721,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "value": "DISEASE", "operator": "equals"}}],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_date_onset_min"
+          "minDateMessage": "validation_date_onset_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -1840,11 +1738,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "value": "DISEASE", "operator": "equals"}}],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_date_resolution_min"
-         },
-         "widget-data-validation": {
-          "notBeforeField": "date_onset",
-          "notBeforeFieldMessage": "Date of resolution cannot be before date of onset"
+          "minDateField": "date_onset",
+          "minDateMessage": "validation_date_resolution_after_onset",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -1875,7 +1772,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         },
         {
-         "widget": "radio",
+         "widget": "select",
          "column-key": "is_notifiable",
          "widget-type": "input",
          "widget-label": "Notifiable disease",
@@ -2107,6 +2004,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
     {
      "widgets": [
       {
+       "widget": "display",
+       "widget-id": "farmer_name",
+       "widget-type": "display",
+       "widget-label": "Farmer name",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.farmer_name"
+      },
+      {
        "widget": "text",
        "widget-id": "first_name",
        "widget-type": "input",
@@ -2178,7 +2084,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.date_of_birth",
        "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
-       "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_date_of_birth_min"},
+       "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_date_of_birth_min", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
        "widget-data-placeholder": "DD/MM/YYYY"
       },
       {
@@ -2200,8 +2106,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.registration_date",
        "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
-       "widget-data-default": "today",
-       "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_registration_date_min"},
+       "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_registration_date_min", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
        "widget-data-placeholder": "DD/MM/YYYY"
       }
      ],
@@ -2269,12 +2174,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "997676d3-7008-59f9-b23e-613ad79bbb08.records",
        "widget-data-columns": [
         {
-         "widget": "text",
+         "widget": "parent-lookup",
          "column-key": "functional_record_id",
          "widget-type": "input",
          "widget-label": "Record number",
          "widget-readonly": true,
-         "widget-data-path": "functional_record_id"
+         "widget-data-path": "functional_record_id",
+         "oan-record-register": "livestock",
+         "oan-record-rows": "997676d3-7008-59f9-b23e-613ad79bbb08.records"
         },
         {
          "widget": "date",

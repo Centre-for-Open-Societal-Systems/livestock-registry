@@ -759,11 +759,6 @@
       "reason": "No custom bulk or direct database import"
     },
     {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/services/approval_pending_reminder_service.py",
-      "decision": "ported",
-      "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
       "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/services/approver_resolver_service.py",
       "decision": "retired",
       "reason": "Use IAM functional eligibility intersected with geographic data policies"
@@ -854,21 +849,6 @@
       "reason": "Use IAM functional eligibility intersected with geographic data policies"
     },
     {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/services/outbreak_alert_service.py",
-      "decision": "ported",
-      "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/services/reminder_alert_utils.py",
-      "decision": "ported",
-      "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/services/vaccination_reminder_service.py",
-      "decision": "ported",
-      "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
       "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/services/vaccination_status_service.py",
       "decision": "ported",
       "reason": "Preserve domain contract; compatibility acceptance pending"
@@ -884,27 +864,7 @@
       "reason": "Preserve domain contract; compatibility acceptance pending"
     },
     {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/tasks/approval_pending_reminder_beat_producer.py",
-      "decision": "ported",
-      "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
       "source": "livestock-extension/src/openg2p_registry_livestock_extension/tasks/audit_log_retention_beat_producer.py",
-      "decision": "ported",
-      "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/tasks/calving_reminder_beat_producer.py",
-      "decision": "ported",
-      "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/tasks/outbreak_alert_beat_producer.py",
-      "decision": "ported",
-      "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/tasks/vaccination_reminder_beat_producer.py",
       "decision": "ported",
       "reason": "Preserve domain contract; compatibility acceptance pending"
     },

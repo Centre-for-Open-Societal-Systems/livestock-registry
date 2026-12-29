@@ -51,7 +51,7 @@ def test_registry_bindings_join_the_awe_policies():
     rules = {(key, order) for values in rows(awe, "approver_rule")
              for key, order in re.findall(r"\('[0-9a-f-]+','([^']+)',(\d+),'\{", values)}
     bound = bindings()
-    assert len(registers) == 10 and len(forms) >= 1 and len(bound) >= 3
+    assert len(registers) == 9 and len(forms) >= 1 and len(bound) >= 3
     assert len(policies) == 5 and stages and rules
 
     problems = []

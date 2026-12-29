@@ -7,7 +7,6 @@ from sqlalchemy import select
 from .disease_codes import disease_codes, normalize_disease_type, search_word
 from .local_date import local_today
 from .plain_text import name_part
-from .audit_snapshot import AuditSnapshotMixin
 
 from .domain_validation_utils import (
     field_label,
@@ -55,7 +54,7 @@ _HEALTH_STATUS_BY_EVENT_TYPE = {
     "RECOVERY": "HEALTHY",
 }
 
-class G2PRegisterDomainServiceHealthEvent(EventIntakeCheckMixin, EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceHealthEvent(EventIntakeCheckMixin, EarTagExistsMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields

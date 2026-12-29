@@ -9,8 +9,8 @@ from openg2p_registry_core.app import Initializer as CoreInitializer
 from .register_domain import models, services
 from .awe_proxy import install as install_scoped_awe_tasks, install_intake_services
 
-MODEL_NAMES = ['G2PRegisterFarmer', 'G2PRegisterHistoryFarmer', 'G2PIntakeFormFarmer', 'G2PRegisterLivestock', 'G2PRegisterHistoryLivestock', 'G2PIntakeFormLivestock', 'G2PRegisterAnimal', 'G2PRegisterHistoryAnimal', 'G2PIntakeFormAnimal', 'G2PRegisterHealthEvent', 'G2PRegisterHistoryHealthEvent', 'G2PIntakeFormHealthEvent', 'G2PRegisterVaccination', 'G2PRegisterHistoryVaccination', 'G2PIntakeFormVaccination', 'G2PRegisterVitalEvent', 'G2PRegisterHistoryVitalEvent', 'G2PIntakeFormVitalEvent', 'G2PRegisterBreeding', 'G2PRegisterHistoryBreeding', 'G2PIntakeFormBreeding', 'G2PRegisterRetagging', 'G2PRegisterHistoryRetagging', 'G2PIntakeFormRetagging', 'G2PRegisterVaccineSchedule', 'G2PRegisterHistoryVaccineSchedule', 'G2PIntakeFormVaccineSchedule', 'G2PRegisterAuditLog', 'G2PRegisterHistoryAuditLog', 'G2PIntakeFormAuditLog']
-SERVICE_NAMES = ['G2PRegisterDomainServiceAnimal', 'G2PRegisterDomainServiceAuditLog', 'G2PRegisterDomainServiceBreeding', 'G2PRegisterDomainServiceFarmer', 'G2PRegisterDomainServiceHealthEvent', 'G2PRegisterDomainServiceLivestock', 'G2PRegisterDomainServiceRetagging', 'G2PRegisterDomainServiceVaccination', 'G2PRegisterDomainServiceVaccineSchedule', 'G2PRegisterDomainServiceVitalEvent']
+MODEL_NAMES = ['G2PRegisterFarmer', 'G2PRegisterHistoryFarmer', 'G2PIntakeFormFarmer', 'G2PRegisterLivestock', 'G2PRegisterHistoryLivestock', 'G2PIntakeFormLivestock', 'G2PRegisterAnimal', 'G2PRegisterHistoryAnimal', 'G2PIntakeFormAnimal', 'G2PRegisterHealthEvent', 'G2PRegisterHistoryHealthEvent', 'G2PIntakeFormHealthEvent', 'G2PRegisterVaccination', 'G2PRegisterHistoryVaccination', 'G2PIntakeFormVaccination', 'G2PRegisterVitalEvent', 'G2PRegisterHistoryVitalEvent', 'G2PIntakeFormVitalEvent', 'G2PRegisterBreeding', 'G2PRegisterHistoryBreeding', 'G2PIntakeFormBreeding', 'G2PRegisterRetagging', 'G2PRegisterHistoryRetagging', 'G2PIntakeFormRetagging', 'G2PRegisterVaccineSchedule', 'G2PRegisterHistoryVaccineSchedule', 'G2PIntakeFormVaccineSchedule']
+SERVICE_NAMES = ['G2PRegisterDomainServiceAnimal', 'G2PRegisterDomainServiceBreeding', 'G2PRegisterDomainServiceFarmer', 'G2PRegisterDomainServiceHealthEvent', 'G2PRegisterDomainServiceLivestock', 'G2PRegisterDomainServiceRetagging', 'G2PRegisterDomainServiceVaccination', 'G2PRegisterDomainServiceVaccineSchedule', 'G2PRegisterDomainServiceVitalEvent']
 
 
 class Initializer(BaseInitializer):
@@ -27,17 +27,12 @@ class Initializer(BaseInitializer):
         install_history_change_request_source()
         from .history_without_change_request import install as install_history_without_change_request
         install_history_without_change_request()
-        from .register_domain.services.attribute_messages import install_attribute_messages
-        install_attribute_messages()
         protect_approval_facts()
 
     def migrate_database(self, args):
         async def migrate():
             for name in MODEL_NAMES:
                 await getattr(models, name).create_migrate()
-            # The approver's role kept for the audit log (audit_roles.py).
-            from .audit_roles import G2PAuditDecisionRole
-            await G2PAuditDecisionRole.create_migrate()
         # OAN Farmer's migration-loop boundary: don't reuse connections from
         # the core migration's already-closed event loop.
         dbengine.get().sync_engine.dispose(close=False)

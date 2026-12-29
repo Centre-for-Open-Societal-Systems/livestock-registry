@@ -38,7 +38,6 @@ from .required_intake import RequiredFieldsMixin
 
 _logger = logging.getLogger("oan-awe-task-scope")
 
-CHANGE_REQUEST_ARTIFACT = "registry.change_request"
 LINKED_REGISTERS = {"Livestock"}
 _ROW_SENTENCE = ("This intake must have exactly one Livestock record with a Farmer ID. "
                  "Nothing was submitted; check the intake and try again")
@@ -218,13 +217,6 @@ class ScopedAweProxyControllerService(ScopedAweTasksMixin, G2PAweProxyController
     async def submit_task_decision(self, payload, *, bearer_token):
         if payload.action == "approve" and payload.artifact_type == "registry.intake_form":
             await self._refuse_intake_without_farmer(payload.artifact_id)
-        # The approver's role for the audit log (audit_roles.py). Recorded before the
-        # decision is sent: AWE may call the decision webhook, which writes the audit
-        # lines, before it answers this request.
-        if payload.action == "approve" and payload.artifact_type == CHANGE_REQUEST_ARTIFACT:
-            from . import audit_roles
-
-            await audit_roles.record_decision_roles(payload.artifact_id, bearer_token)
         return await super().submit_task_decision(payload, bearer_token=bearer_token)
 
     def _awe_helper(self):

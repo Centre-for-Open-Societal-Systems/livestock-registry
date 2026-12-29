@@ -147,7 +147,7 @@ export function AnimalPickerWidget({ config }: { config: Config }) {
     useEffect(() => {
         if (!dataSourceRequestHandler) return;
         let cancelled = false;
-        (async () => {
+        void (async () => {
             try {
                 const rows = (await loadAnimals(dataSourceRequestHandler as Handler, autofill)).filter(
                     (row: AnimalRow) => identifierOf(row, matchField) && row.record_status !== 'DELETED');

@@ -3,11 +3,10 @@ import logging
 from openg2p_registry_core.services import G2PRegisterDomainService
 
 from .plain_text import name_part
-from .audit_snapshot import AuditSnapshotMixin
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
-class G2PRegisterDomainServiceVaccineSchedule(AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceVaccineSchedule(G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields

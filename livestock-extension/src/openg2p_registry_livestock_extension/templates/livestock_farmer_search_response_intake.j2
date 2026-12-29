@@ -19,6 +19,9 @@
   {#- Only Active and Inactive are taken over. An absent reason is sent empty, so that reactivation clears the old one. -#}
   {%- if row.record_status in ["ACTIVE", "INACTIVE"] -%}{%- set _ = row.update({"record_status_reason": r.record_status_reason or none}) -%}
   {%- else -%}{%- set _ = row.pop("record_status", none) -%}{%- set _ = row.pop("record_status_reason", none) -%}{%- endif -%}
+  {#- The register's name is sent with the name parts, or an approved change keeps the old one. -#}
+  {%- set parts = [row.first_name, row.middle_name, row.last_name] | select("string") | map("trim") | select | list -%}
+  {%- if parts -%}{%- set _ = row.update({"farmer_name": parts | join(" ")}) -%}{%- endif -%}
   {%- set _ = out.update({section: [row]}) -%}
 {%- endfor -%}
 {{ out | tojson }}

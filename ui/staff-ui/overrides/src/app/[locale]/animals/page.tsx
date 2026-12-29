@@ -60,7 +60,9 @@ export default function AnimalsPage() {
             .map(async (code) => [code, await listValues(code)] as const))
             .then((entries) => {
                 if (!cancelled) setLists(Object.fromEntries(entries));
-            });
+            })
+            // Offline: the filters stay empty until the page is opened again.
+            .catch(() => undefined);
         return () => {
             cancelled = true;
         };
@@ -93,9 +95,12 @@ export default function AnimalsPage() {
         const missing = Array.from(new Set(rows.map((row) => row.link))).filter((link) => link && !(link in holdings));
         if (!missing.length) return;
         let cancelled = false;
-        Promise.all(missing.map(async (link) => [link, await holdingNumber(link)] as const)).then((found) => {
-            if (!cancelled) setHoldings((prev) => ({ ...prev, ...Object.fromEntries(found) }));
-        });
+        Promise.all(missing.map(async (link) => [link, await holdingNumber(link)] as const))
+            .then((found) => {
+                if (!cancelled) setHoldings((prev) => ({ ...prev, ...Object.fromEntries(found) }));
+            })
+            // Offline: the rows show no holding number; the next page load reads them again.
+            .catch(() => undefined);
         return () => {
             cancelled = true;
         };

@@ -54,6 +54,19 @@ develop never built the tree, the build fails, so staging only runs what New Dev
 (with the connector images of the same develop build) and the dashboard UI follow in the same build.
 `LOAD_SAMPLE_DATA` (off by default) loads the sample records.
 
+### Promote button
+
+Instead of merging the promotion pull request, run **Promote branch** in Actions with its number. It takes only an open
+pull request of this repository from `develop` to `staging` or from `staging` to `main`, wants the latest run of every
+workflow on its last commit to be green, and then moves the target branch to exactly that commit, without a merge
+commit. It never forces.
+
+- It refuses when the target branch has commits that the source branch lacks, and names them. A pull request merged with
+  a merge commit leaves such a commit: bring the target branch back into the source branch first.
+- It refuses when the commit has no check at all.
+- The move starts no GitHub workflow that runs on a push.
+- A promotion that GitHub refuses because it changes a workflow file has to be pushed by hand.
+
 ### Production
 
 Production is ATI's oan-cluster. Nothing reaches it on a merge: the operator job on `main` runs it, a person starts
@@ -67,7 +80,7 @@ it and the Jenkins `admin` user approves each run.
 [`ci/deploy/oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) pins:
 
 - the chart: an rc of oan-helm's **staging channel** (`<version>-staging.<n>`, or the earlier `<version>-rc.<n>` line
-  ATI was first installed with), so production runs only what UAT ran, from `repository/staging/` at a full commit,
+  ATI was first installed with), so production runs only what UAT ran, from `repository/main/` (older release candidates `repository/staging/`) at a full commit,
   with its SHA-256, source commit and platform version;
 - the values: ATI's `environments/ati` files at one oan-helm commit, each with its SHA-256, and `hosts-check.sh`
   from the same commit. A change in oan-helm reaches production only through a new pin;
