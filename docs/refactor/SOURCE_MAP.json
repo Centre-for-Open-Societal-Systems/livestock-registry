@@ -619,11 +619,6 @@
       "reason": "Preserve domain contract; compatibility acceptance pending"
     },
     {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/models/audit_log.py",
-      "decision": "ported",
-      "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
       "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/models/breeding.py",
       "decision": "ported",
       "reason": "Preserve domain contract; compatibility acceptance pending"
@@ -690,11 +685,6 @@
     },
     {
       "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/schemas/animal.py",
-      "decision": "ported",
-      "reason": "Preserve domain fields in live/intake/history schemas; fix missing history mixins and Animal colour"
-    },
-    {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/schemas/audit_log.py",
       "decision": "ported",
       "reason": "Preserve domain fields in live/intake/history schemas; fix missing history mixins and Animal colour"
     },
@@ -794,11 +784,6 @@
       "reason": "Preserve domain contract; compatibility acceptance pending"
     },
     {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/services/g2p_register_domain_service_audit_log.py",
-      "decision": "ported",
-      "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
       "source": "livestock-extension/src/openg2p_registry_livestock_extension/register_domain/services/g2p_register_domain_service_breeding.py",
       "decision": "ported",
       "reason": "Preserve domain contract; compatibility acceptance pending"
@@ -860,11 +845,6 @@
     },
     {
       "source": "livestock-extension/src/openg2p_registry_livestock_extension/tasks/__init__.py",
-      "decision": "ported",
-      "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
-      "source": "livestock-extension/src/openg2p_registry_livestock_extension/tasks/audit_log_retention_beat_producer.py",
       "decision": "ported",
       "reason": "Preserve domain contract; compatibility acceptance pending"
     },
