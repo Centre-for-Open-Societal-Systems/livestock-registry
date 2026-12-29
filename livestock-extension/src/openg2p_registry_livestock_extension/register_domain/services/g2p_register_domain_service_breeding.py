@@ -67,7 +67,7 @@ class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, AuditSnapshotMixin, G2
             self._validate_not_in_future(record, "breeding_date")
             self._validate_not_in_future(record, "pregnancy_confirmation_date")
             await self._populate_expected_calving_date(record)
-            self._validate_date_order(record, "breeding_date", "expected_calving_date")
+            self._validate_date_order(record, "breeding_date", "pregnancy_confirmation_date", "expected_calving_date")
         # Run only once every record above has passed — mirrors
         # G2PRegisterDomainServiceVitalEvent's own duplicate checks, which
         # run the same way after its per-record loop.
@@ -117,11 +117,11 @@ class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, AuditSnapshotMixin, G2
         if isinstance(days, int) and not isinstance(days, bool) and days > 0:
             record["expected_calving_date"] = (breeding_date + timedelta(days=days)).isoformat()
 
-    def _validate_date_order(self, record: dict, earlier: str, later: str) -> None:
+    def _validate_date_order(self, record: dict, earlier: str, *later: str) -> None:
         start = parse_date(record.get(earlier))
-        end = parse_date(record.get(later))
-        if start and end and end < start:
-            validation_error(f"{field_label(later)} must not be before {field_label(earlier).lower()}.")
+        for field in later if start else ():
+            if (parse_date(record.get(field)) or start) < start:
+                validation_error(f"{field_label(field)} must not be before {field_label(earlier).lower()}.")
 
     def _breeding_models(self):
         """The Breeding register + intake-form models, imported the same way

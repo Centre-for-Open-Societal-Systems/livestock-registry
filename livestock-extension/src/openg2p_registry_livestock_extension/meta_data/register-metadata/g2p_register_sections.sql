@@ -196,7 +196,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            }
           ],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_date_of_birth_min"
+          "minDateMessage": "validation_date_of_birth_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -282,7 +284,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "registration_date",
          "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-default": "today",
-         "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_registration_date_min"},
+         "widget-data-options": {"minDate": "1900-01-01", "minDateField": "date_of_birth", "minDateMessage": "validation_registration_date_after_birth", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
          "widget-data-placeholder": "DD/MM/YYYY"
         },
         {
@@ -529,7 +531,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "operator": "notEmpty"}}],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_breeding_date_min"
+          "minDateMessage": "validation_breeding_date_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -648,7 +652,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "pregnancy_confirmed", "value": true, "operator": "equals"}}],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_pregnancy_confirmation_date_min"
+          "minDateField": "breeding_date",
+          "minDateMessage": "validation_pregnancy_confirmation_after_breeding",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -862,7 +869,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            {"action": "require", "condition": {"field": "event_type", "value": "RECOVERY", "operator": "notEquals"}}
           ],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_date_onset_min"
+          "minDateMessage": "validation_date_onset_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -880,11 +889,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            {"action": "require", "condition": {"field": "event_type", "value": "RECOVERY", "operator": "equals"}}
           ],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_date_resolution_min"
-         },
-         "widget-data-validation": {
-          "notBeforeField": "date_onset",
-          "notBeforeFieldMessage": "Date of resolution cannot be before date of onset"
+          "minDateField": "date_onset",
+          "minDateMessage": "validation_date_resolution_after_onset",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -1264,7 +1272,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": true,
          "widget-data-path": "retag_date",
          "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
-         "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_retag_date_min"},
+         "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_retag_date_min", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
          "widget-data-placeholder": "DD/MM/YYYY"
         },
         {
@@ -1479,7 +1487,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {
           "actions": [{"action": "require", "condition": {"field": "vaccination_date", "operator": "empty"}}],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_vaccination_date_min"
+          "minDateMessage": "validation_vaccination_date_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -1739,7 +1749,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            {"action": "require", "condition": {"field": "event_type", "operator": "notEmpty"}}
           ],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_event_date_min"
+          "minDateMessage": "validation_event_date_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -1824,7 +1836,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "value": "DISEASE", "operator": "equals"}}],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_date_onset_min"
+          "minDateMessage": "validation_date_onset_min",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -1839,11 +1853,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "value": "DISEASE", "operator": "equals"}}],
           "minDate": "1900-01-01",
-          "minDateMessage": "validation_date_resolution_min"
-         },
-         "widget-data-validation": {
-          "notBeforeField": "date_onset",
-          "notBeforeFieldMessage": "Date of resolution cannot be before date of onset"
+          "minDateField": "date_onset",
+          "minDateMessage": "validation_date_resolution_after_onset",
+          "maxDate": "today",
+          "maxDateMessage": "validation_date_not_future"
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -2186,7 +2199,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.date_of_birth",
        "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
-       "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_date_of_birth_min"},
+       "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_date_of_birth_min", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
        "widget-data-placeholder": "DD/MM/YYYY"
       },
       {
@@ -2208,7 +2221,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.registration_date",
        "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
-       "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_registration_date_min"},
+       "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_registration_date_min", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
        "widget-data-placeholder": "DD/MM/YYYY"
       }
      ],
