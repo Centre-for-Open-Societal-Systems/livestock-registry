@@ -120,6 +120,34 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
   "loadingOptions": "Loading options...",
   "error_404_title": "Oops! 404 error",
   "sectionModified": "Modified",
+  "allSelected": "All selected ({count})",
+  "clear": "Clear",
+  "clearAll": "Clear All",
+  "dateMustBeInFuture": "Date must be in the future",
+  "dateMustBeInPast": "Date must be in the past",
+  "dateMustBeOnOrAfter": "Date must be on or after {date}",
+  "dateMustBeOnOrBefore": "Date must be on or before {date}",
+  "day": "Day",
+  "delete": "Delete",
+  "deselectAll": "Deselect All",
+  "gregorian": "Gregorian",
+  "gregorianValue": "(Gregorian): {date}",
+  "month": "Month",
+  "moreFiles": "{count} more files",
+  "moreSelected": "+{count} more",
+  "new": "New",
+  "nextLabel": "Next {label}",
+  "noOptionsFound": "No options found",
+  "old": "Old",
+  "openCalendar": "Open calendar",
+  "previousLabel": "Previous {label}",
+  "removeItem": "Remove {label}",
+  "selectAll": "Select All",
+  "selectedCount": "{count} selected",
+  "upload": "Upload",
+  "view": "View",
+  "viewLink": "view",
+  "year": "Year",
   "searchPlaceholder": "Search...",
   "error_404_subtitle": "sorry we couldn''t find that page",
   "supportedDocuments": "Supporting Documents",
@@ -1920,8 +1948,14 @@ SELECT localized.language_id, localized.language_code, localized.language_label,
            'Archived', localized.archived
        )
 FROM english CROSS JOIN localized
-ON CONFLICT (language_code) DO UPDATE SET domain_translation =
-    COALESCE(existing.domain_translation::jsonb, '{}'::jsonb) || jsonb_build_object(
+ON CONFLICT (language_code) DO UPDATE SET
+    core_translation = COALESCE(existing.core_translation::jsonb, '{}'::jsonb) || jsonb_build_object(
+        'common', COALESCE(existing.core_translation::jsonb -> 'common', '{}'::jsonb) ||
+            ((EXCLUDED.core_translation::jsonb -> 'common') - ARRAY(
+                SELECT jsonb_object_keys(COALESCE(existing.core_translation::jsonb -> 'common', '{}'::jsonb))
+            ))
+    ),
+    domain_translation = COALESCE(existing.domain_translation::jsonb, '{}'::jsonb) || jsonb_build_object(
         'ls_farmer_record_header', EXCLUDED.domain_translation ->> 'ls_farmer_record_header',
         'ls_record_header', EXCLUDED.domain_translation ->> 'ls_record_header',
         'livestock_farmer_livestock_records_tab', EXCLUDED.domain_translation ->> 'livestock_farmer_livestock_records_tab',
