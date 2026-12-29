@@ -134,3 +134,16 @@ def test_quotes_line_breaks_and_backslashes_arrive_as_typed():
     assert result["ls_animal_details"][0]["secondary_identifier"] == ""
     assert result["ls_health_event_details"][0]["treatment"] == text
     assert result["ls_survey_personnel"][0]["surveyor_name"] == text
+
+
+@pytest.mark.parametrize("value,expected", [
+    (None, None), ("", None), ("   ", None), ("broken", None), ("nan", None),
+    ("inf", None), (True, None), (False, None), (0, 0.0), ("0", 0.0),
+    (" 9.01 ", 9.01), (9.01, 9.01), (-1.2, -1.2), ("1.2.3", None), ("²", None),
+])
+def test_partner_coordinates_are_json_numbers_or_null(value, expected):
+    location = partner_message({}, place={"geo": {"latitude": value, "longitude": value}})["ls_livestock_location"][0]
+    assert location["latitude"] == expected
+    assert location["longitude"] == expected
+    animal = partner_message({"animal_details": [{"weight": value}]})["ls_animal_details"][0]
+    assert animal["weight"] == expected
