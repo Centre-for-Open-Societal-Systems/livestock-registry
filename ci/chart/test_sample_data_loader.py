@@ -105,13 +105,11 @@ class SampleDataLoader(unittest.TestCase):
         values["staffAccess"] = {"enabled": True, "existingSecret": "staff-access",
                                   "policyKeys": ["intake-policy"]}
         values["sampleApproverPassword"] = {"enabled": True, "users": ["sample-submit", "sample-approver-two"]}
-        docs = self.documents(render(values, "--set-string", "global.aweApproverUserPassword=render-only"))
+        docs = self.documents(render(values, "--set-string", "global.aweApproverUserPassword=render-only",
+                                     "--set-string", "registry.global.aweApproverUserPassword=render-only"))
         weights = {doc["metadata"]["name"]: int(doc["metadata"]["annotations"]["helm.sh/hook-weight"])
                    for doc in docs if doc.get("kind") == "Job" and "helm.sh/hook-weight" in doc["metadata"].get("annotations", {})}
-        secret, = [doc for doc in docs if doc.get("kind") == "Secret"
-                   and doc["metadata"]["name"] == "livestock-sample-approver-password"]
         _, container = self.load_job(docs)
-        self.assertEqual(secret["metadata"]["annotations"]["helm.sh/hook-weight"], "45")
         loader_weight = weights["livestock-sample-data-loader"]
         self.assertLess(weights["livestock-db-seed"], loader_weight)
         self.assertLess(weights["livestock-staff-access"], 45)
@@ -120,8 +118,7 @@ class SampleDataLoader(unittest.TestCase):
         self.assertEqual(loader_weight, 60)
         env = {entry["name"]: entry for entry in container["env"]}
         self.assertEqual(env["INTAKE_SEED_PASSWORD"]["valueFrom"]["secretKeyRef"]["name"],
-                         "livestock-sample-approver-password")
-        self.assertNotIn("livestock-sample-data-loader-password", {doc["metadata"]["name"] for doc in docs})
+                         "livestock-sample-data-loader-password")
 
     def test_seed_users_follow_db_seed_intake_settings(self):
         values = environment_values()

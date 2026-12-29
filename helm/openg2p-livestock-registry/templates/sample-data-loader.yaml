@@ -8,8 +8,6 @@
 {{- $mounts := $staff.extraVolumeMounts | default list }}
 {{- $platform := .Subcharts.registry.Values }}
 {{- $password := (($platform.global | default dict).aweApproverUserPassword | default "" | toString) }}
-{{- $approvers := .Values.sampleApproverPassword | default dict }}
-{{- $useSamplePassword := and $approvers.enabled $password $approvers.users }}
 {{- if not $password }}
 {{- fail "registry.dbSeed.loadSampleData is true but global.aweApproverUserPassword is not set" }}
 {{- end }}
@@ -75,7 +73,7 @@ spec:
             - name: INTAKE_SEED_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ if $useSamplePassword }}{{ printf "%s-sample-approver-password" .Release.Name | quote }}{{ else }}{{ printf "%s-sample-data-loader-password" .Release.Name | quote }}{{ end }}
+                  name: {{ printf "%s-sample-data-loader-password" .Release.Name | quote }}
                   key: password
             - name: INTAKE_SEED_SUBMIT_USER
               value: {{ $intake.submitUser | default "alex.carter" | quote }}
