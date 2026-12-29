@@ -120,6 +120,34 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
   "loadingOptions": "Loading options...",
   "error_404_title": "Oops! 404 error",
   "sectionModified": "Modified",
+  "allSelected": "All selected ({count})",
+  "clear": "Clear",
+  "clearAll": "Clear All",
+  "dateMustBeInFuture": "Date must be in the future",
+  "dateMustBeInPast": "Date must be in the past",
+  "dateMustBeOnOrAfter": "Date must be on or after {date}",
+  "dateMustBeOnOrBefore": "Date must be on or before {date}",
+  "day": "Day",
+  "delete": "Delete",
+  "deselectAll": "Deselect All",
+  "gregorian": "Gregorian",
+  "gregorianValue": "(Gregorian): {date}",
+  "month": "Month",
+  "moreFiles": "{count} more files",
+  "moreSelected": "+{count} more",
+  "new": "New",
+  "nextLabel": "Next {label}",
+  "noOptionsFound": "No options found",
+  "old": "Old",
+  "openCalendar": "Open calendar",
+  "previousLabel": "Previous {label}",
+  "removeItem": "Remove {label}",
+  "selectAll": "Select All",
+  "selectedCount": "{count} selected",
+  "upload": "Upload",
+  "view": "View",
+  "viewLink": "view",
+  "year": "Year",
   "searchPlaceholder": "Search...",
   "error_404_subtitle": "sorry we couldn''t find that page",
   "supportedDocuments": "Supporting Documents",
@@ -1817,6 +1845,10 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "socio_economic_and_health": "Socio-economic & health details",
  "validation_applied_on_min": "Applied on: the date is before 1900. Enter a date on or after 01/01/1900.",
  "validation_date_onset_min": "Date of onset: the date is before 1900. Enter a date on or after 01/01/1900.",
+ "validation_date_not_future": "The date is in the future. Enter today or an earlier date.",
+ "validation_date_resolution_after_onset": "Date of resolution cannot be before the date of onset or 01/01/1900.",
+ "validation_registration_date_after_birth": "Registration date cannot be before the date of birth or 01/01/1900.",
+ "validation_pregnancy_confirmation_after_breeding": "Pregnancy confirmation date cannot be before the breeding date or 01/01/1900.",
  "validation_event_date_min": "Event date: the date is before 1900. Enter a date on or after 01/01/1900.",
  "validation_first_name_amh": "First name in Amharic: use 1-100 Ethiopic letters, spaces, hyphens or apostrophes. Remove digits and other symbols.",
  "validation_retag_date_min": "Date of retagging: the date is before 1900. Enter a date on or after 01/01/1900.",
@@ -1909,8 +1941,14 @@ SELECT localized.language_id, localized.language_code, localized.language_label,
            'Archived', localized.archived
        )
 FROM english CROSS JOIN localized
-ON CONFLICT (language_code) DO UPDATE SET domain_translation =
-    COALESCE(existing.domain_translation::jsonb, '{}'::jsonb) || jsonb_build_object(
+ON CONFLICT (language_code) DO UPDATE SET
+    core_translation = COALESCE(existing.core_translation::jsonb, '{}'::jsonb) || jsonb_build_object(
+        'common', COALESCE(existing.core_translation::jsonb -> 'common', '{}'::jsonb) ||
+            ((EXCLUDED.core_translation::jsonb -> 'common') - ARRAY(
+                SELECT jsonb_object_keys(COALESCE(existing.core_translation::jsonb -> 'common', '{}'::jsonb))
+            ))
+    ),
+    domain_translation = COALESCE(existing.domain_translation::jsonb, '{}'::jsonb) || jsonb_build_object(
         'ls_farmer_record_header', EXCLUDED.domain_translation ->> 'ls_farmer_record_header',
         'ls_record_header', EXCLUDED.domain_translation ->> 'ls_record_header',
         'livestock_farmer_livestock_records_tab', EXCLUDED.domain_translation ->> 'livestock_farmer_livestock_records_tab',

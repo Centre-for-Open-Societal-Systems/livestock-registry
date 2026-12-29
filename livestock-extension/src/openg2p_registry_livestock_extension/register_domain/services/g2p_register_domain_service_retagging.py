@@ -34,7 +34,7 @@ from .domain_validation_utils import (
     ear_tag_exists,
     is_blank,
     parse_date,
-    validation_error,
+    validation_error, check_dates_not_before_birth,
 )
 
 _logger = logging.getLogger("g2p-register-domain-service")
@@ -129,8 +129,7 @@ class G2PRegisterDomainServiceRetagging(G2PRegisterDomainService):
                 validation_error(f"New ear tag '{new_tag}' is used more than once.")
             seen_old.add(old_tag)
             seen_new.add(new_tag)
-            retag_date = parse_date(record.get("retag_date"))
-            if retag_date and retag_date > local_today():
+            if (parse_date(record.get("retag_date")) or local_today()) > local_today():
                 validation_error("Date of retagging must not be in the future.")
 
             animal = await self._find_animal(old_tag, record.get("link_internal_record_id"))
@@ -141,6 +140,7 @@ class G2PRegisterDomainServiceRetagging(G2PRegisterDomainService):
                 )
             if str(animal.health_status or "").upper() == "DECEASED":
                 validation_error(f"Animal '{old_tag}' is deceased and cannot be retagged.")
+            check_dates_not_before_birth(record, ("retag_date",), parse_date(animal.date_of_birth))
             if animal.species:
                 record["species"] = animal.species
             await self._validate_new_tag_free(new_tag)
