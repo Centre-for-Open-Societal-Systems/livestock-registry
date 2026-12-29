@@ -8,7 +8,7 @@
 #      (ci/deploy/oan-chart.json; the pin must be promotion-ready).
 #   2. Read the live release's values (hostnames, Keycloak/IAM wiring set on the
 #      release) when a release exists; a first install goes ahead without them.
-#      Values the chart no longer sets are dropped (ci/deploy/legacy-value-drops.sh).
+#      Values the chart no longer sets are dropped (ci/deploy/drop_legacy_values.py).
 #   3. Render with this build's images, refuse placeholder domains, and run the
 #      route and Farmer-reference guards on the rendered workloads.
 #   4. helm upgrade --install, wait for the rollouts, deploy the dashboard UI and
@@ -47,8 +47,6 @@ done
 BUILD_NUMBER="${BUILD_NUMBER:-local}"
 # shellcheck source=release-rollback.sh
 . "$REPO_ROOT/ci/deploy/release-rollback.sh"
-# shellcheck source=legacy-value-drops.sh
-. "$REPO_ROOT/ci/deploy/legacy-value-drops.sh"
 
 # Runs on every exit. Once the upgrade has started, a non-zero exit (the upgrade, a rollout, the
 # dashboard UI or the final guard) puts the release back before the build fails.
@@ -84,6 +82,7 @@ if ! helm get values "$HELM_RELEASE" -n "$DEV_NAMESPACE" --all -o yaml > "$WORK/
   echo "No release $HELM_RELEASE in $DEV_NAMESPACE yet: installing on the chart's public values."
   : > "$WORK/current-values.yaml"
 fi
+python3 ci/deploy/drop_legacy_values.py "$WORK/current-values.yaml"
 # A release left half-way through an upgrade or rollback cannot be upgraded or rolled back: stop before changing anything.
 case "$(latest_status "$HELM_RELEASE" "$DEV_NAMESPACE")" in
   pending-*) echo "FATAL: $HELM_RELEASE in $DEV_NAMESPACE is in a pending Helm operation; resolve it (helm history) before deploying." >&2; exit 1 ;;
@@ -132,7 +131,7 @@ IMAGE_SET_FLAGS=(
 )
 
 helm template "$HELM_RELEASE" "$CHART" -n "$DEV_NAMESPACE" \
-  -f "$WORK/current-values.yaml" -f "$CENTRAL_VALUES" "${IMAGE_SET_FLAGS[@]}" "${LEGACY_VALUE_DROPS[@]}" \
+  -f "$WORK/current-values.yaml" -f "$CENTRAL_VALUES" "${IMAGE_SET_FLAGS[@]}" \
   > "newdev-rendered-${BUILD_NUMBER}.yaml"
 if grep -q 'openg2p\.org' "newdev-rendered-${BUILD_NUMBER}.yaml"; then
   echo "FATAL: rendered manifests still reference the placeholder domain openg2p.org:" >&2
@@ -181,7 +180,7 @@ WATCHER_PID=$!
 
 UPGRADE_STARTED=1
 if ! helm upgrade --install "$HELM_RELEASE" "$CHART" -n "$DEV_NAMESPACE" \
-    -f "$WORK/current-values.yaml" -f "$CENTRAL_VALUES" "${IMAGE_SET_FLAGS[@]}" "${LEGACY_VALUE_DROPS[@]}" \
+    -f "$WORK/current-values.yaml" -f "$CENTRAL_VALUES" "${IMAGE_SET_FLAGS[@]}" \
     --cleanup-on-fail --timeout 15m; then
   kill "$WATCHER_PID" 2>/dev/null || true
   save_hook_logs
