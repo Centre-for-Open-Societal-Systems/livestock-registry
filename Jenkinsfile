@@ -4,7 +4,7 @@
 def delivery
 node {
     checkout scm
-    def environment = env.CHANGE_ID ? 'dev' : ([staging: 'staging', main: 'main'][env.BRANCH_NAME] ?: 'dev')
+    def environment = env.CHANGE_ID ? 'dev' : ([staging: 'staging', main: 'main', develop_agristack: 'agristack'][env.BRANCH_NAME] ?: 'dev')
     delivery = load("ci/pipelines/${environment}.groovy")
 }
 delivery.call()

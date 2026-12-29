@@ -7,6 +7,12 @@ set -euo pipefail
 : "${BRANCH_NAME:?Jenkins sets the branch}"
 : "${ECR_REGISTRY:?Missing ECR registry}"
 : "${IMAGE_TAG:?Missing image tag}"
+namespace=livestock
+overlay=environments/dev/values/livestock.yaml
+if [ "$BRANCH_NAME" = develop_agristack ]; then
+  namespace=agristack
+  overlay=environments/agristack/values/livestock.yaml
+fi
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
@@ -33,5 +39,5 @@ python3 "$WORK/oan-helm/scripts/ci/package_chart.py" \
   --chart helm/openg2p-livestock-registry --images "$WORK/images.tsv" --output built-chart \
   --source-repository Centre-for-Open-Societal-Systems/livestock-registry \
   --source-commit "$(git rev-parse HEAD)" --subject "$(git log -1 --pretty=%s)" \
-  --release livestock-registry --namespace livestock \
-  --overlay environments/dev/values/livestock.yaml --branch "$BRANCH_NAME"
+  --release livestock-registry --namespace "$namespace" \
+  --overlay "$overlay" --branch "$BRANCH_NAME"

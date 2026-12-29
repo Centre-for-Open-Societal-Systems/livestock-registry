@@ -84,6 +84,8 @@ def legacy(image):
 
 def tag(branch, build):
     slug = re.sub(r"[^a-z0-9]+", "-", str(branch).lower()).strip("-")
+    if branch == "develop_agristack":
+        slug = "agristack"  # the channel name oan-helm gives the chart of the same build
     if not slug or not re.fullmatch(r"[1-9]\d*", str(build)):
         raise ValueError("an image tag needs a branch and a build number")
     return "%s-%s.%s" % (read_init()["version"], slug, build)

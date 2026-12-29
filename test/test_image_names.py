@@ -62,6 +62,7 @@ class ImageNameTests(unittest.TestCase):
 
     def test_tag_is_the_init_version_branch_and_build_number(self):
         self.assertEqual(image_names.tag("develop", 300), VERSION + "-develop.300")
+        self.assertEqual(image_names.tag("develop_agristack", 3), VERSION + "-agristack.3")
 
     def test_tag_turns_any_branch_into_a_docker_tag(self):
         self.assertEqual(image_names.tag("feature/New_Field", "7"), VERSION + "-feature-new-field.7")
