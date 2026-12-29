@@ -1,4 +1,4 @@
-{{/* The platform seed hook runs at weight 10; this loader needs its completed seed. */}}
+{{/* Runs after the platform seed, staff roles and sample approver password hooks. */}}
 {{- $seed := .Values.registry.dbSeed | default dict }}
 {{- if $seed.loadSampleData }}
 {{- $staff := .Values.registry.staffApi | default dict }}
@@ -6,20 +6,24 @@
 {{- $envFrom := $staff.envVarsFrom | default dict }}
 {{- $volumes := $staff.extraVolumes | default list }}
 {{- $mounts := $staff.extraVolumeMounts | default list }}
+{{- $platform := .Subcharts.registry.Values }}
+{{- $password := (($platform.global | default dict).aweApproverUserPassword | default "" | toString) }}
+{{- $approvers := .Values.sampleApproverPassword | default dict }}
+{{- $useSamplePassword := and $approvers.enabled $password $approvers.users }}
+{{- if not $password }}
+{{- fail "registry.dbSeed.loadSampleData is true but global.aweApproverUserPassword is not set" }}
+{{- end }}
 {{- $required := list "REGISTRY_FARMER_REFERENCE_DCI_URL" "REGISTRY_FARMER_REFERENCE_SENDER_ID" "REGISTRY_FARMER_REFERENCE_SOURCE_ID" "REGISTRY_FARMER_REFERENCE_SIGNING_KEY_FILE" "REGISTRY_FARMER_REFERENCE_SIGNING_KID" "REGISTRY_FARMER_REFERENCE_SOURCE_PUBLIC_KEY_FILE" "REGISTRY_FARMER_REFERENCE_SOURCE_KID" "REGISTRY_FARMER_REFERENCE_CONSENT_AUDIENCE" "REGISTRY_FARMER_REFERENCE_CONSENT_CONTROLLER" "REGISTRY_FARMER_REFERENCE_CONSENT_PURPOSE" "REGISTRY_FARMER_REFERENCE_CONSENT_SCOPES" }}
 {{- range $name := $required }}
-{{- if not (get $env $name) }}
-{{- fail (printf "registry.dbSeed.loadSampleData is true but registry.staffApi.envVars.%s is not set" $name) }}
+{{- $hasValue := and (hasKey $env $name) (get $env $name) }}
+{{- if and (not $hasValue) (not (hasKey $envFrom $name)) }}
+{{- fail (printf "registry.dbSeed.loadSampleData is true but registry.staffApi.envVars or envVarsFrom does not set %s" $name) }}
 {{- end }}
 {{- end }}
 {{- if or (not $volumes) (not $mounts) }}
 {{- fail "registry.dbSeed.loadSampleData is true but registry.staffApi.extraVolumes and extraVolumeMounts must mount Farmer Registry lookup keys" }}
 {{- end }}
-{{- $password := ((.Values.registry.global | default dict).aweApproverUserPassword | default "" | toString) }}
-{{- $approvers := .Values.sampleApproverPassword | default dict }}
-{{- if or (not $password) (not $approvers.enabled) (not $approvers.users) }}
-{{- fail "registry.dbSeed.loadSampleData is true but sampleApproverPassword must create the approver password Secret" }}
-{{- end }}
+{{- $intake := $seed.intakeSeed | default dict }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -31,7 +35,7 @@ metadata:
     app.kubernetes.io/managed-by: {{ .Release.Service }}
   annotations:
     helm.sh/hook: post-install,post-upgrade
-    helm.sh/hook-weight: "20"
+    helm.sh/hook-weight: "60"
     helm.sh/hook-delete-policy: before-hook-creation
 spec:
   backoffLimit: 0
@@ -71,8 +75,16 @@ spec:
             - name: INTAKE_SEED_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ printf "%s-sample-approver-password" .Release.Name | quote }}
+                  name: {{ if $useSamplePassword }}{{ printf "%s-sample-approver-password" .Release.Name | quote }}{{ else }}{{ printf "%s-sample-data-loader-password" .Release.Name | quote }}{{ end }}
                   key: password
+            - name: INTAKE_SEED_SUBMIT_USER
+              value: {{ $intake.submitUser | default "alex.carter" | quote }}
+            - name: INTAKE_SEED_APPROVER_1
+              value: {{ $intake.approver1 | default "alex.carter" | quote }}
+            - name: INTAKE_SEED_APPROVER_2
+              value: {{ $intake.approver2 | default "nina.patel" | quote }}
+            - name: INTAKE_SEED_VERIFY_TLS
+              value: "false"
             {{- range $name, $value := $env }}
             {{- if hasPrefix "REGISTRY_FARMER_REFERENCE_" $name }}
             - name: {{ $name }}
