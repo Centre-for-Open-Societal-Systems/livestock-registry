@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption,
 
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_livestock_extension")
 search = importlib.import_module(PACKAGE + ".ingestion_pipeline.enricher_services.g2p_livestock_enricher_services")
-FIN = "001234567890"
+FAN = "0012345678901234"
 FARMER = "FR-0000000001"
 NOW = datetime.now(UTC)
 P = "REGISTRY_FARMER_REFERENCE_"
@@ -50,7 +50,7 @@ def resign(body, kid="synthetic-source-key"):
 
 
 def signed(request, records=None, **changes):
-    block = {"source_record_id": "synthetic-person", "farmer_id": FARMER, "fin": FIN, "fan": None,
+    block = {"source_record_id": "synthetic-person", "farmer_id": FARMER, "fin": None, "fan": FAN,
              "record_status": "ACTIVE", "approved_at": (NOW - timedelta(seconds=10)).isoformat(),
              "first_name": "Abebe"}
     block.update(changes)
@@ -88,12 +88,12 @@ def criteria(request):
     return request["message"]["search_request"][0]["search_criteria"]
 
 
-@pytest.mark.parametrize("farmer_id,fin,field,subject", [
+@pytest.mark.parametrize("farmer_id,fan,field,subject", [
     (FARMER, None, "functional_record_id", {"type": "farmer_id", "value": FARMER}),
-    (None, FIN, "foundational_id", {"type": "fayda_fin", "value": FIN}),
+    (None, FAN, "foundational_id", {"type": "fayda_fan_id", "value": FAN}),
 ])
-def test_the_query_and_consent_name_one_approved_farmer(configured, farmer_id, fin, field, subject):
-    request = search.build_request(farmer_id, fin)
+def test_the_query_and_consent_name_one_approved_farmer(configured, farmer_id, fan, field, subject):
+    request = search.build_request(farmer_id, fan)
     query = criteria(request)["query"]["value"]["expression"]["query"]
     assert query == {field: {"$eq": subject["value"]}, "record_status": {"$in": ["ACTIVE", "INACTIVE"]}}
     consent = jwt.decode(criteria(request)["authorize"]["consent_jws"], configured[1], algorithms=["RS256"],
@@ -116,8 +116,8 @@ def test_a_message_that_carries_the_details_is_not_searched(farmer_registry):
     assert farmer_registry["sent"] == []
 
 
-def test_the_sample_loader_finds_the_farmer_id_by_fin(farmer_registry):
-    assert search.search_farmer(fin=FIN)["farmer_id"] == FARMER
+def test_the_sample_loader_finds_the_farmer_id_by_fan(farmer_registry):
+    assert search.search_farmer(fan=FAN)["farmer_id"] == FARMER
 
 
 @pytest.mark.parametrize("farmer_id", ["", "FR-1", "fr-0000000001", None])
@@ -157,11 +157,11 @@ def test_a_signed_answer_cannot_name_another_farmer(farmer_registry, changes):
         search.search_farmer(FARMER)
 
 
-def test_a_signed_answer_cannot_name_another_fin(farmer_registry):
-    farmer_registry["reply"] = lambda request: signed(request, fin="009999999999")
+def test_a_signed_answer_cannot_name_another_fan(farmer_registry):
+    farmer_registry["reply"] = lambda request: signed(request, fan="0099999999999999")
     with pytest.raises(search.FarmerSearchError, match="another farmer") as error:
-        search.search_farmer(fin=FIN)
-    assert FIN not in str(error.value)
+        search.search_farmer(fan=FAN)
+    assert FAN not in str(error.value)
 
 
 def tampered(request):
