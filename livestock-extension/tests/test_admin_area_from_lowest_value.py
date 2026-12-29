@@ -48,8 +48,17 @@ class FakeClient:
     def __init__(self, index):
         self.index = index
 
-    async def _load_geo_index(self):
-        return self.index
+    async def geo_unit(self, unit_id):
+        node = self.index.get(unit_id)
+        if node is None:
+            return None
+        units, seen = [], set()
+        while node and node["level_value_id"] not in seen:
+            seen.add(node["level_value_id"])
+            units.append(SimpleNamespace(unit_id=node["level_value_id"], name=node["level_value_mnemonic"],
+                                         level_mnemonic=node["level_mnemonic"], status="ACTIVE"))
+            node = self.index.get(node.get("parent_level_value_id"))
+        return SimpleNamespace(units=tuple(reversed(units)), unit=units[0], active=True)
 
 
 def make_row(**kwargs):
@@ -106,44 +115,11 @@ def test_a_woreda_code_leaves_the_kebele_empty():
     assert (row.woreda, row.kebele, row.kebele_id) == ("Adama", None, None)
 
 
-def test_names_pointing_at_their_parent_by_name_still_resolve(monkeypatch):
-    named = {key: dict(node) for key, node in INDEX.items()}
-    named["ET0401"]["parent_level_value_id"] = "Oromia"
-    named["ET040101"]["parent_level_value_id"] = "East Shewa"
-    named["ET04010101"]["parent_level_value_id"] = "Adama"
-    monkeypatch.setattr(lists, "_client", lambda: FakeClient(named))
-    row = make_row(geo_lowest_level_value_id="ET04010101")
-    run(sync.sync_admin_area(row))
-    assert (row.region, row.kebele) == ("Oromia", "Dire Arerti")
-
-
-def _name_keyed(index):
-    named = {key: dict(node) for key, node in index.items()}
-    for node in named.values():
-        parent = index.get(node["parent_level_value_id"] or "")
-        if parent and node["level_mnemonic"] != "region":
-            node["parent_level_value_id"] = parent["level_value_mnemonic"]
-    return named
-
-
-def test_a_parent_name_is_matched_only_at_the_level_above(monkeypatch):
-    # A woreda named like its zone: the kebele's parent is the woreda, the
-    # woreda's parent is the zone, never the other way round.
-    index = {key: dict(node) for key, node in INDEX.items()}
-    index["ET040101"]["level_value_mnemonic"] = "East Shewa"
-    monkeypatch.setattr(lists, "_client", lambda: FakeClient(_name_keyed(index)))
-    row = make_row(geo_lowest_level_value_id="ET04010101")
-    assert run(sync.sync_admin_area(row)) is True
-    assert (row.region, row.zone, row.woreda, row.kebele) == ("Oromia", "East Shewa", "East Shewa", "Dire Arerti")
-    assert row.region_id == "ET04"
-
-
 def test_a_broken_chain_keeps_the_names_the_row_holds(monkeypatch):
-    # The woreda's parent name matches two zones: the walk stops below the
-    # region, and no partial document clears the names already on the row.
-    index = {key: dict(node) for key, node in INDEX.items()}
-    index["ET0402"] = dict(index["ET0401"], level_value_id="ET0402")
-    monkeypatch.setattr(lists, "_client", lambda: FakeClient(_name_keyed(index)))
+    # The zone is missing in Master Data: the chain stops below it, and no
+    # partial document clears the names already on the row.
+    index = {key: node for key, node in INDEX.items() if key != "ET0401"}
+    monkeypatch.setattr(lists, "_client", lambda: FakeClient(index))
     row = make_row(geo_lowest_level_value_id="ET04010101", region="Oromia", zone="East Shewa",
                    woreda="Adama", kebele="Dire Arerti")
     run(sync.sync_admin_area(row))
@@ -160,7 +136,7 @@ def test_unknown_code_changes_nothing():
 
 def test_master_data_failure_changes_nothing(monkeypatch):
     class Broken:
-        async def _load_geo_index(self):
+        async def geo_unit(self, unit_id):
             raise RuntimeError("down")
 
     monkeypatch.setattr(lists, "_client", lambda: Broken())

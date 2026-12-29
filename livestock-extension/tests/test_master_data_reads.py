@@ -64,6 +64,19 @@ def test_master_data_down_gives_unknown_not_an_error(catalogue):
     assert asyncio.run(read()) == (None, [], "CATTLE", None, [])
 
 
+def test_geo_read_failures_log_the_id_and_exception_type(monkeypatch, caplog):
+    class Broken:
+        async def geo_unit(self, unit_id):
+            raise TimeoutError()
+
+    monkeypatch.setattr(lists, "_client", Broken)
+    monkeypatch.setattr(lists, "_geo_label_cache", {})
+    assert asyncio.run(lists.geo_label("ET04")) is None
+    assert asyncio.run(lists.geo_chain("ET04")) == []
+    assert caplog.text.count("ET04") == 2
+    assert caplog.text.count("TimeoutError") == 2
+
+
 def test_the_geography_is_read_once_per_version(catalogue):
     async def chain():
         return [(unit["level_mnemonic"], unit["level_value_id"], unit["level_value_mnemonic"])

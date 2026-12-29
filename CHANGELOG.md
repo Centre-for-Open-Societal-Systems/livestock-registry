@@ -51,6 +51,8 @@ the git log and the pull requests.
 
 ### Changed
 
+- Saving a section with a location asks Master Data for that place and its parents instead of the whole geography, which
+  took about three seconds. The log names the place that could not be read and why.
 - openg2p-data is pinned to `23d39a0` (its PR #125; was `7c216d4`), the same sample pack as the Farmer Registry. The
   livestock samples themselves are the same.
 - The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `22bdfd8`).
