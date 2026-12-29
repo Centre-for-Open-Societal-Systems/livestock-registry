@@ -1,0 +1,90 @@
+{{/* The platform seed hook runs at weight 10; this loader needs its completed seed. */}}
+{{- $seed := .Values.registry.dbSeed | default dict }}
+{{- if $seed.loadSampleData }}
+{{- $staff := .Values.registry.staffApi | default dict }}
+{{- $env := $staff.envVars | default dict }}
+{{- $envFrom := $staff.envVarsFrom | default dict }}
+{{- $volumes := $staff.extraVolumes | default list }}
+{{- $mounts := $staff.extraVolumeMounts | default list }}
+{{- $required := list "REGISTRY_FARMER_REFERENCE_DCI_URL" "REGISTRY_FARMER_REFERENCE_SENDER_ID" "REGISTRY_FARMER_REFERENCE_SOURCE_ID" "REGISTRY_FARMER_REFERENCE_SIGNING_KEY_FILE" "REGISTRY_FARMER_REFERENCE_SIGNING_KID" "REGISTRY_FARMER_REFERENCE_SOURCE_PUBLIC_KEY_FILE" "REGISTRY_FARMER_REFERENCE_SOURCE_KID" "REGISTRY_FARMER_REFERENCE_CONSENT_AUDIENCE" "REGISTRY_FARMER_REFERENCE_CONSENT_CONTROLLER" "REGISTRY_FARMER_REFERENCE_CONSENT_PURPOSE" "REGISTRY_FARMER_REFERENCE_CONSENT_SCOPES" }}
+{{- range $name := $required }}
+{{- if not (get $env $name) }}
+{{- fail (printf "registry.dbSeed.loadSampleData is true but registry.staffApi.envVars.%s is not set" $name) }}
+{{- end }}
+{{- end }}
+{{- if or (not $volumes) (not $mounts) }}
+{{- fail "registry.dbSeed.loadSampleData is true but registry.staffApi.extraVolumes and extraVolumeMounts must mount Farmer Registry lookup keys" }}
+{{- end }}
+{{- $password := ((.Values.registry.global | default dict).aweApproverUserPassword | default "" | toString) }}
+{{- $approvers := .Values.sampleApproverPassword | default dict }}
+{{- if or (not $password) (not $approvers.enabled) (not $approvers.users) }}
+{{- fail "registry.dbSeed.loadSampleData is true but sampleApproverPassword must create the approver password Secret" }}
+{{- end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-sample-data-loader
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: sample-data-loader
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "20"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sample-data-loader
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      restartPolicy: Never
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: sample-data-loader
+          image: {{ printf "%s:%s" $seed.image.repository $seed.image.tag | quote }}
+          command: ["python3", "/seed/load_sample_data.py"]
+          env:
+            - name: PGHOST
+              value: {{ tpl .Values.global.postgresqlHost $ | quote }}
+            - name: PGPORT
+              value: {{ .Values.global.registryDBPort | quote }}
+            - name: PGDATABASE
+              value: {{ tpl .Values.global.registryDB $ | quote }}
+            - name: PGUSER
+              value: {{ tpl .Values.global.registryDBUser $ | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ tpl .Values.global.registryDBSecret $ | quote }}
+                  key: {{ tpl .Values.global.registryDBUserPasswordKey $ | quote }}
+            - name: STAFF_API_URL
+              value: {{ printf "http://%s-staff-portal-api:%v" .Release.Name ((($staff.service | default dict).port) | default 80) | quote }}
+            - name: STAFF_IAM_URL
+              value: {{ printf "https://staff-iam.%s" (tpl .Values.global.baseDomain $) | quote }}
+            - name: INTAKE_SEED_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "%s-sample-approver-password" .Release.Name | quote }}
+                  key: password
+            {{- range $name, $value := $env }}
+            {{- if hasPrefix "REGISTRY_FARMER_REFERENCE_" $name }}
+            - name: {{ $name }}
+              value: {{ tpl ($value | toString) $ | quote }}
+            {{- end }}
+            {{- end }}
+            {{- range $name, $value := $envFrom }}
+            {{- if hasPrefix "REGISTRY_FARMER_REFERENCE_" $name }}
+            - name: {{ $name }}
+              valueFrom: {{ toYaml $value | nindent 16 }}
+            {{- end }}
+            {{- end }}
+          volumeMounts: {{ toYaml $mounts | nindent 12 }}
+      volumes: {{ toYaml $volumes | nindent 8 }}
+{{- end }}

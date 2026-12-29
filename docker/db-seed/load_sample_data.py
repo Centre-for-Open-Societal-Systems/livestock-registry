@@ -830,6 +830,12 @@ def staff_iam_url() -> str:
 
 
 def main() -> None:
+    # The platform db-seed Job invokes this image too, but has no way to pass
+    # this registry's Farmer lookup settings. Its dedicated hook supplies them.
+    if not os.environ.get("REGISTRY_FARMER_REFERENCE_DCI_URL", "").strip():
+        log("SKIPPED, nothing loaded: REGISTRY_FARMER_REFERENCE_DCI_URL is not set; "
+            "the dedicated sample-data-loader hook supplies Farmer Registry settings.")
+        return
     pack = Pack(OPENG2P_DATA_DIR / "packs" / PACK)
     herds = pack.read("livestock.json")
     if not herds:
