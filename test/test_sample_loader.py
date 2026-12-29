@@ -1,4 +1,4 @@
-"""The db-seed sample loader: each sample person's Farmer ID is asked of the Farmer Registry by FIN with the
+"""The db-seed sample loader: each sample person's Farmer ID is asked of the Farmer Registry by FAN with the
 application's own lookup (the Farmer ID is the Farmer Registry's, never invented), their livestock is entered
 as an intake and approved at both stages by the sample approvers, and the database is only read."""
 
@@ -93,14 +93,14 @@ PLACES = {
 }
 PEOPLE = [
     {"individual_id": "ETH-IND-0001", "given_name": "Berhanu", "fathers_name": "Abebe", "gender": "MALE",
-     "birth_date": "1984-08-06", "phone": "+251941923320", "national_id": "502628318720",
+     "birth_date": "1984-08-06", "phone": "+251941923320", "national_id": "5026283187200001",
      "geo_pcode": "ET01010102", "latitude": 14.4, "longitude": 37.7},
     {"individual_id": "ETH-IND-0002", "given_name": "Tsehay", "fathers_name": "Kebede", "gender": "FEMALE",
-     "birth_date": "1988-02-29", "phone": "+251911000002", "national_id": "721996394985",
+     "birth_date": "1988-02-29", "phone": "+251911000002", "national_id": "7219963949850002",
      "geo_pcode": "ET01010102", "latitude": 14.4, "longitude": 37.7},
 ]
 # The Farmer IDs the Farmer registry generated, as the Farmer references in this registry carry them.
-REFERENCES = {"502628318720": "FR-9610506580", "721996394985": "FR-9834743732"}
+REFERENCES = {"5026283187200001": "FR-9610506580", "7219963949850002": "FR-9834743732"}
 HERDS = [
     {"individual_id": "ETH-IND-0001",
      "survey_personnel": {"surveyor_name": "Hailu Gebre", "surveyor_mobile_number": "0911223344"},
@@ -130,7 +130,7 @@ def test_each_person_is_one_livestock_intake_with_their_animals_and_events(loade
     assert list(sections) == ["livestock_farmer_lookup", "livestock_survey_personnel_section_02",
                               "livestock_livestock_location_section_03", "livestock_animal_details_section_01",
                               "livestock_health_event_details_section_01", "livestock_breeding_details_section_01"]
-    assert sections["livestock_farmer_lookup"] == [{"internal_record_id": root, "fayda_id": "502628318720"}]  # no Farmer ID yet
+    assert sections["livestock_farmer_lookup"] == [{"internal_record_id": root, "fayda_id": "5026283187200001"}]  # no Farmer ID yet
     assert sections["livestock_survey_personnel_section_02"][0]["surveyor_name"] == "Hailu Gebre"
     animal = sections["livestock_animal_details_section_01"][0]
     assert animal["link_internal_record_id"] == root and animal["registration_date"] == "2026-03-01"
@@ -145,7 +145,7 @@ def test_each_person_is_one_livestock_intake_with_their_animals_and_events(loade
 def test_a_person_is_identified_by_the_fayda_number_with_birth_date_and_gender_and_carries_no_farmer_id(loader):
     planned = plan(loader)
     person = planned[0]
-    assert person["foundational_id"] == "502628318720"
+    assert person["foundational_id"] == "5026283187200001"
     assert (person["birth_date"], person["gender"]) == ("1984-08-06", "MALE")
     assert "farmer_id" not in person and "farmer" not in person
     assert "FR-" not in repr([(p, [s["sections"] for s in p["stages"]]) for p in planned])
@@ -247,8 +247,8 @@ def test_every_farmer_is_found_by_fayda_number_and_every_intake_approved_at_stag
     done, submitted, calls = run(loader, registry)
     assert done == {**dict.fromkeys(loader.COUNTERS, 0), "farmers referenced": 2, "intakes submitted": 2,
                     "intakes approved and in the register": 2}
-    assert registry.looked_up == [("502628318720", "1984-08-06", "MALE"), ("721996394985", "1988-02-29", "FEMALE")]
-    assert submitted == [("new", REFERENCES["502628318720"]), ("new", REFERENCES["721996394985"])]
+    assert registry.looked_up == [("5026283187200001", "1984-08-06", "MALE"), ("7219963949850002", "1988-02-29", "FEMALE")]
+    assert submitted == [("new", REFERENCES["5026283187200001"]), ("new", REFERENCES["7219963949850002"])]
     decisions = [c for c in calls if c[1] == "/awe/submit_task_decision"]
     assert decisions == [("alex.carter", "/awe/submit_task_decision"), ("nina.patel", "/awe/submit_task_decision")] * 2
     assert [t for t, _ in registry.waited] == ["g2p_register_livestocks"] * 2
@@ -265,8 +265,8 @@ def test_nobody_is_loaded_before_their_farmer_reference_arrives(loader):
 def test_a_rerun_skips_approved_intakes_and_resumes_waiting_ones(loader):
     second = plan(loader)[1]["stages"][0]["root"]
     registry = FakeRegistry(previous={
-        "502628318720": [("sub-old", "FINAL", "APPROVED", "root-old")],
-        "721996394985": [("sub-wait", "FINAL", "PENDING", second)],
+        "5026283187200001": [("sub-old", "FINAL", "APPROVED", "root-old")],
+        "7219963949850002": [("sub-wait", "FINAL", "PENDING", second)],
     })
     registry.pending = ["sub-wait"]
     done, submitted, _ = run(loader, registry)
@@ -279,8 +279,8 @@ class FakeLookup:
     def __init__(self, answer):
         self.answer, self.asked = answer, []
 
-    def lookup_sync(self, fin):
-        self.asked.append(fin)
+    def lookup_sync(self, fan):
+        self.asked.append(fan)
         if isinstance(self.answer, Exception):
             raise self.answer
         return self.answer
@@ -289,13 +289,13 @@ class FakeLookup:
 def ask(loader, monkeypatch, answer):
     fake = FakeLookup(answer)
     monkeypatch.setattr(loader, "farmer_lookup", lambda: fake)
-    return loader.Registry.farmer_reference(object(), "502628318720", "1984-08-06", "Male", "ETH-IND-0001"), fake
+    return loader.Registry.farmer_reference(object(), "5026283187200001", "1984-08-06", "Male", "ETH-IND-0001"), fake
 
 
-def test_the_farmer_id_is_the_farmer_registrys_answer_for_the_persons_fin(loader, monkeypatch):
+def test_the_farmer_id_is_the_farmer_registrys_answer_for_the_persons_fan(loader, monkeypatch):
     got, fake = ask(loader, monkeypatch, "FR-9610506580")
     assert got == {"farmer_id": "FR-9610506580"}
-    assert fake.asked == ["502628318720"]  # asked by the FIN, never by name
+    assert fake.asked == ["5026283187200001"]  # asked by the FAN, never by name
 
 
 def test_a_farmer_the_registry_does_not_have_yet_is_pending_not_failed(loader, monkeypatch):
@@ -321,7 +321,7 @@ def test_the_lookup_is_the_applications_own_configured_lookup(loader, monkeypatc
     pytest.importorskip("httpx")
     pytest.importorskip("jwt")
     with pytest.raises(RuntimeError, match="REGISTRY_FARMER_REFERENCE_DCI_URL is not set"):
-        loader.farmer_lookup().lookup_sync("502628318720")  # unconfigured: refused, never a made-up answer
+        loader.farmer_lookup().lookup_sync("5026283187200001")  # unconfigured: refused, never a made-up answer
 
 
 def test_the_seed_image_carries_the_lookup_the_application_uses():
@@ -445,7 +445,7 @@ def test_the_task_is_found_on_a_later_page(loader):
 
 def test_a_draft_left_by_a_failed_run_is_completed_not_entered_again(loader):
     first = plan(loader)[0]["stages"][0]["root"]
-    registry = FakeRegistry(previous={"502628318720": [("sub-draft", "DRAFT", None, first)]})
+    registry = FakeRegistry(previous={"5026283187200001": [("sub-draft", "DRAFT", None, first)]})
     done, submitted, _ = run(loader, registry)
     assert submitted[0] == ("draft", "sub-draft") and done["drafts completed"] == 1
 
@@ -465,7 +465,7 @@ def test_one_failing_farmer_does_not_stop_the_others(loader):
     real = registry.farmer_reference
 
     def farmer_reference(fayda_id, birth_date, gender, individual_id=None):
-        if fayda_id == "502628318720":
+        if fayda_id == "5026283187200001":
             raise RuntimeError("more than one farmer reference")
         return real(fayda_id, birth_date, gender, individual_id)
 
@@ -548,7 +548,7 @@ def test_a_lost_decision_is_read_again_not_resent(loader, monkeypatch):
 @pytest.mark.parametrize("status", ["DRAFT", "PENDING"])
 def test_an_intake_somebody_else_entered_is_never_completed_or_approved(loader, status):
     draft, approval = ("DRAFT", None) if status == "DRAFT" else ("FINAL", "PENDING")
-    registry = FakeRegistry(previous={"502628318720": [("sub-tester", draft, approval, "a-testers-record")]})
+    registry = FakeRegistry(previous={"5026283187200001": [("sub-tester", draft, approval, "a-testers-record")]})
     registry.pending = ["sub-tester"]
     done, submitted, _ = run(loader, registry)
     assert ("draft", "sub-tester") not in submitted and submitted[0][0] == "new"
@@ -615,7 +615,7 @@ def test_the_loaders_own_intake_is_looked_up_by_its_root_record(loader):
     asked = []
     registry = loader.Registry.__new__(loader.Registry)
     registry.rows = lambda sql, params=(): asked.append(params) or []
-    registry.stage_intakes("form-1", "502628318720", "root-1")
+    registry.stage_intakes("form-1", "5026283187200001", "root-1")
     assert "root-1" in asked[0]
 
 
@@ -777,7 +777,7 @@ def test_after_the_first_slow_ingest_no_further_farmer_starts(loader):
 
 
 def test_a_rerun_skips_an_approved_intake_still_pending_but_reports_one_whose_ingest_failed(loader):
-    previous = {"502628318720": [("sub-old", "FINAL", "APPROVED", "root-old")]}
+    previous = {"5026283187200001": [("sub-old", "FINAL", "APPROVED", "root-old")]}
     registry = FakeRegistry(previous=previous)
     done, _, _ = run(loader, registry)
     assert done["intakes already approved"] == 1 and done["intakes approved, ingest failed"] == 0
@@ -798,7 +798,7 @@ def test_the_job_start_comes_from_the_environment_or_pid_1_and_ignores_nonsense(
 
 
 def test_a_person_waiting_for_the_farmer_reference_is_left_for_the_next_run_not_failed(loader):
-    registry = FakeRegistry(references={"721996394985": REFERENCES["721996394985"]})
+    registry = FakeRegistry(references={"7219963949850002": REFERENCES["7219963949850002"]})
     done, submitted, _ = run(loader, registry)
     assert done["farmers waiting for their farmer reference"] == 1 and done["farmers failed"] == 0
     assert done["intakes left for the next run"] == 1 and len(submitted) == 1
@@ -870,7 +870,7 @@ def test_main_waits_for_the_api_before_signing_in():
 
 
 def test_a_rerun_does_not_count_an_approved_intake_that_is_not_ingested_as_already_approved(loader):
-    previous = {"502628318720": [("sub-old", "FINAL", "APPROVED", "root-old")]}
+    previous = {"5026283187200001": [("sub-old", "FINAL", "APPROVED", "root-old")]}
     registry = FakeRegistry(previous=previous)
     registry.unprocessed.add("sub-old")
     done, submitted, _ = run(loader, registry)
