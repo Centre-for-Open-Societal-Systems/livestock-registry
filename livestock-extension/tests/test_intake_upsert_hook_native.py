@@ -10,7 +10,7 @@ PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_livestoc
 LIVESTOCK = "997676d3-7008-59f9-b23e-613ad79bbb08"
 ANIMAL = "041a9f79-2142-548a-a15b-a4c76fc9f6f7"
 HEALTH = "a40e4a02-1b82-5b31-89df-71624bd96545"
-REGISTERS = {"survey": LIVESTOCK, "animals": ANIMAL, "health": HEALTH}
+REGISTERS = {"survey": LIVESTOCK, "location": LIVESTOCK, "animals": ANIMAL, "health": HEALTH}
 
 
 def text_widget(field):
@@ -32,6 +32,13 @@ def injury(tag):
             "edit_action": "ADD"}
 
 
+def location_schema():
+    return {"section-title": "Location", "panels": [{"widgets": [{
+        "widget": "oan-geo-point", "widget-id": "holding_location", "widget-label": "Holding location",
+        "widget-data-path": {"latitude": LIVESTOCK + ".latitude", "longitude": LIVESTOCK + ".longitude"},
+    }]}]}
+
+
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
 class IntakeUpsertHookNativeTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -47,8 +54,7 @@ class IntakeUpsertHookNativeTests(unittest.IsolatedAsyncioTestCase):
         # The checks that do not need the submission (species codes, formats)
         # have their own tests; here only the post-save checks are under test.
         services = importlib.import_module("openg2p_registry_extensions.register_domain.services")
-        for name in ("G2PRegisterDomainServiceAnimal", "G2PRegisterDomainServiceHealthEvent",
-                     "G2PRegisterDomainServiceLivestock"):
+        for name in ("G2PRegisterDomainServiceAnimal", "G2PRegisterDomainServiceHealthEvent"):
             patcher = patch.object(getattr(services, name), "validate_domain_attributes", AsyncMock())
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -83,6 +89,9 @@ class IntakeUpsertHookNativeTests(unittest.IsolatedAsyncioTestCase):
                 G2PRegisterSection(register_id=LIVESTOCK, section_id="survey", section_register_id=LIVESTOCK,
                     section_mnemonic="survey", no_of_verifications_required=0, is_list=False,
                     section_ui_schema={"section-title": "Survey", "panels": [{"widgets": [text_widget("surveyor_name")]}]}),
+                G2PRegisterSection(register_id=LIVESTOCK, section_id="location", section_register_id=LIVESTOCK,
+                    section_mnemonic="location", no_of_verifications_required=0, is_list=False,
+                    section_ui_schema=location_schema()),
                 G2PRegisterSection(register_id=LIVESTOCK, section_id="animals", section_register_id=ANIMAL,
                     section_mnemonic="animals", no_of_verifications_required=0, is_list=True,
                     section_ui_schema=table("Livestock details", "ear_tag_id", "species", "breed")),
@@ -95,7 +104,7 @@ class IntakeUpsertHookNativeTests(unittest.IsolatedAsyncioTestCase):
             await session.flush()
             session.add_all([
                 G2PIntakeFormUITabSection(tab_section_id=f"b{order}", tab_id="tab", section_id=section, section_order=order)
-                for order, section in enumerate(("survey", "animals", "health"), 1)])
+                for order, section in enumerate(("survey", "location", "animals", "health"), 1)])
 
     async def asyncTearDown(self):
         await self.fixture.asyncTearDown()
@@ -120,6 +129,29 @@ class IntakeUpsertHookNativeTests(unittest.IsolatedAsyncioTestCase):
         models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
         async with self.fixture.sessions() as session:
             return await session.scalar(select(func.count()).select_from(models.G2PIntakeFormHealthEvent))
+
+    async def test_web_location_coordinates_save_as_numbers(self):
+        from sqlalchemy import Float, Numeric
+        models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
+        columns = models.G2PIntakeFormLivestock.__table__.c
+        for name in ("latitude", "longitude", "altitude"):
+            self.assertIsInstance(columns[name].type, (Float, Numeric))
+        async with self.fixture.sessions.begin() as session:
+            submission_id = await self.save(session, "survey", [{"surveyor_name": "Abebe"}])
+            await self.save(session, "location", [{"latitude": 9.01, "longitude": 38.74}], submission_id)
+            row = (await session.execute(select(models.G2PIntakeFormLivestock).where(
+                models.G2PIntakeFormLivestock.submission_id == submission_id))).scalar_one()
+            for name, value in {"latitude": 9.01, "longitude": 38.74}.items():
+                self.assertEqual(getattr(row, name), value)
+                self.assertNotIsInstance(getattr(row, name), str)
+
+        async with self.fixture.sessions.begin() as session:
+            submission_id = await self.save(session, "survey", [{"surveyor_name": "Hana"}])
+            await self.save(session, "location", [{"latitude": None, "longitude": None}], submission_id)
+            row = (await session.execute(select(models.G2PIntakeFormLivestock).where(
+                models.G2PIntakeFormLivestock.submission_id == submission_id))).scalar_one()
+            self.assertIsNone(row.latitude)
+            self.assertIsNone(row.longitude)
 
     async def test_a_worker_transaction_sees_its_own_unsaved_animal(self):
         # The ingest worker saves every section in one transaction and commits

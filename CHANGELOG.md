@@ -17,6 +17,10 @@ the git log and the pull requests.
 
 ### Added
 
+- Superset dashboards, as OpenG2P's Livestock Registry 1.0.2 ships them: Livestock Overview and Animal Health, on this
+  registry's reporting views. The chart turned the import on without the file, so an install next to a running Superset
+  failed. Built by `scripts/build_dashboards.py`. They show data where `reporting.views.enabled` is true.
+
 - A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging-channel rc ATI runs
   (`1.0.0-rc.484`) with ATI's values from oan-helm `environments/ati`, and the operator actions `prod-dry-run` and
   `prod-deploy` on `main` deploy it to ATI (`ci/pipelines/prod.groovy`, `ci/deploy/deploy-prod.sh`): `--atomic`, a
