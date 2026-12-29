@@ -47,7 +47,7 @@ pipeline {
                 withCredentials([string(credentialsId: 'AWS_ACCOUNT_ID', variable: 'AWS_ACCOUNT_ID'),
                                  [$class: 'AmazonWebServicesCredentialsBinding', credentialsId: 'aws-ecr-creds']]) {
                     script { env.ECR_REGISTRY = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com" }
-                    // The images the chart installs. The connector and the dashboards are not part of this server.
+                    // Our images in the chart. Its connector is the public one of the platform; the dashboards are off.
                     sh '''
                         set -eu
                         mkdir -p "$DOCKER_CONFIG"; chmod 700 "$DOCKER_CONFIG"
