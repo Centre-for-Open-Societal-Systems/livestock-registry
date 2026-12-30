@@ -13,3 +13,17 @@ FROM (VALUES
 JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
 WHERE NOT EXISTS (SELECT 1 FROM public.approval_stage s WHERE s.policy_id=p.id AND s.stage_order=v.stage_order)
 ON CONFLICT (id) DO NOTHING;
+
+-- Role-based policies (validator, then data supervisor). Each stage is satisfied by one decision (any-n, 1) from the
+-- stage's role or from Operations Administrator on this registry's staff portal client. Self-approval and repeat
+-- approvers are allowed. Bound in meta_data/awe-integration/g2p_registry_awe_policy_configurations.sql.
+INSERT INTO public.approval_stage (id,policy_id,stage_order,name,mode,mode_value,sla_hours,parallel_group,skip_if,on_empty,on_breach,escalation_rules_json,created_at,updated_at)
+SELECT v.id,p.id,v.stage_order,v.name,'any-n',1,CAST(NULL AS integer),CAST(NULL AS integer),'null','block',CAST(NULL AS integer),'null',NOW(),NOW()
+FROM (VALUES
+('9868d375-152d-5dec-9bbb-b8d715e19bd0','registry.change_request.livestock.validator-supervisor',1,'L1 - Data Validator'),
+('b5624989-41d7-5d29-9a82-6393a437cd04','registry.change_request.livestock.validator-supervisor',2,'L2 - Data Supervisor'),
+('ec2a64f2-86b6-53fe-aa27-5dc45261b186','registry.intake_form.livestock.validator-supervisor',1,'L1 - Intake Validator'),
+('5f86ce0c-3072-5f34-832a-790eb47a5cc9','registry.intake_form.livestock.validator-supervisor',2,'L2 - Data Supervisor')) AS v(id,policy_key,stage_order,name)
+JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
+WHERE NOT EXISTS (SELECT 1 FROM public.approval_stage s WHERE s.policy_id=p.id AND s.stage_order=v.stage_order)
+ON CONFLICT (id) DO NOTHING;

@@ -35,12 +35,13 @@ def test_seeds_match_the_declared_policies():
     stage_sql = (seeds / "20_approval_stage.sql").read_text()
     rule_sql = (seeds / "30_approver_rule.sql").read_text()
     assert "Officers" not in stage_sql and stage_sql.count("'First approval'") == stage_sql.count("'Second approval'") == 3
-    assert "'all'" not in stage_sql and stage_sql.count("'any-n',1,") == 1
+    # One any-n/1 select for the default stages and one for the role-based (validator, data supervisor) stages.
+    assert "'all'" not in stage_sql and stage_sql.count("'any-n',1,") == 2
     seeded_stage_ids = re.findall(r"\('([0-9a-f-]{36})','registry\.", stage_sql)
-    assert len(seeded_stage_ids) == 6
+    assert len(seeded_stage_ids) == 10  # 6 default, 4 role-based
     assert rule_sql.count("alex.carter") == rule_sql.count("nina.patel") == 3
     assert rule_sql.count('"admin"') == 6
-    assert len(set(re.findall(r"\('([0-9a-f-]{36})'", rule_sql))) == 12, "every approver rule needs its own stable id"
+    assert len(set(re.findall(r"\('([0-9a-f-]{36})'", rule_sql))) == 20, "every approver rule needs its own stable id"
     for key, order in re.findall(r"'(registry\.[a-z_]+\.[a-z-]+\.default)',(\d),'(?:First|Second) approval", stage_sql):
         assert re.search(re.escape("'" + key + "'") + rf",{order},'" + re.escape('{"user_id": "admin"}'), rule_sql)
     # The platform's callback_secret template, carried unchanged (the seed image

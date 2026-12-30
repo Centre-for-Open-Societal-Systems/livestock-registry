@@ -52,7 +52,7 @@ def test_registry_bindings_join_the_awe_policies():
              for key, order in re.findall(r"\('[0-9a-f-]+','([^']+)',(\d+),'\{", values)}
     bound = bindings()
     assert len(registers) == 10 and len(forms) >= 1 and len(bound) >= 3
-    assert len(policies) == 5 and stages and rules
+    assert len(policies) == 7 and stages and rules
 
     problems = []
     for config_id, (scope, register, form, section, policy_type, key) in sorted(bound.items()):
