@@ -43,3 +43,12 @@ def test_the_consent_subject_is_looked_up_in_columns_of_the_holding():
     fields = json.loads(partner_api["REGISTRY_PARTNER_API_DCI_CONSENT_SUBJECT_FIELDS"])
     registers, _ = models()
     assert {"farmer_id", "fayda_fan_id"} <= set(fields["Livestock"]) <= registers["Livestock"]
+
+
+def test_a_partner_can_search_a_holding_by_its_farmer():
+    partner_api = yaml.safe_load(VALUES.read_text(encoding="utf-8"))["registry"]["partnerApi"]["envVars"]
+    id_columns = json.loads(partner_api["REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS"])
+    searchable = set(json.loads(partner_api["REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS"]))
+    registers, _ = models()
+    assert (id_columns["FARMER_ID"], id_columns["UIN"]) == ("farmer_id", "fayda_fan_id")
+    assert {"farmer_id", "fayda_fan_id"} <= searchable & registers["Livestock"]
