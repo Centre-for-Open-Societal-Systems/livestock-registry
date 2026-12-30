@@ -6,6 +6,8 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 from sqlalchemy import select
 
 from .local_date import local_today
+from .plain_text import name_part
+from .audit_snapshot import AuditSnapshotMixin
 
 from .domain_validation_utils import (
     field_label,
@@ -55,7 +57,7 @@ _REQUIRED_FIELDS = {
 }
 
 
-class G2PRegisterDomainServiceVaccination(EventIntakeCheckMixin, EarTagExistsMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceVaccination(EventIntakeCheckMixin, EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields
@@ -297,7 +299,7 @@ class G2PRegisterDomainServiceVaccination(EventIntakeCheckMixin, EarTagExistsMix
         if extra:
             record_name.extend(str(item).strip() for item in extra if str(item).strip())
         record_name.extend(
-            str(payload.get(key)).strip()
+            name_part(key, payload.get(key))
             for key in keys
             if str(payload.get(key) or "").strip()
         )

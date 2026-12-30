@@ -29,13 +29,14 @@ def test_fayda_and_veterinarian_messages_name_the_labelled_field():
 def test_animal_table_labels_are_sentence_case():
     text = seeded()
     for old, new in [("Livestock Ear Tag", "Ear tag"), ("Quantity (Head Count)", "Number of animals (head count)"),
-                     ("Secondary Identifier", "Secondary identifier"), ("Add Livestock Details", "Add livestock details")]:
+                     ("Secondary Identifier", "Secondary identifier"), ("Add Livestock Details", "Add livestock details"),
+                     ("Related model", "Record type")]:
         assert new in text, old
 
 
 def test_register_descriptions_and_subject_are_sentence_case():
     definitions = rows("g2p_register_definitions")
-    assert len(definitions) == 9
+    assert len(definitions) == 10
     for row in definitions:
         text = row["register_description"]
         assert text == text[0] + text[1:].lower() or text.startswith("Animals in"), text
