@@ -74,11 +74,12 @@ class ResolverSecretReuse(unittest.TestCase):
     def test_the_workers_connection_setting_comes_from_the_chart(self):
         name = "REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE"
         before = {"registry": {"celeryWorker": {"envVars": {name: "1800", "REGISTRY_CELERY_WORKERS_DB_POOL_SIZE": "7"}}}}
-        self.assertEqual([entry["value"] for entry in entries(before, drop=False, key=name)], ["1800"])
-        self.assertEqual([entry["value"] for entry in entries(before, drop=True, key=name)], ["0"])
+        # Rendered twice: on the worker and on its init container.
+        self.assertEqual([entry["value"] for entry in entries(before, drop=False, key=name)], ["1800", "1800"])
+        self.assertEqual([entry["value"] for entry in entries(before, drop=True, key=name)], ["0", "0"])
         # Every other saved setting stays.
         self.assertEqual([entry["value"] for entry in entries(before, drop=True, key="REGISTRY_CELERY_WORKERS_DB_POOL_SIZE")],
-                         ["7"])
+                         ["7", "7"])
 
     def test_the_deploy_drops_after_reading_and_before_every_render_and_upgrade(self):
         text = "\n".join(line for line in DEPLOY.read_text(encoding="utf-8").splitlines()
