@@ -190,15 +190,19 @@ registry:
     runAsHook: false
 
   # Functional-ID pools, one per register that mints IDs (pool = register
-  # mnemonic in lowercase; no prefix): the Animal register, ten digits (e.g.
-  # 4817203956), and the Veterinarian register, eight. LivestockEvent needs no
-  # pool. Helm merges maps, so the subchart's default pools are inherited and
-  # provisioned unused — harmless.
+  # mnemonic in lowercase). Only the Livestock register does: LS- and twelve
+  # digits. The other pools here and those of the subchart (Helm merges maps)
+  # exist already and are not used; their lengths stay as they were created.
   idgenerator:
     enabled: true
     idGenerator:
+      # The generator reads its types only when it starts: a changed type restarts it.
+      podAnnotations:
+        checksum/id-types: '{{ .Values.idGenerator.appConfig.idTypes | toJson | sha256sum }}'
       appConfig:
         idTypes:
+          livestock:
+            idLength: 12
           animal:
             idLength: 10
           veterinarian:
