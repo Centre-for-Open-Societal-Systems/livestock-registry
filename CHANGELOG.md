@@ -18,6 +18,7 @@ the git log and the pull requests.
 
 ### Removed
 
+- The Audit Log tab, register and retention task. Existing audit rows stay in the database.
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
 - Reminder emails (vaccination due, approval waiting, expected birth) and outbreak alerts. Overdue vaccinations are
   still flagged every hour.
