@@ -78,9 +78,6 @@ export function EthiopianTwinWidget({ config }: { config: Record<string, unknown
 
     const labelKey = String(config['widget-label'] ?? '');
     const label = (labelKey && t?.(labelKey)) || labelKey;
-    if (config['widget-inline-label'] === true) {
-        return createElement('span', { className: 'text-base owt-text font-medium', title: twin ?? '' }, twin ?? '');
-    }
     return createElement(
         'div',
         { className: 'mb-[10px] TextDisplayWidget flex flex-col sm:flex-row sm:items-start' },

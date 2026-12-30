@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Provider } from 'react-redux';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -11,16 +11,19 @@ import { installDateEntry } from '../overrides/src/oan/widgets/dateEntry';
 import type { WidgetStore } from '@openg2p/registry-widgets';
 
 vi.mock('../overrides/src/oan/widgets/AnimalPickerWidget', () => ({ AnimalPickerWidget: () => null }));
-vi.mock('../overrides/src/oan/widgets/RecordLinkWidget', () => ({ RecordLinkWidget: () => null }));
+vi.mock('@/i18n/navigation', () => ({ Link: ({ children }: { children: string }) => children }));
 
 type SeededSection = { section: Record<string, any>; sectionId: string; sectionRegisterId: string };
-const FIXTURES = resolve(process.cwd(), 'tests/fixtures');
+const FIXTURES = existsSync(resolve(process.cwd(), 'tests/fixtures'))
+  ? resolve(process.cwd(), 'tests/fixtures')
+  : resolve(process.cwd(), 'ui/staff-ui/tests/fixtures');
 function seeded(name: string): SeededSection {
   return JSON.parse(readFileSync(resolve(FIXTURES, `${name}.json`), 'utf8')) as SeededSection;
 }
 const ANIMAL = seeded('livestock_animal_details_section_01');
 const BREEDING = seeded('livestock_breeding_details_section_01');
 const VACCINATION = seeded('livestock_vaccination_details_section_01');
+const FARMER_RECORDS = seeded('livestock_farmer_livestock_records_section_01');
 const allWidgets = (value: unknown): Array<Record<string, any>> => {
   if (Array.isArray(value)) return value.flatMap(allWidgets);
   if (!value || typeof value !== 'object') return [];
@@ -75,6 +78,7 @@ it('makes every seeded date Gregorian and keeps each twin display-only beside it
       expect(date['widget-data-format']?.calendar).toBe('gregory');
       expect(twin).toBeDefined();
       expect(twin?.['widget-gregorian-field']).toBe(date['column-key']);
+      expect(twin?.['widget-label']).toBe(`${date['widget-label']} (Ethiopian calendar)`);
       expect(twin?.['widget-readonly']).toBe(true);
       expect(twin?.['widget-required']).toBe(false);
       expect(twin?.['widget-twin-save']).toBe(false);
@@ -172,4 +176,29 @@ it('shows a breeding twin and follows the calving suggestion in the actual row e
   await waitFor(() => expect(dialog.textContent).toContain('2016-01-01'));
   await waitFor(() => expect((dialog.querySelector('[data-widget-id$="-expected_calving_date"] input[type="date"]') as HTMLInputElement).value).toBe('2024-06-18'));
   expect(rendered.store.getState().widget.values[date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!]).toBe('2023-09-12');
+});
+
+it('shows Gregorian registration dates and the empty-date dash in the real Farmer livestock table', async () => {
+  const store = createWidgetStore();
+  const records = [
+    { registration_date: '2023-09-12', total_animals: 2, record_status: 'ACTIVE' },
+    { registration_date: '2023-09-13', total_animals: 1, record_status: 'ACTIVE' },
+    { registration_date: null, total_animals: 3, record_status: 'ACTIVE' },
+  ];
+  const initial = { [FARMER_RECORDS.sectionRegisterId]: { records } };
+  store.dispatch(setValues(initial as never));
+  const view = render(createElement(Provider as never, { store },
+    createElement(WidgetProvider as never, { store, schemaData: initial, dataSourceRequestHandler: handler() },
+      createElement(SectionRenderer as never, {
+        section: FARMER_RECORDS.section,
+        sectionRegisterId: FARMER_RECORDS.sectionRegisterId,
+        dbSectionId: FARMER_RECORDS.sectionId,
+        schemaData: initial,
+        dataSourceRequestHandler: handler(),
+      }))));
+  await waitFor(() => expect(view.container.querySelectorAll('tbody tr')).toHaveLength(3));
+  const rows = Array.from(view.container.querySelectorAll('tbody tr'));
+  expect(rows[0].querySelectorAll('td').item(1)?.textContent?.trim()).toBe('12/09/2023');
+  expect(rows[1].querySelectorAll('td').item(1)?.textContent?.trim()).toBe('13/09/2023');
+  expect(rows[2].querySelectorAll('td').item(1)?.textContent?.trim()).toBe('-');
 });

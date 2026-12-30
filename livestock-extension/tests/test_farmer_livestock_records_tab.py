@@ -65,13 +65,8 @@ def test_the_section_is_read_only_and_in_no_intake_form():
 
 def test_the_columns_are_fields_of_the_record_and_codes_are_shown_as_words():
     columns = {c["column-key"]: c for c in table()[1]["widget-data-columns"]}
-    assert list(columns) == ["functional_record_id", "registration_date", "registration_date_ec", "total_animals", "record_status"]
-    twin = columns["registration_date_ec"]
-    assert twin["widget"] == "parent-lookup"
-    assert twin["widget-variant"] == "oan-ethiopian-twin"
-    assert twin["widget-twin-save"] is False
-    assert "widget-data-path" not in twin
-    assert all(c.get("widget-data-path") == key for key, c in columns.items() if key != "registration_date_ec")
+    assert list(columns) == ["functional_record_id", "registration_date", "total_animals", "record_status"]
+    assert all(c["widget-data-path"] == key for key, c in columns.items())
     options = columns["record_status"]["widget-data-source"]["options"]
     assert {o["value"]: o["label"] for o in options} == STATUS
 

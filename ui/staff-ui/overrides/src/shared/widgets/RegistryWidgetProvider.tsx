@@ -5,14 +5,13 @@ import { WidgetProvider, createWidgetStore } from '@openg2p/registry-widgets';
 import { useTranslations } from 'next-intl';
 import { useRuntimeConfig } from '@/context/RuntimeConfigContext';
 import { dataSourceRequestHandler } from '@/shared/services';
-import { brandingToWidgetTheme } from './brandingToWidgetTheme';
+import { brandingToWidgetTheme } from '@/shared/widgets/brandingToWidgetTheme';
 // OAN: registers the OAN widgets once, after the package's defaults, wherever
 // registry widgets render.
-import '@/oan/widgets/register';
+import '../../oan/widgets/register';
 // OAN: validation messages show their translated text, not their key.
-import { nextIntlLookup, translateValidationAction, translatingStore } from '@/oan/validationMessages';
-import { installDateEntry } from '@/oan/widgets/dateEntry';
-import { translateDateErrorAction } from './dateErrorGuard';
+import { nextIntlLookup, translateValidationAction, translatingStore } from '../../oan/validationMessages';
+import { installDateEntry } from '../../oan/widgets/dateEntry';
 
 type RegistryWidgetProviderProps = ComponentProps<typeof WidgetProvider>;
 
@@ -33,17 +32,16 @@ export function RegistryWidgetProvider({
   // OAN: the same store (WidgetProvider makes one when none is given), with a
   // dispatch that translates "validation_*" message keys. The lookup is read
   // through a ref so a new translator never replaces the store.
-  const lookup = useMemo(() => nextIntlLookup(translations), [translations]);
+  const lookup = useRef(nextIntlLookup(translations));
+  lookup.current = nextIntlLookup(translations);
   const widgetStore = useMemo(
-    () => translatingStore(store ?? createWidgetStore(), lookup),
-    [lookup, store],
+    () => translatingStore(store ?? createWidgetStore(), (key) => lookup.current(key)),
+    [store],
   );
   const rootRef = useRef<HTMLDivElement>(null);
-  const translateDateAction = useCallback((action: unknown) => translateDateErrorAction(
-    action,
-    (value) => translateValidationAction(value, lookup),
-  ), [lookup]);
-  const dateMessage = lookup('validation_date_full') ?? 'Enter the full date';
+  const translateDateAction = useCallback((action: unknown) =>
+    translateValidationAction(action, (key) => lookup.current(key)), []);
+  const dateMessage = lookup.current('validation_date_full') ?? 'Enter the full date';
   installDateEntry(widgetStore, dateMessage, undefined, translateDateAction);
   useEffect(() => {
     if (rootRef.current) installDateEntry(widgetStore, dateMessage, rootRef.current, translateDateAction);

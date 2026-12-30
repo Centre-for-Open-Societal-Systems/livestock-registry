@@ -45,7 +45,7 @@ def test_each_editable_date_is_gregorian_and_has_a_display_only_twin():
         twin = twin_for(source, schema_widgets)
         assert twin is not None, source
         assert twin.get("widget-gregorian-field") == (source.get("column-key") or source.get("widget-data-path")), source
-        assert twin.get("widget-label") == "ethiopian_date", source
+        assert twin.get("widget-label") == f"{source['widget-label']} (Ethiopian calendar)", source
         assert twin.get("widget-readonly") is True, source
         assert twin.get("widget-required") is False, source
         assert twin.get("widget-twin-save") is False, source
@@ -63,13 +63,12 @@ def test_system_and_summary_dates_do_not_keep_an_ethiopian_only_display():
     applied_on = next(w for w in all_widgets if w.get("column-key") == "applied_on")
     assert applied_on.get("widget-readonly") is True
     assert "calendar" not in applied_on.get("widget-data-format", {})
-    registration = next(w for w in all_widgets if w.get("column-key") == "registration_date"
-                        and w.get("widget-readonly") is True)
+    registration_section = sections()["livestock_farmer_livestock_records_section_01"]
+    registration_columns = list(widgets(registration_section))
+    registration = next(w for w in registration_columns if w.get("column-key") == "registration_date")
     assert registration.get("widget-data-format", {}).get("calendar") == "gregory"
-    list_twin = next(w for w in all_widgets if w.get("widget-variant") == "oan-ethiopian-twin")
-    assert list_twin.get("widget-gregorian-field") == "registration_date"
-    assert list_twin.get("widget-twin-save") is False
-    assert "widget-data-path" not in list_twin
+    assert not any(w.get("widget-gregorian-field") == "registration_date"
+                   for w in registration_columns)
 
 
 def test_date_entry_guard_and_twin_are_registered():
@@ -77,4 +76,21 @@ def test_date_entry_guard_and_twin_are_registered():
     provider = (ROOT / "ui/staff-ui/overrides/src/shared/widgets/RegistryWidgetProvider.tsx").read_text(encoding="utf-8")
     assert "oan-ethiopian-twin" in source
     assert "installDateEntry" in provider
-    assert "translateDateErrorAction" in provider
+    assert "translateValidationAction" in provider
+
+
+def test_field_labels_and_full_date_messages_exist_without_the_generic_key():
+    domain = json.loads((ROOT / "translation/domain.json").read_text(encoding="utf-8"))
+    labels = {
+        widget["widget-label"]
+        for schema in sections().values()
+        for widget in widgets(schema)
+        if widget.get("widget") == "oan-ethiopian-twin"
+    }
+    assert labels
+    assert all(domain[label] == label for label in labels)
+    assert "ethiopian_date" not in domain
+    language_seed = (ROOT / "livestock-extension/src/openg2p_registry_livestock_extension/meta_data/registry-configurations/registry_languages.sql").read_text(encoding="utf-8")
+    assert "'ethiopian_date'" not in language_seed
+    assert all(f"'{label}'" in language_seed for label in labels)
+    assert "WHEN 'ti' THEN 'ምሉእ ዕለት ኣእትዉ'" in language_seed

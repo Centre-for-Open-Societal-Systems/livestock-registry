@@ -1847,7 +1847,17 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "validation_date_onset_min": "Date of onset: the date is before 1900. Enter a date on or after 01/01/1900.",
  "validation_date_not_future": "The date is in the future. Enter today or an earlier date.",
  "validation_date_full": "Enter the full date",
- "ethiopian_date": "Ethiopian date",
+ "Date of birth (Ethiopian calendar)": "Date of birth (Ethiopian calendar)",
+ "Registration date (Ethiopian calendar)": "Registration date (Ethiopian calendar)",
+ "Breeding date (Ethiopian calendar)": "Breeding date (Ethiopian calendar)",
+ "Expected calving date (Ethiopian calendar)": "Expected calving date (Ethiopian calendar)",
+ "Pregnancy confirmation date (Ethiopian calendar)": "Pregnancy confirmation date (Ethiopian calendar)",
+ "Date of onset (Ethiopian calendar)": "Date of onset (Ethiopian calendar)",
+ "Date of resolution (Ethiopian calendar)": "Date of resolution (Ethiopian calendar)",
+ "Date of retagging (Ethiopian calendar)": "Date of retagging (Ethiopian calendar)",
+ "Vaccination date (Ethiopian calendar)": "Vaccination date (Ethiopian calendar)",
+ "Next due date (Ethiopian calendar)": "Next due date (Ethiopian calendar)",
+ "Event date (Ethiopian calendar)": "Event date (Ethiopian calendar)",
  "validation_date_resolution_after_onset": "Date of resolution cannot be before the date of onset or 01/01/1900.",
  "validation_registration_date_after_birth": "Registration date cannot be before the date of birth or 01/01/1900.",
  "validation_pregnancy_confirmation_after_breeding": "Pregnancy confirmation date cannot be before the breeding date or 01/01/1900.",
@@ -1937,15 +1947,77 @@ SELECT localized.language_id, localized.language_code, localized.language_label,
            'Record number', localized.record_number,
            'Record status', localized.record_header,
            'Registration date', localized.registration_date,
-           'ethiopian_date', CASE localized.language_code
-                WHEN 'am' THEN 'የኢትዮጵያ ቀን'
-                WHEN 'om' THEN 'Guyyaa Itoophiyaa'
-                ELSE 'Ethiopian date'
-            END,
            'validation_date_full', CASE localized.language_code
                 WHEN 'am' THEN 'ሙሉ ቀኑን ያስገቡ'
                 WHEN 'om' THEN 'Guyyaa guutuu galchi'
+                WHEN 'ti' THEN 'ምሉእ ዕለት ኣእትዉ'
                 ELSE 'Enter the full date'
+            END,
+           'Date of birth (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የትውልድ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa dhalootaa (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ልደት (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Date of birth (Ethiopian calendar)'
+            END,
+           'Registration date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የምዝገባ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa galmee (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ምዝገባ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Registration date (Ethiopian calendar)'
+            END,
+           'Breeding date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የመራቢያ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa walhormaataa (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ምጥራይ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Breeding date (Ethiopian calendar)'
+            END,
+           'Expected calving date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የሚጠበቀው የወሊድ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa dhalootaa eegamu (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዝጽበ ዕለት ምውላድ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Expected calving date (Ethiopian calendar)'
+            END,
+           'Pregnancy confirmation date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የእርግዝና ማረጋገጫ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa mirkaneessa ulfaa (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ምርግጋጽ ጥንሲ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Pregnancy confirmation date (Ethiopian calendar)'
+            END,
+           'Date of onset (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የመጀመሪያ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa jalqabaa (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት መጀመርታ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Date of onset (Ethiopian calendar)'
+            END,
+           'Date of resolution (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የመፍትሄ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa furmaataa (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ፍታሕ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Date of resolution (Ethiopian calendar)'
+            END,
+           'Date of retagging (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የመለያ መቀየሪያ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa mallattoo jijjiiruu (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ምቕያር መለለዪ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Date of retagging (Ethiopian calendar)'
+            END,
+           'Vaccination date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የክትባት ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa talaallii (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ክታበት (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Vaccination date (Ethiopian calendar)'
+            END,
+           'Next due date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'ቀጣይ የሚደርስበት ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa itti aanu (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ዝግብእ ቀጻሊ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Next due date (Ethiopian calendar)'
+            END,
+           'Event date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የክስተት ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa taatee (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ፍጻመ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Event date (Ethiopian calendar)'
             END,
            'Total animals', localized.total_animals,
            'Active', localized.active,
@@ -1969,8 +2041,18 @@ ON CONFLICT (language_code) DO UPDATE SET
         'Record number', EXCLUDED.domain_translation ->> 'Record number',
         'Record status', EXCLUDED.domain_translation ->> 'Record status',
         'Registration date', EXCLUDED.domain_translation ->> 'Registration date',
-        'ethiopian_date', EXCLUDED.domain_translation ->> 'ethiopian_date',
         'validation_date_full', EXCLUDED.domain_translation ->> 'validation_date_full',
+        'Date of birth (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Date of birth (Ethiopian calendar)',
+        'Registration date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Registration date (Ethiopian calendar)',
+        'Breeding date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Breeding date (Ethiopian calendar)',
+        'Expected calving date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Expected calving date (Ethiopian calendar)',
+        'Pregnancy confirmation date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Pregnancy confirmation date (Ethiopian calendar)',
+        'Date of onset (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Date of onset (Ethiopian calendar)',
+        'Date of resolution (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Date of resolution (Ethiopian calendar)',
+        'Date of retagging (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Date of retagging (Ethiopian calendar)',
+        'Vaccination date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Vaccination date (Ethiopian calendar)',
+        'Next due date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Next due date (Ethiopian calendar)',
+        'Event date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Event date (Ethiopian calendar)',
         'Total animals', EXCLUDED.domain_translation ->> 'Total animals',
         'Active', EXCLUDED.domain_translation ->> 'Active',
         'Inactive', EXCLUDED.domain_translation ->> 'Inactive',

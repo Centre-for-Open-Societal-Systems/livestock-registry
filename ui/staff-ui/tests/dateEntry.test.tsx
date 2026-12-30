@@ -1,8 +1,18 @@
 import { act, createElement } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { WidgetProvider, createWidgetStore, setValues, widgetRegistry, type WidgetStore } from '@openg2p/registry-widgets';
+import { useSelector } from 'react-redux';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WidgetProvider, createWidgetStore, setError, setValues, widgetRegistry, type WidgetStore } from '@openg2p/registry-widgets';
 import { createRoot, type Root } from 'react-dom/client';
 import { installDateEntry } from '../overrides/src/oan/widgets/dateEntry';
+import { RegistryWidgetProvider } from '../overrides/src/shared/widgets/RegistryWidgetProvider';
+import { translateValidationAction } from '../overrides/src/oan/validationMessages';
+
+const providerMessages = vi.hoisted(() => ({ current: null as null | ((key: string) => string) & { has: (key: string) => boolean; raw: (key: string) => unknown } }));
+vi.mock('next-intl', () => ({ useTranslations: () => providerMessages.current }));
+vi.mock('@/context/RuntimeConfigContext', () => ({ useRuntimeConfig: () => ({ config: { branding: {} } }) }));
+vi.mock('@/shared/services', () => ({ dataSourceRequestHandler: async () => [] }));
+vi.mock('@/shared/widgets/brandingToWidgetTheme', () => ({ brandingToWidgetTheme: () => ({}) }));
+vi.mock('@/i18n/navigation', () => ({ Link: ({ children }: { children: string }) => children }));
 
 const ROOT = 'da-date-test';
 let root: Root | undefined;
@@ -22,9 +32,60 @@ function report(input: HTMLInputElement, value: string, badInput = false) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 function saved(store: WidgetStore) { return (store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.service_date; }
-afterEach(() => { act(() => root?.unmount()); document.body.replaceChildren(); root = undefined; host = undefined; });
+afterEach(() => { act(() => root?.unmount()); document.body.replaceChildren(); root = undefined; host = undefined; providerMessages.current = null; });
+
+function translator(dateMessage: string) {
+  const t = ((key: string) => key) as ((key: string) => string) & { has: (key: string) => boolean; raw: (key: string) => unknown };
+  t.has = () => true;
+  t.raw = (key) => key === 'validation_date_full' ? dateMessage : key;
+  return t;
+}
+
+function StoredValue() {
+  const value = useSelector((state: { widget: { values: Record<string, Record<string, unknown>> } }) => state.widget.values[ROOT]?.service_date);
+  return createElement('output', { 'data-testid': 'stored-date' }, String(value ?? ''));
+}
 
 describe('DA date entry', () => {
+  it('keeps a typed value when the real provider receives a different translator', async () => {
+    providerMessages.current = translator('Enter the full date');
+    host = document.createElement('div'); document.body.append(host); root = createRoot(host);
+    const DateWidget = widgetRegistry.getAll().find((item) => item.widget === 'date')?.component;
+    const view = (dateMessage: string) => {
+      providerMessages.current = translator(dateMessage);
+      return createElement(RegistryWidgetProvider as never, null,
+        createElement('div', { 'data-widget-id': 'service_date' }, createElement(DateWidget as never, { config: config() })),
+        createElement(StoredValue));
+    };
+    await act(async () => root!.render(view('Enter the full date')));
+    const input = host.querySelector<HTMLInputElement>('input[type="date"]')!;
+    await act(async () => report(input, '2023-09-12'));
+    expect(host.querySelector('[data-testid="stored-date"]')?.textContent).toBe('2023-09-12');
+    await act(async () => root!.render(view('Enter the complete date')));
+    expect(host.querySelector<HTMLInputElement>('input[type="date"]')?.value).toBe('2023-09-12');
+    expect(host.querySelector('[data-testid="stored-date"]')?.textContent).toBe('2023-09-12');
+  });
+
+  it('translates before suppressing equal errors and still dispatches changed and cleared errors', () => {
+    const store = createWidgetStore();
+    const original = store.dispatch.bind(store);
+    let dispatches = 0;
+    store.dispatch = ((action: unknown) => { dispatches++; return original(action as never); }) as typeof store.dispatch;
+    installDateEntry(store, 'Enter the full date', undefined,
+      (action) => translateValidationAction(action, (key) => key === 'validation_date_full' ? 'Enter the full date' : undefined));
+    act(() => store.dispatch(setError({ widgetId: 'service_date', errors: ['validation_date_full'] })));
+    expect(store.getState().widget.errors.service_date).toEqual(['Enter the full date']);
+    const firstDispatchCount = dispatches;
+    act(() => store.dispatch(setError({ widgetId: 'service_date', errors: ['validation_date_full'] })));
+    expect(dispatches).toBe(firstDispatchCount);
+    act(() => store.dispatch(setError({ widgetId: 'service_date', errors: ['validation_date_not_future'] })));
+    expect(store.getState().widget.errors.service_date).toEqual(['validation_date_not_future']);
+    expect(dispatches).toBe(firstDispatchCount + 1);
+    act(() => store.dispatch(setError({ widgetId: 'service_date', errors: [] })));
+    expect(store.getState().widget.errors.service_date ?? []).toEqual([]);
+    expect(dispatches).toBe(firstDispatchCount + 2);
+  });
+
   it('holds short year values and accepts the full date', async () => {
     const store = createWidgetStore(); const input = await mount(store);
     act(() => store.dispatch(setValues({ [ROOT]: { service_date: '1980-01-02' } } as never)));
