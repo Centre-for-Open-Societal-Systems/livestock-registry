@@ -38,8 +38,10 @@ Submit (Livestock)                  Livestock pipeline                          
   Farmer has been added: the decision call is stopped before the workflow engine records it, and each attempt sends
   the notice again (`awe_proxy.py`). Rejecting never waits. With the setting unset, such a record can be submitted
   but not approved. A Fayda Alias Number that is not the Farmer's own is refused at Submit, or at approval when the Farmer
-  arrives later. A Farmer ID the Farmer Registry has no approved farmer for never arrives (the ingestion row says
-  why), so the approver rejects it.
+  arrives later. When the Farmer Registry has no approved farmer with that Farmer ID, the approver is told so and no
+  further notice is sent: the approver rejects the intake, or approves it once the farmer is approved there.
+  An empty Fayda Alias Number is filled at Submit and at approval from the Farmer here, so that a search by it finds
+  the record.
 * **Intake auto-approve (accepted tradeoff).** The pipeline-only Farmer intake form is bound to a policy that
   approves without a task. What guards it is that no human can use that form, and that the details come from the
   Farmer Registry's signed, consented answer or from a notice signed by a registered partner.
