@@ -10,7 +10,8 @@ import { brandingToWidgetTheme } from './brandingToWidgetTheme';
 // registry widgets render.
 import '@/oan/widgets/register';
 // OAN: validation messages show their translated text, not their key.
-import { nextIntlLookup, translatingStore } from '@/oan/validationMessages';
+import { nextIntlLookup, translateValidationAction, translatingStore } from '@/oan/validationMessages';
+import { installDateErrorGuard } from './dateErrorGuard';
 
 type RegistryWidgetProviderProps = ComponentProps<typeof WidgetProvider>;
 
@@ -37,6 +38,7 @@ export function RegistryWidgetProvider({
     () => translatingStore(store ?? createWidgetStore(), (key) => lookup.current(key)),
     [store],
   );
+  installDateErrorGuard(widgetStore, (action) => translateValidationAction(action, (key) => lookup.current(key)));
 
   return (
     <WidgetProvider
