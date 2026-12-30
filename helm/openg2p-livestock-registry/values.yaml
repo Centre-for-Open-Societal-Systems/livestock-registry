@@ -115,11 +115,11 @@ registry:
       REGISTRY_PARTNER_API_AWE_DEFAULT_CALLBACK_URL: '{{ tpl .Values.global.aweDefaultCallbackUrl $ }}'
       REGISTRY_PARTNER_API_AWE_CALLBACK_SECRET_ID: '{{ tpl .Values.global.aweCallbackSecretId $ }}'
       REGISTRY_PARTNER_API_AWE_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: '{{ .Values.global.aweWebhookTimestampToleranceSeconds }}'
-      # DCI search on the Animal register. A partner finds a farmer's animals by
-      # the owner: "UIN" (the national ID) or "FARMER_ID" in an idtype-value
-      # query, or an expression on the allow-listed columns below.
-      REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS: '{"UIN": "owner_national_id", "FARMER_ID": "owner_farmer_id", "FID": "functional_record_id"}'
-      REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS: '["functional_record_id", "record_status", "search_text", "ear_tag_number", "species", "breed", "sex", "date_of_birth", "dam_id", "owner_farmer_id", "owner_national_id", "geo_lowest_level_value_id"]'
+      # DCI search on the Livestock register. A partner finds a farmer's holding
+      # by "UIN" (the FAN) or "FARMER_ID" in an idtype-value query, or by an
+      # expression on the allow-listed columns below.
+      REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS: '{"UIN": "fayda_fan_id", "FARMER_ID": "farmer_id", "FID": "functional_record_id"}'
+      REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS: '["functional_record_id", "record_status", "search_text", "ear_tag_number", "species", "breed", "sex", "date_of_birth", "dam_id", "farmer_id", "fayda_fan_id", "geo_lowest_level_value_id"]'
       # Under a farmer's consent, every animal returned must be the farmer's: an
       # animal is not a person, so it is the consent subject's when its owner is
       # (by national ID or Farmer ID), not by its own Animal ID.
