@@ -6,6 +6,10 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Changed
+
+- The approver is told when the Farmer Registry has no approved farmer with the Farmer ID, and an empty FAN is filled from the farmer at Submit and approval.
+
 ### Fixed
 
 - An out-of-range date no longer triggers repeated identical validation updates.
