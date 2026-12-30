@@ -54,7 +54,7 @@ def call() {
                         sh '''
                           set -eu
                           status=0
-                          python3 .oan-helm/scripts/ci/publish_chart.py built-chart/*.tgz || status=$?
+                          python3 .oan-helm/scripts/ci/publish_chart.py built-chart/*.tgz --release-candidate || status=$?
                           case $status in
                             0|4) echo "published $(basename built-chart/*.tgz)" ;;
                             *) exit "$status" ;;
