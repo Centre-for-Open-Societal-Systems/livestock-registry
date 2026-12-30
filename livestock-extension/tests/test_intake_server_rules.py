@@ -4,6 +4,7 @@ import asyncio
 import importlib
 import os
 from datetime import UTC, date, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -121,6 +122,12 @@ def test_the_installed_validator_rewords_what_core_refuses(monkeypatch):
     assert caught.value.message == "Species: choose a species from the list (Cattle, Goats, Sheep)."
     run(validator.validate_records([{"species": "GOATS"}], field_map=field_map))
     assert messages.install_attribute_messages() is validator
+
+
+def test_the_service_start_installs_the_worded_messages():
+    app = Path(messages.__file__).parents[2] / "app.py"
+    start = app.read_text(encoding="utf-8").split("def initialize", 1)[1].split("def migrate_database", 1)[0]
+    assert "\n        install_attribute_messages()\n" in start
 
 
 # C. required-field message -----------------------------------------------------

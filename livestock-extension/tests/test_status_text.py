@@ -24,14 +24,14 @@ def test_every_register_mnemonic_has_display_text():
     mnemonics = {r["register_mnemonic"] for r in rows("g2p_register_definitions")}
     texts = translations()
     for mnemonic in ("Animal", "Livestock", "Farmer", "VitalEvent", "Breeding", "Vaccination", "Retagging",
-                     "VaccineSchedule", "AuditLog", "HealthEvent"):
+                     "VaccineSchedule", "HealthEvent"):
         assert mnemonic in mnemonics and mnemonic in texts, mnemonic
 
 
 def test_every_tab_label_key_in_the_seeds_has_an_english_entry():
     tabs = {r["tab_label"] for table in ("g2p_register_ui_tabs", "g2p_intake_form_ui_tabs") for r in rows(table)}
     assert {"livestock_farmer_tab", "livestock_livestock_tab", "livestock_animal_tab", "livestock_health_event_tab",
-            "livestock_vital_event_tab", "livestock_import_batch_tab"} <= tabs
+            "livestock_vital_event_tab"} <= tabs
     texts = translations()
     missing = [key for key in tabs if not texts.get(key)]
     assert not missing, missing

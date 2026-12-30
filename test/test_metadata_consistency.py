@@ -129,7 +129,7 @@ def test_model_source_yields_every_register():
     registers, tables = models()
     assert set(registers) == {mnemonic for mnemonic, _ in definitions().values()} == {
         "Farmer", "Livestock", "Animal", "HealthEvent", "Vaccination", "VitalEvent", "Breeding", "VaccineSchedule",
-        "AuditLog", "Retagging"}
+        "Retagging"}
     assert {"g2p_register_livestocks", "g2p_register_animals", "g2p_register_breedings"} <= set(tables)
     assert {"region", "kebele_id", "latitude", "search_text"} <= columns("Livestock")
     assert {"ear_tag_id", "ai_technician_name", "link_internal_record_id"} <= columns("Breeding")

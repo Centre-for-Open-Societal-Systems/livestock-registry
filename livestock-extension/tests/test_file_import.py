@@ -35,7 +35,7 @@ ANIMAL = {'ear_tag_id', 'secondary_identifier', 'species', 'breed', 'quantity', 
 ANIMAL_REQUIRED = {'species', 'breed', 'gender', 'health_status', 'vaccination_status', 'registration_date'}
 CHILD_SECTIONS = {'ls_health_event_details', 'ls_vaccination_details',
                   'ls_vital_event_details', 'ls_breeding_details', 'ls_vaccine_schedule_details',
-                  'ls_retagging_details', 'ls_import_batch_details', 'ls_audit_log_details'}
+                  'ls_retagging_details', 'ls_import_batch_details'}
 IDENTITY_ROW = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000 1234 5678 9012'}
 ANIMAL_ROW = {'ear_tag_id': 'ET0000000013', 'species': 'CATTLE', 'breed': 'BREED_LOCAL', 'date_of_birth': '2020-01-01',
               'gender': 'FEMALE', 'health_status': 'HEALTHY', 'vaccination_status': 'UP_TO_DATE',
@@ -356,4 +356,4 @@ def test_import_batch_register_is_not_seeded():
     seeded = ''.join(p.read_text(encoding='utf-8') for p in META.rglob('*.sql'))
     for retired in (RETIRED_REGISTER, 'livestock_import_batch_details_section_01', 'ls_import_batch_details'):
         assert retired not in seeded, retired
-    assert 'livestock_import_batch_tab' in {r['tab_label'] for r in rows('g2p_register_ui_tabs')}
+    assert 'livestock_import_batch_tab' not in {r['tab_label'] for r in rows('g2p_register_ui_tabs')}

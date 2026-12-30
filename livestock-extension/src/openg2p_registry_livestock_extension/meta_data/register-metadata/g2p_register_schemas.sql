@@ -81,21 +81,6 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
   "allowed_operators": ["eq"]
  }
 ]'),
-('6a3699f0-4b17-5d0d-b8b3-4822bfdab7aa','[]','[
- {"order": 1, "field_name": "event_timestamp", "display_label": "Timestamp"},
- {"order": 2, "field_name": "action_type", "display_label": "Action"},
- {"order": 3, "field_name": "user_name", "display_label": "User"},
- {"order": 4, "field_name": "res_model", "display_label": "Model"},
- {"order": 5, "field_name": "animal_id", "display_label": "Animal ID"}
-]','[
- {
-  "order": 1,
-  "field_name": "action_type",
-  "filter_type": "select",
-  "display_label": "Action",
-  "allowed_operators": ["eq"]
- }
-]'),
 ('76811bf6-07df-5ed4-9466-13b782f627fe','[]','[
  {"order": 1, "field_name": "ear_tag_id", "display_label": "Ear tag"},
  {"order": 2, "field_name": "event_type", "display_label": "Event type"},

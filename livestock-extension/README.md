@@ -25,7 +25,20 @@ and `*_event_ids` one2many fields.
 | `VitalEvent` | Livestock | `g2p_register_vital_events` | `g2p.livestock.vital.event` |
 | `Breeding` | Livestock | `g2p_register_breedings` | `g2p.livestock.breeding` |
 | `VaccineSchedule` | Livestock | `g2p_register_vaccine_schedules` | `g2p.livestock.vaccine.schedule` |
-| `AuditLog` | Livestock | `g2p_register_audit_logs` | `g2p.livestock.audit.log` |
+
+There is no Audit Log screen: staff see what changed on a record in the
+platform's History tab. On a database that had the audit tables, the lines
+written by earlier releases stay in `g2p_register_audit_logs`, and nothing
+deletes them; a fresh install does not create the table. To read them:
+
+```sql
+SELECT event_timestamp, user_name, user_role, action_type, res_model, animal_id,
+       changes, link_internal_record_id
+FROM g2p_register_audit_logs
+ORDER BY event_timestamp DESC;
+```
+
+`link_internal_record_id` is the Livestock record's `internal_record_id`.
 
 `live_stock_dashboard` is deliberately not ported: the staff portal renders its
 own views over these registers.
@@ -96,4 +109,4 @@ geo hierarchy from master-data through `G2PGeo.geo_lowest_level_value_id`.
 Closed value sets stay as Python enums (`register_domain/models/enums.py`):
 livestock state, source system, sync status, animal state, sex, health status,
 vaccination status, health-event type, vital-event type and cause, breeding event
-type and outcome, event location, import source and state, and audit action type.
+type and outcome, event location, and import source and state.
