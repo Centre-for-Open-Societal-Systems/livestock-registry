@@ -27,6 +27,8 @@ class Initializer(BaseInitializer):
         install_history_change_request_source()
         from .history_without_change_request import install as install_history_without_change_request
         install_history_without_change_request()
+        from .register_domain.services.attribute_messages import install_attribute_messages
+        install_attribute_messages()
         protect_approval_facts()
 
     def migrate_database(self, args):
