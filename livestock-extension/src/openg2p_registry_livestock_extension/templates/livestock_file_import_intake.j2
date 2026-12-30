@@ -5,11 +5,13 @@
   The row also carries exactly one animal (the livestock details table needs at least one row). More animals
   and the health, vaccination, vital and breeding events are not imported: add them in the staff portal or
   by change request.
-  A value the register cannot take fails this row only, with the column named in the error.
+  A value the register cannot take fails this row only, with a sentence that names the column. The sentence never
+  repeats the Fayda number.
 -#}
-{% macro fail(message) %}{{ {}[message].invalid }}{% endmacro %}
 {#- Fails the row with the message exactly as written: calling an undefined value built with the message as its hint raises it unchanged, in the plain and in the chainable environment alike, so it lands readable in the transformation error. -#}
 {% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
+{#- A column as staff read it: health_status is "Health status". -#}
+{% macro label(key) %}{{ key | replace('_', ' ') | capitalize }}{% endmacro %}
 {% set row = expanded if expanded is defined else {} %}
 {% set cell = {} %}
 {% for key, raw in row.items() %}{% set _ = cell.update({(key | string | trim | lower): ((raw if raw is not none else '') | string | trim)}) %}{% endfor %}
@@ -18,7 +20,7 @@
 {% if not (farmer_id.startswith('FR-') and farmer_id[3:].isdigit() and farmer_id.isascii() and farmer_id | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
 {% set fayda_id = cell.get('fayda_id', '') | replace(' ', '') %}
 {#- The Fayda Alias Number is optional: a farmer without one is found by the Farmer ID alone. -#}
-{% if fayda_id and not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ fail('column fayda_id must be a 16-digit FAN or a 12-digit FIN, or blank, got ' ~ fayda_id) }}{% endif %}
+{% if fayda_id and not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ refuse('Fayda ID must be a 16-digit FAN or a 12-digit FIN, or empty') }}{% endif %}
 
 {% set text_columns = ['surveyor_name', 'surveyor_mobile_number', 'supervisor_name', 'supervisor_mobile_number'] %}
 {% set number_columns = ['latitude', 'longitude'] %}
@@ -28,12 +30,12 @@
 
 {% set number = {} %}
 {% for key in number_columns %}{% set value = cell.get(key, '') %}{% if value %}
-  {% if not value.replace('-', '', 1).replace('.', '', 1).isdigit() %}{{ fail('column ' ~ key ~ ' must be a number, got ' ~ value) }}{% endif %}
+  {% if not value.replace('-', '', 1).replace('.', '', 1).isdigit() %}{{ refuse(label(key) ~ ' must be a number, not "' ~ value ~ '"') }}{% endif %}
   {% set _ = number.update({key: value | float}) %}
 {% endif %}{% endfor %}
-{% if 'latitude' in number and (number['latitude'] < -90 or number['latitude'] > 90) %}{{ fail('column latitude must be between -90 and 90, got ' ~ cell.get('latitude')) }}{% endif %}
-{% if 'longitude' in number and (number['longitude'] < -180 or number['longitude'] > 180) %}{{ fail('column longitude must be between -180 and 180, got ' ~ cell.get('longitude')) }}{% endif %}
-{% if ('latitude' in number) != ('longitude' in number) %}{{ fail('columns latitude and longitude must be given together') }}{% endif %}
+{% if 'latitude' in number and (number['latitude'] < -90 or number['latitude'] > 90) %}{{ refuse('Latitude must be between -90 and 90') }}{% endif %}
+{% if 'longitude' in number and (number['longitude'] < -180 or number['longitude'] > 180) %}{{ refuse('Longitude must be between -180 and 180') }}{% endif %}
+{% if ('latitude' in number) != ('longitude' in number) %}{{ refuse('Latitude and longitude must be given together') }}{% endif %}
 
 {#- The administrative units are Master Data geo unit ids, Gen1's own codes since openg2p-data #97
     (region ET04, zone ET0404, woreda ET040404 or 100106, kebele 10101888001), as the staff portal's
@@ -43,7 +45,7 @@
 {% set geo = {} %}
 {% set hierarchy = [] %}
 {% for level_id, level in [('l1', 'region'), ('l2', 'zone'), ('l3', 'woreda'), ('l4', 'kebele')] %}{% set raw = cell.get(level, '') | trim %}{% set code = (raw | upper) if (raw[:2] | lower == 'et' and raw[2:].isdigit()) else raw %}{% if code %}
-  {% if hierarchy | length != loop.index0 %}{{ fail('column ' ~ level ~ ' needs the level above it, got ' ~ code) }}{% endif %}
+  {% if hierarchy | length != loop.index0 %}{{ refuse(label(level) ~ ' needs the ' ~ ['region', 'zone', 'woreda'][loop.index0 - 1] ~ ' as well') }}{% endif %}
   {% set _ = geo.update({level ~ '_id': code}) %}
   {% set _ = hierarchy.append({'level_id': level_id, 'level': level, 'level_mnemonic': level, 'level_value_id': code}) %}
 {% endif %}{% endfor %}
@@ -60,7 +62,7 @@
 {% for key in ['ear_tag_id', 'secondary_identifier', 'age'] %}{% if cell.get(key) %}{% set _ = animal.update({key: cell[key]}) %}{% endif %}{% endfor %}
 {% if animal.get('ear_tag_id') %}{% set _ = animal.update({'ear_tag_id': animal['ear_tag_id'] | replace(' ', '') | upper}) %}{% endif %}
 {% for key in ['species', 'breed'] %}{% set value = cell.get(key, '') | upper %}
-  {% if not value %}{{ fail('column ' ~ key ~ ' is required') }}{% endif %}
+  {% if not value %}{{ refuse(label(key) ~ ' is required') }}{% endif %}
   {% set _ = animal.update({key: value}) %}
 {% endfor %}
 {# gender: the LIVESTOCK_SEX codes the registry records (male, female, mixed for a flock); MALE / FEMALE / MIXED
@@ -68,19 +70,19 @@
 {% set sex_codes = {'MALE': 'SEX_MALE', 'FEMALE': 'SEX_FEMALE', 'MIXED': 'SEX_MIXED'} %}
 {% for key, allowed in {'gender': ['SEX_MALE', 'SEX_FEMALE', 'SEX_MIXED'], 'health_status': ['HEALTHY', 'SICK', 'QUARANTINED', 'DECEASED'], 'vaccination_status': ['UP_TO_DATE', 'OVERDUE', 'NONE']}.items() %}{% set value = cell.get(key, '') | upper %}
   {% if key == 'gender' %}{% set value = sex_codes.get(value, value) %}{% endif %}
-  {% if not value %}{{ fail('column ' ~ key ~ ' is required') }}{% endif %}
-  {% if value not in allowed %}{{ fail('column ' ~ key ~ ' must be one of ' ~ allowed | join(', ') ~ ', got ' ~ value) }}{% endif %}
+  {% if not value %}{{ refuse(label(key) ~ ' is required') }}{% endif %}
+  {% if value not in allowed %}{{ refuse(label(key) ~ ': choose one of ' ~ allowed | join(', ')) }}{% endif %}
   {% set _ = animal.update({key: value}) %}
 {% endfor %}
 {% for key in ['weight', 'quantity'] %}{% set value = cell.get(key, '') %}{% if value %}
-  {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ key ~ ' must be a number, got ' ~ value) }}{% endif %}
+  {% if not value.replace('.', '', 1).isdigit() %}{{ refuse(label(key) ~ ' must be a number, not "' ~ value ~ '"') }}{% endif %}
   {% set _ = animal.update({key: (value | float | int) if key == 'quantity' else (value | float)}) %}
 {% endif %}{% endfor %}
 {% for key in ['date_of_birth', 'registration_date'] %}{% set value = cell.get(key, '')[:10] %}
-  {% if not value and key == 'registration_date' %}{{ fail('column registration_date is required') }}{% endif %}
+  {% if not value and key == 'registration_date' %}{{ refuse('Registration date is required') }}{% endif %}
   {% if value %}
     {% set parts = value.split('-') %}
-    {% if not (parts | length == 3 and parts[0] | length == 4 and parts[1] | length == 2 and parts[2] | length == 2 and (parts | join('')).isdigit()) %}{{ fail('column ' ~ key ~ ' must be a date as YYYY-MM-DD, got ' ~ value) }}{% endif %}
+    {% if not (parts | length == 3 and parts[0] | length == 4 and parts[1] | length == 2 and parts[2] | length == 2 and (parts | join('')).isdigit()) %}{{ refuse(label(key) ~ ' must be a date as YYYY-MM-DD, for example 2026-10-29') }}{% endif %}
     {% set _ = animal.update({key: value}) %}
   {% endif %}
 {% endfor %}

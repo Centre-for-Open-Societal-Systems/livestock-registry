@@ -275,30 +275,37 @@ def test_gen1_location_codes_are_kept_as_given():
     assert location['kebele_id'] == location['geo_lowest_level_value_id'] == '03113151299_pula_new'
 
 
+DATE = 'must be a date as YYYY-MM-DD, for example 2026-10-29'
+
+
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
 @pytest.mark.parametrize('change,message', [
-    ({'fayda_id': '12345'}, 'column fayda_id'),
-    ({'species': ''}, 'column species is required'),
-    ({'breed': ''}, 'column breed is required'),
-    ({'gender': ''}, 'column gender is required'),
-    ({'gender': 'OTHER'}, 'column gender must be one of SEX_MALE, SEX_FEMALE, SEX_MIXED'),
-    ({'gender': 'SEX_MALE_NEUTER'}, 'column gender must be one of SEX_MALE, SEX_FEMALE, SEX_MIXED'),
-    ({'health_status': 'well'}, 'column health_status must be one of'),
-    ({'vaccination_status': ''}, 'column vaccination_status is required'),
-    ({'registration_date': ''}, 'column registration_date is required'),
-    ({'registration_date': '29/10/2026'}, 'column registration_date must be a date'),
-    ({'date_of_birth': 'last year'}, 'column date_of_birth must be a date'),
-    ({'weight': 'heavy'}, 'column weight must be a number'),
-    ({'quantity': 'many'}, 'column quantity must be a number'),
-    ({'latitude': 'north', 'longitude': '38'}, 'column latitude must be a number'),
-    ({'latitude': '91', 'longitude': '38'}, 'column latitude must be between'),
-    ({'latitude': '9', 'longitude': '181'}, 'column longitude must be between'),
-    ({'latitude': '9'}, 'columns latitude and longitude must be given together'),
-    ({'kebele': 'ET04040404'}, 'column kebele needs the level above it'),
-    ({'region': 'ET04', 'woreda': 'ET040404'}, 'column woreda needs the level above it'),
+    ({'fayda_id': '12345'}, 'Fayda ID must be a 16-digit FAN or a 12-digit FIN, or empty'),
+    ({'species': ''}, 'Species is required'),
+    ({'breed': ''}, 'Breed is required'),
+    ({'gender': ''}, 'Gender is required'),
+    ({'gender': 'OTHER'}, 'Gender: choose one of SEX_MALE, SEX_FEMALE, SEX_MIXED'),
+    ({'gender': 'SEX_MALE_NEUTER'}, 'Gender: choose one of SEX_MALE, SEX_FEMALE, SEX_MIXED'),
+    ({'health_status': ''}, 'Health status is required'),
+    ({'health_status': 'well'}, 'Health status: choose one of HEALTHY, SICK, QUARANTINED, DECEASED'),
+    ({'vaccination_status': ''}, 'Vaccination status is required'),
+    ({'registration_date': ''}, 'Registration date is required'),
+    ({'registration_date': '29/10/2026'}, f'Registration date {DATE}'),
+    ({'date_of_birth': 'last year'}, f'Date of birth {DATE}'),
+    ({'weight': 'heavy'}, 'Weight must be a number, not "heavy"'),
+    ({'quantity': 'many'}, 'Quantity must be a number, not "many"'),
+    ({'latitude': 'north', 'longitude': '38'}, 'Latitude must be a number, not "north"'),
+    ({'latitude': '91', 'longitude': '38'}, 'Latitude must be between -90 and 90'),
+    ({'latitude': '9', 'longitude': '181'}, 'Longitude must be between -180 and 180'),
+    ({'latitude': '9'}, 'Latitude and longitude must be given together'),
+    ({'zone': 'ET0404'}, 'Zone needs the region as well'),
+    ({'region': 'ET04', 'woreda': 'ET040404'}, 'Woreda needs the zone as well'),
+    ({'kebele': 'ET04040404'}, 'Kebele needs the woreda as well'),
 ])
-def test_a_value_the_register_cannot_take_fails_the_row_naming_the_column(change, message):
-    with pytest.raises(UndefinedError, match=message):
-        render({**BASE, **change})
+def test_a_value_the_register_cannot_take_fails_the_row_with_a_plain_sentence(change, message, undefined):
+    with pytest.raises(UndefinedError) as refused:
+        render({**BASE, **change}, undefined=undefined)
+    assert str(refused.value) == message
 
 
 FARMER_ID_MESSAGE = 'Farmer ID must be FR- plus 10 digits'
