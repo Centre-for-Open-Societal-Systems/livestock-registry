@@ -167,6 +167,12 @@ registry:
     envVars:
       REGISTRY_CELERY_BEAT_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:4}'
       ODK_HOOKS_ENABLED: 'true'
+      # A farmer asked for from the Farmer Registry passes these four queues one after the other before staff
+      # can approve the record. Seconds between two looks (the subchart has 60).
+      REGISTRY_CELERY_BEAT_INGEST_DATA_CLASSIFICATION_BEAT_PRODUCER_FREQUENCY: '15'
+      REGISTRY_CELERY_BEAT_DATA_TRANSFORMATION_BEAT_PRODUCER_FREQUENCY: '15'
+      REGISTRY_CELERY_BEAT_INGEST_DATA_BEAT_PRODUCER_FREQUENCY: '15'
+      REGISTRY_CELERY_BEAT_INTAKE_FORM_REGISTER_INGEST_BEAT_PRODUCER_FREQUENCY: '15'
   dbSeed:
     image:
       repository: eoan/livestock-registry/db-seed-1.3.2

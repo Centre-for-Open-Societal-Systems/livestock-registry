@@ -38,6 +38,16 @@ class ChartContracts(unittest.TestCase):
         # Its task modules run on separate event loops and share the pool.
         self.assertEqual(values()["registry"]["celeryWorker"]["envVars"]["REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE"], "0")
 
+    def test_the_queues_a_new_farmer_passes_are_looked_at_every_15_seconds(self):
+        result = subprocess.run([HELM, "template", "oan-check", str(CHART)], capture_output=True, text=True, encoding="utf-8")
+        deployment, = [doc for doc in self.documents(result)
+                       if doc["kind"] == "Deployment"
+                       and doc["spec"]["selector"]["matchLabels"].get("app.kubernetes.io/component")
+                       == "celery-beat-producer"]
+        env = {entry["name"]: entry.get("value") for entry in deployment["spec"]["template"]["spec"]["containers"][0]["env"]}
+        for queue in ("INGEST_DATA_CLASSIFICATION", "DATA_TRANSFORMATION", "INGEST_DATA", "INTAKE_FORM_REGISTER_INGEST"):
+            self.assertEqual(env[f"REGISTRY_CELERY_BEAT_{queue}_BEAT_PRODUCER_FREQUENCY"], "15", queue)
+
     def test_celery_beat_waits_for_the_platform_redis_installation(self):
         broker = "REGISTRY_CELERY_BEAT_CELERY_BROKER_URL"
         for redis_host in (None, "shared-redis"):
