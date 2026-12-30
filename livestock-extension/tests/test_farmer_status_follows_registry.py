@@ -162,7 +162,8 @@ def identity_widgets():
 
     section, = [r for r in rows("g2p_register_sections") if r["section_id"] == IDENTITY]
     return {w["widget-data-path"].rsplit(".", 1)[-1]: w
-            for w in walk(json.loads(section["section_ui_schema"])["panels"])}
+            for w in walk(json.loads(section["section_ui_schema"])["panels"])
+            if isinstance(w.get("widget-data-path"), str)}
 
 
 @pytest.mark.parametrize("field", ["record_status", "record_status_reason"])

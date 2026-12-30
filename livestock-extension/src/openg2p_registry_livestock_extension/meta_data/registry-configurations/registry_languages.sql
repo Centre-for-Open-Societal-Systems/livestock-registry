@@ -1846,6 +1846,8 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "validation_applied_on_min": "Applied on: the date is before 1900. Enter a date on or after 01/01/1900.",
  "validation_date_onset_min": "Date of onset: the date is before 1900. Enter a date on or after 01/01/1900.",
  "validation_date_not_future": "The date is in the future. Enter today or an earlier date.",
+ "validation_date_full": "Enter the full date",
+ "ethiopian_date": "Ethiopian date",
  "validation_date_resolution_after_onset": "Date of resolution cannot be before the date of onset or 01/01/1900.",
  "validation_registration_date_after_birth": "Registration date cannot be before the date of birth or 01/01/1900.",
  "validation_pregnancy_confirmation_after_breeding": "Pregnancy confirmation date cannot be before the breeding date or 01/01/1900.",
@@ -1935,6 +1937,16 @@ SELECT localized.language_id, localized.language_code, localized.language_label,
            'Record number', localized.record_number,
            'Record status', localized.record_header,
            'Registration date', localized.registration_date,
+           'ethiopian_date', CASE localized.language_code
+                WHEN 'am' THEN 'የኢትዮጵያ ቀን'
+                WHEN 'om' THEN 'Guyyaa Itoophiyaa'
+                ELSE 'Ethiopian date'
+            END,
+           'validation_date_full', CASE localized.language_code
+                WHEN 'am' THEN 'ሙሉ ቀኑን ያስገቡ'
+                WHEN 'om' THEN 'Guyyaa guutuu galchi'
+                ELSE 'Enter the full date'
+            END,
            'Total animals', localized.total_animals,
            'Active', localized.active,
            'Inactive', localized.inactive,
@@ -1957,6 +1969,8 @@ ON CONFLICT (language_code) DO UPDATE SET
         'Record number', EXCLUDED.domain_translation ->> 'Record number',
         'Record status', EXCLUDED.domain_translation ->> 'Record status',
         'Registration date', EXCLUDED.domain_translation ->> 'Registration date',
+        'ethiopian_date', EXCLUDED.domain_translation ->> 'ethiopian_date',
+        'validation_date_full', EXCLUDED.domain_translation ->> 'validation_date_full',
         'Total animals', EXCLUDED.domain_translation ->> 'Total animals',
         'Active', EXCLUDED.domain_translation ->> 'Active',
         'Inactive', EXCLUDED.domain_translation ->> 'Inactive',

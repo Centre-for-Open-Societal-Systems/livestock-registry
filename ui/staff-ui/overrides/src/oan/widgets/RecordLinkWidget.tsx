@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { ParentLookupWidget, getValueByPath, useWidgetContext } from '@openg2p/registry-widgets';
 import { Link } from '@/i18n/navigation';
 import { recordPath } from './recordLink';
+import { EthiopianTwinWidget } from './EthiopianTwinWidget';
 
 /**
  * A record number that opens its record, in a read-only table column marked with
@@ -11,6 +12,9 @@ import { recordPath } from './recordLink';
 export function RecordLinkWidget(props: ComponentProps<typeof ParentLookupWidget>) {
   const { schemaData } = useWidgetContext();
   const config = props.config as unknown as Record<string, string | undefined>;
+  if (config['widget-variant'] === 'oan-ethiopian-twin') {
+    return <EthiopianTwinWidget config={config as Record<string, unknown>} />;
+  }
   const register = config['oan-record-register'];
   if (!register) return <ParentLookupWidget {...props} />;
 

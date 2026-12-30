@@ -35,7 +35,8 @@ come from Master Data; the registry no longer has its own attribute tables.
   holds a non-numeric value is left as it is and named in a `WARNING` line of
   the job log. It then loads the registry metadata, the Ethiopia geo
   hierarchy and the livestock code lists into Master Data, the AWE policy/stages/approver
-  rules and the AWE callback secret.
+  rules and the AWE callback secret. Staff date UI and translation seeds are re-run on each deploy:
+  date pickers stay Gregorian and show the Ethiopian date as a read-only value beside them.
 - Duplicate-key errors in the db-seed log are normal (seed files are re-run);
   the job must end `Completed`.
 

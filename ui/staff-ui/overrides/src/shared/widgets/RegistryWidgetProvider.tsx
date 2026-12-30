@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, type ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ComponentProps } from 'react';
 import { WidgetProvider, createWidgetStore } from '@openg2p/registry-widgets';
 import { useTranslations } from 'next-intl';
 import { useRuntimeConfig } from '@/context/RuntimeConfigContext';
@@ -11,7 +11,8 @@ import { brandingToWidgetTheme } from './brandingToWidgetTheme';
 import '@/oan/widgets/register';
 // OAN: validation messages show their translated text, not their key.
 import { nextIntlLookup, translateValidationAction, translatingStore } from '@/oan/validationMessages';
-import { installDateErrorGuard } from './dateErrorGuard';
+import { installDateEntry } from '@/oan/widgets/dateEntry';
+import { translateDateErrorAction } from './dateErrorGuard';
 
 type RegistryWidgetProviderProps = ComponentProps<typeof WidgetProvider>;
 
@@ -32,13 +33,21 @@ export function RegistryWidgetProvider({
   // OAN: the same store (WidgetProvider makes one when none is given), with a
   // dispatch that translates "validation_*" message keys. The lookup is read
   // through a ref so a new translator never replaces the store.
-  const lookup = useRef(nextIntlLookup(translations));
-  lookup.current = nextIntlLookup(translations);
+  const lookup = useMemo(() => nextIntlLookup(translations), [translations]);
   const widgetStore = useMemo(
-    () => translatingStore(store ?? createWidgetStore(), (key) => lookup.current(key)),
-    [store],
+    () => translatingStore(store ?? createWidgetStore(), lookup),
+    [lookup, store],
   );
-  installDateErrorGuard(widgetStore, (action) => translateValidationAction(action, (key) => lookup.current(key)));
+  const rootRef = useRef<HTMLDivElement>(null);
+  const translateDateAction = useCallback((action: unknown) => translateDateErrorAction(
+    action,
+    (value) => translateValidationAction(value, lookup),
+  ), [lookup]);
+  const dateMessage = lookup('validation_date_full') ?? 'Enter the full date';
+  installDateEntry(widgetStore, dateMessage, undefined, translateDateAction);
+  useEffect(() => {
+    if (rootRef.current) installDateEntry(widgetStore, dateMessage, rootRef.current, translateDateAction);
+  }, [widgetStore, dateMessage, translateDateAction]);
 
   return (
     <WidgetProvider
@@ -47,6 +56,8 @@ export function RegistryWidgetProvider({
       t={t ?? translations}
       theme={theme ?? brandingTheme}
       dataSourceRequestHandler={handler ?? dataSourceRequestHandler}
-    />
+    >
+      <div ref={rootRef} style={{ display: 'contents' }}>{props.children}</div>
+    </WidgetProvider>
   );
 }

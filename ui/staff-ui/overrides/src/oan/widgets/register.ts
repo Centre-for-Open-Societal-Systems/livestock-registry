@@ -6,8 +6,10 @@ import { FilteredSelectWidget, OanSelectWidget } from './FilteredSelectWidget';
 import { GeoPointWidget } from './GeoPointWidget';
 import { NextDueDateWidget } from './NextDueDateWidget';
 import { RecordLinkWidget } from './RecordLinkWidget';
+import { EthiopianTwinWidget } from './EthiopianTwinWidget';
 
 // Native defaults remain registered; add only the domain widgets.
+widgetRegistry.register({ widget: 'oan-ethiopian-twin', component: EthiopianTwinWidget as never });
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
 // Event dialogs: the ear tag picked from this form's (or record's) animals, filling Species and Age.
 widgetRegistry.register({ widget: 'oan-animal-picker', component: AnimalPickerWidget as never });
