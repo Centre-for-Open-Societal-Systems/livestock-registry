@@ -8,6 +8,7 @@ the git log and the pull requests.
 
 ### Fixed
 
+- An out-of-range date no longer triggers repeated identical validation updates.
 - The ARTI logo in the staff portal header shows 32 px tall and no longer overflows the header: openg2p-data is
   pinned to `228300d` (its PR #120; was `7c216d4`).
 - A partner (DCI) search for a livestock holding linked to a farmer failed with `SYS-ERR-001`: the response
