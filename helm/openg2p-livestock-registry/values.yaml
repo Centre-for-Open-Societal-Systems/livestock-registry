@@ -100,11 +100,6 @@ registry:
       # column is unique, so two submissions in the same second can collide.
       REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:4}'
     envVarsFrom:
-      # Deploy provisions this Secret in the registry namespace.
-      APPROVER_RESOLVER_SECRET:
-        secretKeyRef:
-          name: livestock-approver-resolver
-          key: secret
       AUTH_CLIENT_SECRET:
         secretKeyRef:
           name: '{{ tpl .Values.global.authClientSecret $ }}'
@@ -285,6 +280,8 @@ registry:
       tag: bf78e69a5fd6@sha256:07905855fdbc7dd452e92a36d7076eaddc86c17cc7b339332bf6fe2b2ddf4166
     iamPublicUrl: https://staff-iam.development.oanstaging.com
     envVars:
+      # Milliseconds. Longer than the 1 hour the ingress keeps idle connections, so it never reuses a closed one.
+      KEEP_ALIVE_TIMEOUT: '3660000'
       COOKIE_DOMAIN: .development.oanstaging.com
       IAM_URL: https://staff-iam.development.oanstaging.com
       KEYCLOAK_LOGOUT_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/logout
