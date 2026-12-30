@@ -8,10 +8,10 @@ import { dataSourceRequestHandler } from '@/shared/services';
 import { brandingToWidgetTheme } from '@/shared/widgets/brandingToWidgetTheme';
 // OAN: registers the OAN widgets once, after the package's defaults, wherever
 // registry widgets render.
-import '../../oan/widgets/register';
+import '@/oan/widgets/register';
 // OAN: validation messages show their translated text, not their key.
-import { nextIntlLookup, translateValidationAction, translatingStore } from '../../oan/validationMessages';
-import { installDateEntry } from '../../oan/widgets/dateEntry';
+import { nextIntlLookup, translateValidationAction, translatingStore } from '@/oan/validationMessages';
+import { installDateEntry } from '@/oan/widgets/dateEntry';
 
 type RegistryWidgetProviderProps = ComponentProps<typeof WidgetProvider>;
 

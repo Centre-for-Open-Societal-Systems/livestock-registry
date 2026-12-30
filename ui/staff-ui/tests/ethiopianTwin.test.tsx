@@ -1,9 +1,10 @@
 import { createElement } from 'react';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Provider } from 'react-redux';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { SectionRenderer, WidgetProvider, createWidgetStore, setValue, setValues, widgetRegistry } from '@openg2p/registry-widgets';
 import '../overrides/src/oan/widgets/register';
 import { AgeWidget } from '../overrides/src/oan/widgets/AgeWidget';
@@ -14,9 +15,7 @@ vi.mock('../overrides/src/oan/widgets/AnimalPickerWidget', () => ({ AnimalPicker
 vi.mock('@/i18n/navigation', () => ({ Link: ({ children }: { children: string }) => children }));
 
 type SeededSection = { section: Record<string, any>; sectionId: string; sectionRegisterId: string };
-const FIXTURES = existsSync(resolve(process.cwd(), 'tests/fixtures'))
-  ? resolve(process.cwd(), 'tests/fixtures')
-  : resolve(process.cwd(), 'ui/staff-ui/tests/fixtures');
+const FIXTURES = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 function seeded(name: string): SeededSection {
   return JSON.parse(readFileSync(resolve(FIXTURES, `${name}.json`), 'utf8')) as SeededSection;
 }
@@ -31,7 +30,7 @@ const allWidgets = (value: unknown): Array<Record<string, any>> => {
   return (node.widget ? [node] : []).concat(Object.values(node).flatMap(allWidgets));
 };
 const formId = (seed: SeededSection) => String(seed.section['section-id'] ?? seed.sectionId);
-function renderSection(seed: SeededSection, _row: Record<string, unknown>, dataSourceRequestHandler: (...args: any[]) => Promise<unknown>) {
+function renderSection(seed: SeededSection, dataSourceRequestHandler: (...args: any[]) => Promise<unknown>) {
   const store = createWidgetStore();
   const initial = { [seed.sectionRegisterId]: { records: [] } };
   const saveCalls: unknown[] = [];
@@ -88,12 +87,8 @@ it('makes every seeded date Gregorian and keeps each twin display-only beside it
   }
 });
 
-it('shows birth twin and live age in the actual animal row edit window, then saves only the Gregorian date', async () => {
-  const rendered = renderSection(ANIMAL, {
-    species: 'CATTLE', breed: 'LOCAL', ear_tag_id: 'ET-1', secondary_identifier: null,
-    date_of_birth: '2020-01-01', registration_date: '2023-01-01', gender: 'FEMALE',
-    health_status: 'HEALTHY', vaccination_status: 'UP_TO_DATE', species_rules: 'is_flock_species=false requires_ear_tag=true',
-  }, handler());
+it('shows birth twin and live age in the actual animal row edit window and keeps the Ethiopian text out of the form values', async () => {
+  const rendered = renderSection(ANIMAL, handler());
   const dialog = await openRowDialog(ANIMAL, rendered.view.container);
   const speciesRules = dialog.querySelector('[data-widget-id$="-species_rules"]')?.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId;
   if (speciesRules) rendered.store.dispatch(setValue({ widgetId: speciesRules, value: 'is_flock_species=false requires_ear_tag=true' } as never));
@@ -124,10 +119,7 @@ it('keeps the read-only age live as its Gregorian birth date changes', async () 
 });
 
 it('shows a vaccination twin and follows the next-due suggestion in the actual row edit window', async () => {
-  const rendered = renderSection(VACCINATION, {
-    ear_tag_id: 'ET-1', vaccine_type: 'VACCINE_A', vaccination_date: '2023-01-01',
-    next_due_date: '2024-01-01', batch_number: 'B1', administered_by: 'Staff',
-  }, handler());
+  const rendered = renderSection(VACCINATION, handler());
   const dialog = await openRowDialog(VACCINATION, rendered.view.container);
   const vaccineType = dialog.querySelector('[data-widget-id$="-vaccine_type"]')?.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId;
   if (vaccineType) rendered.store.dispatch(setValue({ widgetId: vaccineType, value: 'VACCINE_A' } as never));
@@ -139,8 +131,27 @@ it('shows a vaccination twin and follows the next-due suggestion in the actual r
   expect(rendered.store.getState().widget.values[date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!]).toBe('2023-09-12');
 });
 
+it('puts the Gregorian date and no Ethiopian date into the saved vaccination row', async () => {
+  const { store, view } = renderSection(VACCINATION, handler());
+  const dialog = await openRowDialog(VACCINATION, view.container);
+  const date = dialog.querySelector('[data-widget-id$="-vaccination_date"] input[type="date"]') as HTMLInputElement;
+  const prefix = date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!.replace(/vaccination_date$/, '');
+  act(() => { store.dispatch(setValues({
+    [`${prefix}ear_tag_id`]: 'ET0000000013', [`${prefix}vaccine_type`]: 'VACCINE_A', [`${prefix}batch_number`]: 'B1', [`${prefix}administered_by`]: 'Synthetic Person',
+  } as never)); });
+  fireEvent.change(date, { target: { value: '2023-09-12' } });
+  await waitFor(() => expect(dialog.textContent).toContain('2016-01-01'));
+  fireEvent.click(Array.from(dialog.querySelectorAll('button')).find((button) => /^save$/i.test(button.textContent ?? ''))!);
+  await waitFor(() => expect(document.querySelector('.dialog-table-modal')).toBeNull());
+  const rows = JSON.stringify(store.getState().widget.values);
+  expect(rows).toContain('"vaccination_date":"2023-09-12"');
+  expect(rows).not.toContain('2016-01-01');
+  // The package lists every column of the window in the row, so the display-only column is there, but empty.
+  expect(rows).toContain('"vaccination_date_ec":null');
+});
+
 it('blocks the actual vaccination row Save button while a Gregorian date is unfinished', async () => {
-  const rendered = renderSection(VACCINATION, {}, handler());
+  const rendered = renderSection(VACCINATION, handler());
   installDateEntry(rendered.store, 'Enter the full date', rendered.view.container);
   const dialog = await openRowDialog(VACCINATION, rendered.view.container);
   const date = dialog.querySelector('[data-widget-id$="-vaccination_date"] input[type="date"]') as HTMLInputElement;
@@ -160,10 +171,7 @@ it('blocks the actual vaccination row Save button while a Gregorian date is unfi
 });
 
 it('shows a breeding twin and follows the calving suggestion in the actual row edit window', async () => {
-  const rendered = renderSection(BREEDING, {
-    ear_tag_id: 'ET-1', species: 'CATTLE', event_type: 'NATURAL', breeding_date: '2023-01-01',
-    expected_calving_date: '2023-10-08', outcome: 'PREGNANT', pregnancy_confirmed: true,
-  }, handler());
+  const rendered = renderSection(BREEDING, handler());
   const dialog = await openRowDialog(BREEDING, rendered.view.container);
   const eventType = dialog.querySelector('[data-widget-id$="-event_type"]')?.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId;
   const species = dialog.querySelector('[data-widget-id$="-species"]')?.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId;
