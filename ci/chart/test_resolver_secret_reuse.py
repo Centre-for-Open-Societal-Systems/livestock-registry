@@ -2,7 +2,8 @@
 
 The deploy feeds the live release's saved values back in. A release deployed before the setting was removed
 saved it as a plain value or as a Secret reference; ci/deploy/drop_legacy_values.py takes both out. These tests
-fail if an entry renders again or if the deploy renders or upgrades before that step.
+fail if an entry renders again or if the deploy renders or upgrades before that step. The same step lets the
+chart's value of the worker's connection setting through.
 """
 import copy
 import os
@@ -29,8 +30,8 @@ def saved(settings):
     return {"registry": {"staffApi": copy.deepcopy(settings), "dbSeed": copy.deepcopy(settings)}}
 
 
-def entries(values, drop):
-    """The entries of KEY that the chart renders on these saved values, with or without the deploy's drop step."""
+def entries(values, drop, key=KEY):
+    """The entries of `key` that the chart renders on these saved values, with or without the deploy's drop step."""
     with tempfile.TemporaryDirectory() as directory:
         file = Path(directory) / "current-values.yaml"
         file.write_text(yaml.safe_dump(values), encoding="utf-8")
@@ -46,7 +47,7 @@ def entries(values, drop):
             continue
         pod = document["spec"]["template"]["spec"]
         for container in pod.get("initContainers", []) + pod["containers"]:
-            found += [entry for entry in container.get("env", []) if entry["name"] == KEY]
+            found += [entry for entry in container.get("env", []) if entry["name"] == key]
     return found
 
 
@@ -69,6 +70,15 @@ class ResolverSecretReuse(unittest.TestCase):
                 done = subprocess.run([sys.executable, str(DROP), str(file)], check=True, capture_output=True, text=True)
                 self.assertEqual(yaml.safe_load(file.read_text(encoding="utf-8")), after)
                 self.assertNotIn("saved-literal", done.stdout + done.stderr)
+
+    def test_the_workers_connection_setting_comes_from_the_chart(self):
+        name = "REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE"
+        before = {"registry": {"celeryWorker": {"envVars": {name: "1800", "REGISTRY_CELERY_WORKERS_DB_POOL_SIZE": "7"}}}}
+        self.assertEqual([entry["value"] for entry in entries(before, drop=False, key=name)], ["1800"])
+        self.assertEqual([entry["value"] for entry in entries(before, drop=True, key=name)], ["0"])
+        # Every other saved setting stays.
+        self.assertEqual([entry["value"] for entry in entries(before, drop=True, key="REGISTRY_CELERY_WORKERS_DB_POOL_SIZE")],
+                         ["7"])
 
     def test_the_deploy_drops_after_reading_and_before_every_render_and_upgrade(self):
         text = "\n".join(line for line in DEPLOY.read_text(encoding="utf-8").splitlines()
