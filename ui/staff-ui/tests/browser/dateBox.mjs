@@ -1,6 +1,6 @@
 // Types dates with real key presses in a real browser, in the intake form, a row window and the edit window.
 // Run it after every change to overrides/src/oan/widgets/dateEntry.ts:
-//   APP=<staff UI with node_modules> PLAYWRIGHT=<folder of playwright-core> CHROME=<chrome> node tests/browser/dateBox.mjs [intake|row|edit]
+//   APP=<staff UI with node_modules> PLAYWRIGHT=<folder of playwright-core> CHROME=<chrome> node tests/browser/dateBox.mjs [intake|row|edit|today]
 // ONLY=<words of a case> runs some of them, ALL=1 lists the passed ones too. PACKAGE=<index.esm.js of another
 // @openg2p/registry-widgets> runs them with that one: from 1.2.0 on, a date box is three boxes for its parts.
 import fs from 'node:fs';
@@ -53,6 +53,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME, head
 let failed = 0, count = 0;
 const FULL = 'Enter the full date';
 const PLACES = ['intake', 'row', 'edit'];
+const only = process.argv[2];
 
 async function run(place, stored, title, steps) {
     if (process.env.ONLY && !title.includes(process.env.ONLY)) return;
@@ -60,21 +61,22 @@ async function run(place, stored, title, steps) {
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     const problems = [];
+    const inWindow = !['intake', 'edit'].includes(place);
     page.on('pageerror', (error) => problems.push(`page error ${String(error).slice(0, 120)}`));
     const BOX = 'input[type="date"], input[placeholder="DD"]';
-    const box = page.locator(place === 'row' ? `.dialog-table-modal :is(${BOX})` : place === 'edit' ? `.edit-controls-container >> xpath=ancestor::*[.//input[@type="date" or @placeholder="DD"]][1] >> ${BOX}` : BOX).first();
+    const box = page.locator(inWindow ? `.dialog-table-modal :is(${BOX})` : place === 'edit' ? `.edit-controls-container >> xpath=ancestor::*[.//input[@type="date" or @placeholder="DD"]][1] >> ${BOX}` : BOX).first();
     const parts = async () => await box.getAttribute('placeholder') === 'DD';
     const inBox = async () => await parts() ? box.evaluate((day) => ['YYYY', 'MM', 'DD'].map((part) => day.parentElement.querySelector(`[placeholder="${part}"]`).value).filter(Boolean).join('-')) : box.inputValue();
-    const saveButton = page.locator(place === 'row' ? '.dialog-table-modal .mt-6 button:last-child' : place === 'edit' ? '.edit-controls-buttons button:last-child' : '.intake-form-save-btn').first();
+    const saveButton = page.locator(inWindow ? '.dialog-table-modal .mt-6 button:last-child' : place === 'edit' ? '.edit-controls-buttons button:last-child' : '.intake-form-save-btn').first();
     const wait = () => page.waitForTimeout(60);
     const see = async (what, wanted, got) => { if (JSON.stringify(wanted) !== JSON.stringify(got)) problems.push(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`); };
     const saved = () => page.evaluate((where) => {
-        if (where === 'row') return document.querySelector('.dialog-table-modal') ? undefined : (Object.values(window.store.getState().widget.values['date-box'].rows).at(-1).born ?? '');
+        if (where) return document.querySelector('.dialog-table-modal') ? undefined : (Object.values(window.store.getState().widget.values['date-box'].rows).at(-1).born ?? '');
         const last = window.saves.at(-1);
         if (!last) return undefined;
         const text = JSON.stringify(last);
         return /"born":(?:"([^"]*)"|null)/.exec(text)?.[1] ?? '';
-    }, place);
+    }, inWindow);
     const act = {
         page, box, parts,
         day: async () => { const size = await box.boundingBox(); await page.mouse.click(size.x + (await parts() ? size.width / 2 : 16), size.y + size.height / 2); },
@@ -82,7 +84,7 @@ async function run(place, stored, title, steps) {
         over: async (keys) => { await act.day(); await act.type(keys); },
         press: async (...keys) => { for (const key of keys) await page.keyboard.press(key, { delay: 5 }); },
         empty: async () => { await act.day(); await act.press('Backspace', 'ArrowRight', 'Backspace', 'ArrowRight', 'Backspace'); },
-        rename: async () => page.locator(place === 'row' ? '.dialog-table-modal input[type="text"]' : place === 'edit' ? '.edit-controls-container >> xpath=ancestor::*[.//input[@type="date" or @placeholder="DD"]][1] >> input[type="text"]' : 'input[type="text"]').first().fill('B'),
+        rename: async () => page.locator(inWindow ? '.dialog-table-modal input[type="text"]' : place === 'edit' ? '.edit-controls-container >> xpath=ancestor::*[.//input[@type="date" or @placeholder="DD"]][1] >> input[type="text"]' : 'input[type="text"]').first().fill('B'),
         leave: async () => { await page.mouse.click(3, 3); await wait(); },
         // Where the button is when the mouse goes down, as a person clicks: nothing waits for it to be enabled.
         save: async () => { const size = await saveButton.boundingBox(); await page.mouse.click(size.x + size.width / 2, size.y + size.height / 2, { delay: 40 }); await wait(); await wait(); },
@@ -94,7 +96,7 @@ async function run(place, stored, title, steps) {
     try {
         await page.goto(`http://127.0.0.1:${server.address().port}/?place=${place}&stored=${stored}`, { timeout: 30000 });
         if (place === 'edit') await page.getByRole('button', { name: /edit/i }).first().click();
-        if (place === 'row') await page.getByRole('button', { name: /edit/i }).first().click();
+        if (inWindow) await page.getByRole('button', { name: place === 'new' ? /add/i : /edit/i }).first().click();
         await box.waitFor();
         await steps(act);
     } catch (error) { problems.push(String(error).split('\n')[0]); }
@@ -104,7 +106,7 @@ async function run(place, stored, title, steps) {
 }
 
 const jobs = [];
-for (const place of process.argv[2] ? [process.argv[2]] : PLACES) for (const stored of ['1985-10-05', '']) {
+for (const place of only ? PLACES.filter((one) => one === only) : PLACES) for (const stored of ['1985-10-05', '']) {
     const add = (title, steps) => jobs.push(() => run(place, stored, title, steps));
     const HALF = '220119';
     add('a full date, then Save', async (a) => { await a.over('12031987'); await a.leave(); await a.value('1987-03-12'); await a.message(''); await a.save(); await a.sent('1987-03-12'); });
@@ -181,6 +183,38 @@ for (const place of process.argv[2] ? [process.argv[2]] : PLACES) for (const sto
         await a.leave(); await a.value(''); await a.message('');
         if (stored) { await a.save(); await a.sent(''); }
     });
+}
+// A date that suggests today: in a new row (required there), and in a stored row without a date.
+if (!only || only === 'today') {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const add = (title, steps) => jobs.push(() => run('new', '', title, steps));
+    add('a new row suggests today and saves it', async (a) => { await a.value(today); await a.rename(); await a.save(); await a.sent(today); });
+    add('today typed over', async (a) => { await a.over('10072019'); await a.leave(); await a.value('2019-07-10'); await a.save(); await a.sent('2019-07-10'); });
+    const refused = async (a) => { await a.page.waitForTimeout(100); await a.value(''); await a.save(); await a.sent(undefined); await a.value(''); };
+    add('all parts deleted: stays empty and is refused', async (a) => { await a.over('10072019'); await a.leave(); await a.empty(); await a.leave(); await refused(a); });
+    add('today deleted: stays empty and is refused', async (a) => { await a.empty(); await a.leave(); await refused(a); });
+    add('deleted, then a date typed', async (a) => { await a.empty(); await a.leave(); await refused(a); await a.over('10072019'); await a.leave(); await a.save(); await a.sent('2019-07-10'); });
+    add('cleared with the button in the calendar: stays empty and is refused', async (a) => {
+        if (await a.parts()) {
+            await a.box.locator('xpath=../button').click();
+            for (const name of ['common.clear', 'common.ok']) await a.page.getByRole('button', { name }).click();
+        } else { await a.day(); await a.press('Alt+ArrowDown'); await a.page.waitForTimeout(700); await a.press('Tab', 'Enter'); }
+        await a.page.waitForTimeout(200); await a.leave(); await refused(a);
+    });
+    for (const [typed, date] of [['27102016', '2016-10-27'], ['14112019', '2019-11-14'], ['23052020', '2020-05-23']]) {
+        add(`the message, then ${typed}`, async (a) => { await a.over('220119'); await a.leave(); await a.message(FULL); await a.over(typed); await a.value(date); await a.leave(); await a.message(''); await a.save(); await a.sent(date); });
+    }
+    add('the message, then a date typed with half a second between the keys', async (a) => {
+        await a.over('220119'); await a.leave(); await a.message(FULL); await a.day();
+        for (const key of '27102016') { await a.press(key); await a.page.waitForTimeout(500); }
+        await a.leave(); await a.value('2016-10-27'); await a.message(''); await a.save(); await a.sent('2016-10-27');
+    });
+    add('cleared, half a date, the message, then a whole one', async (a) => {
+        await a.empty(); await a.leave(); await a.over('220119'); await a.leave(); await a.value(''); await a.message(FULL); await a.over('27102016'); await a.leave(); await a.save(); await a.sent('2016-10-27');
+    });
+    jobs.push(() => run('old', '', 'a stored row without a date gets none', async (a) => { await a.value(''); await a.rename(); await a.save(); await a.sent(''); }));
+    jobs.push(() => run('old', '1985-10-05', 'a stored date deleted stays deleted', async (a) => { await a.value('1985-10-05'); await a.empty(); await a.leave(); await a.save(); await a.sent(''); }));
 }
 await Promise.all(Array.from({ length: Number(process.env.JOBS ?? 6) }, async () => { for (let job; (job = jobs.shift());) await job(); }));
 await browser.close();

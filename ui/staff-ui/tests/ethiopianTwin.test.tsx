@@ -194,6 +194,27 @@ it('holds the vaccination row while its date is in the future, and saves it once
   expect(JSON.stringify(store.getState().widget.values)).toContain('"vaccination_date":"2023-09-12"');
 });
 
+it.each([['registration_date', ANIMAL], ['vaccination_date', VACCINATION]] as const)('suggests today once for the seeded %s: cleared, it stays empty and holds the row', async (field, seed) => {
+  const { store, view } = renderSection(seed, handler());
+  installDateEntry(store, { message: 'Enter the full date' }, view.container);
+  const dialog = await openRowDialog(seed, view.container);
+  const date = dialog.querySelector(`[data-widget-id$="-${field}"] ${DATE_BOX}`) as HTMLInputElement;
+  const dateId = date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!;
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+  await waitFor(() => expect(store.getState().widget.values[dateId]).toBe(today));
+  expect(shownDate(date)).toBe(today);
+  typeDate(date, '');
+  leave(date);
+  await act(async () => { await new Promise((done) => setTimeout(done, 50)); });
+  expect(shownDate(date)).toBe('');
+  expect(store.getState().widget.values[dateId] || '').toBe('');
+  fireEvent.click(Array.from(dialog.querySelectorAll('button')).find((button) => /^save$/i.test(button.textContent ?? ''))!);
+  await waitFor(() => expect(date.closest('.dialog-table-field')!.textContent).toMatch(/required/i));
+  expect(document.querySelector('.dialog-table-modal')).not.toBeNull();
+  expect(store.getState().widget.values[dateId] || '').toBe('');
+});
+
 it('shows a breeding twin and follows the calving suggestion in the actual row edit window', async () => {
   const rendered = renderSection(BREEDING, handler());
   const dialog = await openRowDialog(BREEDING, rendered.view.container);
