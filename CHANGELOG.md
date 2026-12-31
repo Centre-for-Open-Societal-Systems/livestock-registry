@@ -8,6 +8,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- Staff date pickers use Gregorian dates and show a read-only Ethiopian date beside them; the Ethiopian value is not saved.
 - The approver is told when the Farmer Registry has no approved farmer with the Farmer ID, and an empty FAN is filled from the farmer at Submit and approval.
 
 ### Fixed

@@ -1,0 +1,245 @@
+{
+  "section": {
+    "panels": [
+      {
+        "panels": [
+          {
+            "widgets": [
+              {
+                "widget": "dialog-table",
+                "widget-id": "ls_vaccination_details_table",
+                "widget-type": "dialog-table",
+                "widget-label": "Vaccination details",
+                "widget-readonly": false,
+                "widget-data-path": "51c1f6d6-856a-5e2f-84e9-ff5abdc4fb75.records",
+                "widget-data-columns": [
+                  {
+                    "widget": "oan-animal-picker",
+                    "column-key": "ear_tag_id",
+                    "widget-type": "input",
+                    "widget-label": "Ear tag / secondary identifier",
+                    "widget-autofill": {
+                      "fields": {
+                        "age": "age",
+                        "species": "species"
+                      },
+                      "matchField": "ear_tag_id",
+                      "sourceWidgetId": "ls_animal_details_table",
+                      "sourceSectionId": "livestock_animal_details_section_01",
+                      "sourceRegisterId": "041a9f79-2142-548a-a15b-a4c76fc9f6f7",
+                      "subjectRegisterId": "997676d3-7008-59f9-b23e-613ad79bbb08"
+                    },
+                    "widget-readonly": false,
+                    "widget-required": false,
+                    "widget-data-placeholder": "e.g. ET0000000123",
+                    "widget-data-path": "ear_tag_id",
+                    "widget-placeholder": "ET followed by 10 digits, for example ET0000000123",
+                    "widget-data-options": {
+                      "actions": [
+                        {
+                          "action": "require",
+                          "condition": {
+                            "field": "ear_tag_id",
+                            "operator": "empty"
+                          }
+                        }
+                      ]
+                    },
+                    "widget-option-filter": [
+                      {
+                        "field": "health_status",
+                        "value": [
+                          "DECEASED"
+                        ],
+                        "operator": "notIn"
+                      }
+                    ]
+                  },
+                  {
+                    "widget": "select",
+                    "column-key": "species",
+                    "widget-type": "input",
+                    "widget-label": "Species",
+                    "widget-readonly": true,
+                    "widget-data-path": "species",
+                    "widget-data-source": {
+                      "type": "api",
+                      "method": "POST",
+                      "params": {
+                        "page_size": 500,
+                        "attribute_id": "LIVESTOCK_SPECIES"
+                      },
+                      "service": "attributes",
+                      "endpoint": "values",
+                      "labelKey": "value_display",
+                      "valueKey": "value_id"
+                    }
+                  },
+                  {
+                    "widget": "text",
+                    "column-key": "age",
+                    "widget-type": "input",
+                    "widget-label": "Age",
+                    "widget-readonly": true,
+                    "widget-data-path": "age"
+                  },
+                  {
+                    "widget": "select",
+                    "column-key": "vaccine_type",
+                    "widget-type": "input",
+                    "widget-label": "Vaccine",
+                    "widget-readonly": false,
+                    "widget-required": false,
+                    "widget-data-path": "vaccine_type",
+                    "widget-filter-by": {
+                      "field": "species",
+                      "attribute": "species"
+                    },
+                    "widget-data-source": {
+                      "type": "api",
+                      "method": "POST",
+                      "params": {
+                        "page_size": 500,
+                        "attribute_id": "VACCINE_TYPE"
+                      },
+                      "service": "attributes",
+                      "endpoint": "values",
+                      "labelKey": "value_display",
+                      "valueKey": "value_id"
+                    },
+                    "widget-data-options": {
+                      "actions": [
+                        {
+                          "action": "require",
+                          "condition": {
+                            "field": "vaccine_type",
+                            "operator": "empty"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "widget": "date",
+                    "column-key": "vaccination_date",
+                    "widget-type": "input",
+                    "widget-label": "Vaccination date",
+                    "widget-readonly": false,
+                    "widget-required": false,
+                    "widget-data-path": "vaccination_date",
+                    "widget-data-format": {
+                      "calendar": "gregory",
+                      "dateFormat": "DD/MM/YYYY",
+                      "inputMethod": "picker",
+                      "dateConstraint": "any"
+                    },
+                    "widget-data-default": "today",
+                    "widget-data-options": {
+                      "actions": [
+                        {
+                          "action": "require",
+                          "condition": {
+                            "field": "vaccination_date",
+                            "operator": "empty"
+                          }
+                        }
+                      ],
+                      "minDate": "1900-01-01",
+                      "minDateMessage": "validation_vaccination_date_min",
+                      "maxDate": "today",
+                      "maxDateMessage": "validation_date_not_future"
+                    },
+                    "widget-data-placeholder": "DD/MM/YYYY"
+                  },
+                  {
+                    "widget": "oan-ethiopian-twin",
+                    "widget-type": "input",
+                    "widget-label": "Vaccination date (Ethiopian calendar)",
+                    "widget-readonly": true,
+                    "widget-required": false,
+                    "widget-gregorian-field": "vaccination_date",
+                    "widget-twin-save": false,
+                    "column-key": "vaccination_date_ec",
+                    "column-visible-in-table": false
+                  },
+                  {
+                    "widget": "oan-next-due-date",
+                    "column-key": "next_due_date",
+                    "widget-type": "input",
+                    "widget-label": "Next due date",
+                    "widget-readonly": false,
+                    "widget-data-path": "next_due_date",
+                    "widget-data-format": {
+                      "calendar": "gregory",
+                      "dateFormat": "DD/MM/YYYY",
+                      "inputMethod": "picker"
+                    },
+                    "widget-date-offset": {
+                      "daysKey": "interval_days",
+                      "listCode": "VACCINE_TYPE",
+                      "baseField": "vaccination_date",
+                      "optionsField": "vaccine_type"
+                    },
+                    "widget-data-placeholder": "DD/MM/YYYY"
+                  },
+                  {
+                    "widget": "oan-ethiopian-twin",
+                    "widget-type": "input",
+                    "widget-label": "Next due date (Ethiopian calendar)",
+                    "widget-readonly": true,
+                    "widget-required": false,
+                    "widget-gregorian-field": "next_due_date",
+                    "widget-twin-save": false,
+                    "column-key": "next_due_date_ec",
+                    "column-visible-in-table": false
+                  },
+                  {
+                    "widget": "text",
+                    "column-key": "batch_number",
+                    "widget-type": "input",
+                    "widget-label": "Batch / lot number",
+                    "widget-readonly": false,
+                    "widget-data-path": "batch_number"
+                  },
+                  {
+                    "widget": "text",
+                    "column-key": "administered_by",
+                    "widget-type": "input",
+                    "widget-label": "Administered by",
+                    "widget-readonly": false,
+                    "widget-data-path": "administered_by"
+                  },
+                  {
+                    "widget": "text",
+                    "column-key": "notes",
+                    "widget-type": "input",
+                    "widget-label": "Notes",
+                    "widget-readonly": false,
+                    "widget-data-path": "notes"
+                  }
+                ],
+                "widget-data-operations": {
+                  "add": true,
+                  "edit": true,
+                  "remove": true
+                },
+                "widget-data-dialog-title-add": "Add vaccination details",
+                "widget-data-dialog-title-edit": "Edit vaccination details"
+              }
+            ],
+            "panel-id": "vertical_panel_ls_vaccination_details_1",
+            "panel-orientation": "vertical"
+          }
+        ],
+        "panel-id": "horizontal_panel_ls_vaccination_details",
+        "panel-orientation": "horizontal"
+      }
+    ],
+    "section-id": "livestock_vaccination_details_section_01",
+    "section-title": "Vaccination details",
+    "section-editable": true,
+    "section-required-for-submit": false
+  },
+  "sectionId": "livestock_vaccination_details_section_01",
+  "sectionRegisterId": "51c1f6d6-856a-5e2f-84e9-ff5abdc4fb75"
+}

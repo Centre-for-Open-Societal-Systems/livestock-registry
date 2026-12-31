@@ -4,6 +4,7 @@
   "private": true,
   "description": "Livestock Staff UI â€” fetch staff-ui from GitHub into .app/; deltas via overrides/.",
   "scripts": {
+    "test:client": "bash ./scripts/test-client.sh",
     "postinstall": "bash ./scripts/materialize-staff-ui.sh && bash ./scripts/ensure-app-deps.sh",
     "reset": "bash ./scripts/reset-app.sh",
     "dev": "bash ./scripts/materialize-staff-ui.sh && bash ./scripts/ensure-app-deps.sh && npm run dev --prefix .app",

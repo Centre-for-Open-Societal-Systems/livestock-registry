@@ -187,7 +187,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": false,
          "widget-data-path": "date_of_birth",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {
           "actions": [
            {
@@ -202,6 +202,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Date of birth (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"date_of_birth","widget-twin-save":false,"column-key":"date_of_birth_ec","column-visible-in-table":false},
         {
          "widget": "oan-age",
          "column-key": "age",
@@ -282,11 +283,12 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "registration_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-default": "today",
          "widget-data-options": {"minDate": "1900-01-01", "minDateField": "date_of_birth", "minDateMessage": "validation_registration_date_after_birth", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Registration date (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"registration_date","widget-twin-save":false,"column-key":"registration_date_ec","column-visible-in-table":false},
         {
          "widget": "text",
          "column-key": "species_rules",
@@ -411,7 +413,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Breeding date",
          "widget-readonly": false,
          "widget-data-path": "breeding_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "operator": "notEmpty"}}],
           "minDate": "1900-01-01",
@@ -421,6 +423,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Breeding date (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"breeding_date","widget-twin-save":false,"column-key":"breeding_date_ec","column-visible-in-table":false,"widget-data-options":{"actions":[{"action":"show","condition":{"field":"event_type","operator":"notEmpty"}}]}},
         {
          "widget": "text",
          "column-key": "sire_or_semen_id",
@@ -500,7 +503,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Expected calving date",
          "widget-readonly": false,
          "widget-data-path": "expected_calving_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-date-offset": {
           "daysKey": "gestation_days",
           "listCode": "LIVESTOCK_SPECIES",
@@ -510,6 +513,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "event_type", "operator": "notEmpty"}}]},
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Expected calving date (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"expected_calving_date","widget-twin-save":false,"column-key":"expected_calving_date_ec","column-visible-in-table":false,"widget-data-options":{"actions":[{"action":"show","condition":{"field":"event_type","operator":"notEmpty"}}]}},
         {
          "widget": "select",
          "column-key": "pregnancy_confirmed",
@@ -532,7 +536,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Pregnancy confirmation date",
          "widget-readonly": false,
          "widget-data-path": "pregnancy_confirmation_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "pregnancy_confirmed", "value": true, "operator": "equals"}}],
           "minDate": "1900-01-01",
@@ -543,6 +547,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Pregnancy confirmation date (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"pregnancy_confirmation_date","widget-twin-save":false,"column-key":"pregnancy_confirmation_date_ec","column-visible-in-table":false,"widget-data-options":{"actions":[{"action":"show","condition":{"field":"pregnancy_confirmed","value":true,"operator":"equals"}}]}},
         {
          "widget": "select",
          "column-key": "outcome",
@@ -746,7 +751,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Date of onset",
          "widget-readonly": false,
          "widget-data-path": "date_onset",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
          "widget-data-options": {
           "actions": [
            {"action": "show", "condition": {"field": "event_type", "value": "RECOVERY", "operator": "notEquals"}},
@@ -759,6 +764,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Date of onset (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"date_onset","widget-twin-save":false,"column-key":"date_onset_ec","column-visible-in-table":false,"widget-data-options":{"actions":[{"action":"show","condition":{"field":"event_type","value":"RECOVERY","operator":"notEquals"}}]}},
         {
          "widget": "date",
          "column-key": "date_resolution",
@@ -766,7 +772,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Date of resolution",
          "widget-readonly": false,
          "widget-data-path": "date_resolution",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {
           "actions": [
            {"action": "show", "condition": {"field": "event_type", "value": "TREATMENT", "operator": "notEquals"}},
@@ -780,6 +786,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Date of resolution (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"date_resolution","widget-twin-save":false,"column-key":"date_resolution_ec","column-visible-in-table":false,"widget-data-options":{"actions":[{"action":"show","condition":{"field":"event_type","value":"TREATMENT","operator":"notEquals"}}]}},
         {
          "widget": "select",
          "column-key": "is_notifiable",
@@ -1155,10 +1162,11 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "retag_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_retag_date_min", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Date of retagging (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"retag_date","widget-twin-save":false,"column-key":"retag_date_ec","column-visible-in-table":false},
         {
          "widget": "text",
          "column-key": "approving_officer",
@@ -1366,7 +1374,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": false,
          "widget-data-path": "vaccination_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
          "widget-data-default": "today",
          "widget-data-options": {
           "actions": [{"action": "require", "condition": {"field": "vaccination_date", "operator": "empty"}}],
@@ -1377,6 +1385,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Vaccination date (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"vaccination_date","widget-twin-save":false,"column-key":"vaccination_date_ec","column-visible-in-table":false},
         {
          "widget": "oan-next-due-date",
          "column-key": "next_due_date",
@@ -1384,7 +1393,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Next due date",
          "widget-readonly": false,
          "widget-data-path": "next_due_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-date-offset": {
           "daysKey": "interval_days",
           "listCode": "VACCINE_TYPE",
@@ -1393,6 +1402,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Next due date (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"next_due_date","widget-twin-save":false,"column-key":"next_due_date_ec","column-visible-in-table":false},
         {
          "widget": "text",
          "column-key": "batch_number",
@@ -1625,7 +1635,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Event date",
          "widget-readonly": false,
          "widget-data-path": "event_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
          "widget-data-default": "today",
          "widget-data-options": {
           "actions": [
@@ -1639,6 +1649,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Event date (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"event_date","widget-twin-save":false,"column-key":"event_date_ec","column-visible-in-table":false,"widget-data-options":{"actions":[{"action":"show","condition":{"field":"event_type","operator":"notEmpty"}}]}},
         {
          "widget": "select",
          "column-key": "cause",
@@ -1716,7 +1727,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Date of onset",
          "widget-readonly": false,
          "widget-data-path": "date_onset",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "value": "DISEASE", "operator": "equals"}}],
           "minDate": "1900-01-01",
@@ -1726,6 +1737,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Date of onset (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"date_onset","widget-twin-save":false,"column-key":"date_onset_ec","column-visible-in-table":false,"widget-data-options":{"actions":[{"action":"show","condition":{"field":"event_type","value":"DISEASE","operator":"equals"}}]}},
         {
          "widget": "date",
          "column-key": "date_resolution",
@@ -1733,7 +1745,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Date of resolution",
          "widget-readonly": false,
          "widget-data-path": "date_resolution",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "value": "DISEASE", "operator": "equals"}}],
           "minDate": "1900-01-01",
@@ -1744,6 +1756,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-placeholder": "DD/MM/YYYY"
         },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Date of resolution (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"date_resolution","widget-twin-save":false,"column-key":"date_resolution_ec","column-visible-in-table":false,"widget-data-options":{"actions":[{"action":"show","condition":{"field":"event_type","value":"DISEASE","operator":"equals"}}]}},
         {
          "widget": "text",
          "column-key": "treatment",
@@ -2082,10 +2095,11 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.date_of_birth",
-       "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
+       "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
        "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_date_of_birth_min", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
        "widget-data-placeholder": "DD/MM/YYYY"
       },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Date of birth (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"f9c6a359-9563-5a43-b0fe-6c7e452037a3.date_of_birth","widget-twin-save":false,"widget-id":"date_of_birth_ethiopian_twin"},
       {
        "widget": "text",
        "widget-id": "mobile_number",
@@ -2104,10 +2118,11 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.registration_date",
-       "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
+       "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
        "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_registration_date_min", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
        "widget-data-placeholder": "DD/MM/YYYY"
-      }
+      },
+{"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Registration date (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"f9c6a359-9563-5a43-b0fe-6c7e452037a3.registration_date","widget-twin-save":false,"widget-id":"registration_date_ethiopian_twin"}
      ],
      "panel-id": "vertical_panel_ls_farmer_identity_3",
      "panel-orientation": "vertical"
@@ -2190,7 +2205,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "registration_date",
          "widget-data-format": {
-          "calendar": "ethiopic",
+          "calendar": "gregory",
           "dateFormat": "DD/MM/YYYY"
          }
         },

@@ -103,6 +103,9 @@ def widget_fields(node):
             register_id, field = path.split(".", 1)
             if field == "records" and "widget-data-columns" in node:
                 for column in node["widget-data-columns"]:
+                    # An Ethiopian date that is only shown beside its Gregorian date is never saved, so it has no column.
+                    if column.get("widget") == "oan-ethiopian-twin" and column.get("widget-twin-save") is False:
+                        continue
                     yield register_id, column.get("widget-data-path") or column["column-key"]
                 return
             yield register_id, field

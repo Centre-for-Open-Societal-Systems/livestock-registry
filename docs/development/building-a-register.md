@@ -91,12 +91,14 @@ This repository adds `oan-geo-point`, `oan-animal-picker`, `oan-age`, `oan-filte
   An `attribute_id` that is not in Master Data gives an empty list and no error. Use `"type": "static"` only for a
   fixed choice such as yes or no.
 - `widget-data-options.actions` shows, hides, enables, disables or requires a field from a condition on another field.
-- `"calendar": "ethiopic"` in `widget-data-format` changes only the picker. The stored value is Gregorian
-  `YYYY-MM-DD`.
+- `"calendar": "gregory"` keeps the staff picker and stored value Gregorian (`YYYY-MM-DD`). Add an adjacent
+  `oan-ethiopian-twin` widget with `widget-gregorian-field`, `widget-readonly: true`, and
+  `widget-twin-save: false` to show the converted Ethiopian date without adding it to saved data. In a table,
+  give the twin a matching `column-key` and `column-visible-in-table: false` so it appears in the row window.
 
 ### Example to copy
 
-Section `ls_animal_details` in `meta_data/register-metadata/g2p_register_sections.sql`, table `ls_animal_details_table`: columns from Master Data, fields hidden and required by species, and Ethiopian calendar dates.
+Section `ls_animal_details` in `meta_data/register-metadata/g2p_register_sections.sql`, table `ls_animal_details_table`: columns from Master Data, fields hidden and required by species, Gregorian date entry and adjacent Ethiopian display values.
 
 ### Local staff UI
 
