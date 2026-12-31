@@ -413,7 +413,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Breeding date",
          "widget-readonly": false,
          "widget-data-path": "breeding_date",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "operator": "notEmpty"}}],
           "minDate": "1900-01-01",
@@ -536,7 +536,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Pregnancy confirmation date",
          "widget-readonly": false,
          "widget-data-path": "pregnancy_confirmation_date",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "pregnancy_confirmed", "value": true, "operator": "equals"}}],
           "minDate": "1900-01-01",
@@ -751,7 +751,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Date of onset",
          "widget-readonly": false,
          "widget-data-path": "date_onset",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {
           "actions": [
            {"action": "show", "condition": {"field": "event_type", "value": "RECOVERY", "operator": "notEquals"}},
@@ -772,7 +772,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Date of resolution",
          "widget-readonly": false,
          "widget-data-path": "date_resolution",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {
           "actions": [
            {"action": "show", "condition": {"field": "event_type", "value": "TREATMENT", "operator": "notEquals"}},
@@ -1162,7 +1162,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "retag_date",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_retag_date_min", "maxDate": "today", "maxDateMessage": "validation_date_not_future"},
          "widget-data-placeholder": "DD/MM/YYYY"
         },
@@ -1374,7 +1374,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": false,
          "widget-data-path": "vaccination_date",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-default": "today",
          "widget-data-options": {
           "actions": [{"action": "require", "condition": {"field": "vaccination_date", "operator": "empty"}}],
@@ -1635,7 +1635,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Event date",
          "widget-readonly": false,
          "widget-data-path": "event_date",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "any"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-default": "today",
          "widget-data-options": {
           "actions": [
@@ -1727,7 +1727,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Date of onset",
          "widget-readonly": false,
          "widget-data-path": "date_onset",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "value": "DISEASE", "operator": "equals"}}],
           "minDate": "1900-01-01",
@@ -1745,7 +1745,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Date of resolution",
          "widget-readonly": false,
          "widget-data-path": "date_resolution",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {
           "actions": [{"action": "show", "condition": {"field": "event_type", "value": "DISEASE", "operator": "equals"}}],
           "minDate": "1900-01-01",

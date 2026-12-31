@@ -150,6 +150,21 @@ def test_widget_data_paths_are_columns():
     assert not missing, missing
 
 
+def test_dates_up_to_today_refuse_the_future_in_a_row_window_too():
+    """The row window drops a field's options, so maxDate alone lets a future date through there."""
+    def dates(node):
+        if isinstance(node, dict):
+            if node.get("widget") == "date" and (node.get("widget-data-options") or {}).get("maxDate") == "today":
+                yield node
+            node = list(node.values())
+        for item in node if isinstance(node, list) else []:
+            yield from dates(item)
+
+    found = [date for _, schema in ui_schemas() for date in dates(schema)]
+    assert len(found) >= 13
+    assert {date["widget-data-format"].get("dateConstraint") for date in found} == {"past-only"}
+
+
 def test_register_schema_field_names_are_columns():
     """Deduplication, search result and filter fields (g2p_register_schemas) read the register's columns."""
     registers = definitions()

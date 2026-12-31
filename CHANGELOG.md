@@ -13,6 +13,10 @@ the git log and the pull requests.
 
 ### Fixed
 
+- A date outside its limits holds Save and shows its message, also in the window of a table row. Nine dates that end today,
+  such as breeding, vaccination and event date, now refuse a future date there too.
+- A date left unfinished brings back the date from before it was entered, never a mixture of both.
+- The date rules know the date box of widget package 1.2.0 (three boxes for day, month and year) as well.
 - An out-of-range date no longer triggers repeated identical validation updates.
 - The ARTI logo in the staff portal header shows 32 px tall and no longer overflows the header: openg2p-data is
   pinned to `228300d` (its PR #120; was `7c216d4`).

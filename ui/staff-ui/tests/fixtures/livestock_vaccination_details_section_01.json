@@ -131,7 +131,7 @@
                       "calendar": "gregory",
                       "dateFormat": "DD/MM/YYYY",
                       "inputMethod": "picker",
-                      "dateConstraint": "any"
+                      "dateConstraint": "past-only"
                     },
                     "widget-data-default": "today",
                     "widget-data-options": {
