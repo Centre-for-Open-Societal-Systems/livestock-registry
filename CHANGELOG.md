@@ -13,6 +13,7 @@ the git log and the pull requests.
 
 ### Fixed
 
+- The Breeding window suggests the expected calving date from the breeding date and the species, with the periods of the ODK form. A date changed or cleared by hand stays.
 - A cleared Registration, Vaccination or Event date stays empty instead of turning into today, and a stored row without such a date no longer gets today when it is opened. Today is suggested once, in a new row.
 - A date outside its limits holds Save and shows its message, also in the window of a table row. Nine dates that end today,
   such as breeding, vaccination and event date, now refuse a future date there too.

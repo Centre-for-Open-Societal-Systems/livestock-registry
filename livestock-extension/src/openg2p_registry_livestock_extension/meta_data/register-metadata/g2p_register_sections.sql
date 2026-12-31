@@ -505,8 +505,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "expected_calving_date",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-date-offset": {
-          "daysKey": "gestation_days",
-          "listCode": "LIVESTOCK_SPECIES",
+          "days": {"CATTLE": 283, "GOATS": 150, "SHEEP": 150, "CAMELS": 390, "HORSE": 340, "DONKEY": 340, "MULE": 340, "EQUINES": 340, "POULTRY": 21},
+          "changeable": true,
           "baseField": "breeding_date",
           "optionsField": "species"
          },
