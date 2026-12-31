@@ -13,6 +13,7 @@ the git log and the pull requests.
 
 ### Fixed
 
+- The staff and partner APIs keep idle connections longer than the ingress and the screens do. Before, they closed them after 2 seconds, and a request sent at that moment failed.
 - The Breeding window suggests the expected calving date from the breeding date and the species, with the periods of the ODK form. A date changed or cleared by hand stays.
 - A cleared Registration, Vaccination or Event date stays empty instead of turning into today, and a stored row without such a date no longer gets today when it is opened. Today is suggested once, in a new row.
 - A date outside its limits holds Save and shows its message, also in the window of a table row. Nine dates that end today,
