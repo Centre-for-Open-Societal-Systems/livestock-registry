@@ -1,6 +1,6 @@
 // Types dates with real key presses in a real browser, in the intake form, a row window and the edit window.
-// Run it after every change to overrides/src/oan/widgets/dateEntry.ts:
-//   APP=<staff UI with node_modules> PLAYWRIGHT=<folder of playwright-core> CHROME=<chrome> node tests/browser/dateBox.mjs [intake|row|edit|today]
+// Run it after every change to dateEntry.ts, SuggestedDateWidget.tsx or NextDueDateWidget.tsx in overrides/src/oan/widgets:
+//   APP=<staff UI with node_modules> PLAYWRIGHT=<folder of playwright-core> CHROME=<chrome> node tests/browser/dateBox.mjs [intake|row|edit|today|calving]
 // ONLY=<words of a case> runs some of them, ALL=1 lists the passed ones too. PACKAGE=<index.esm.js of another
 // @openg2p/registry-widgets> runs them with that one: from 1.2.0 on, a date box is three boxes for its parts.
 import fs from 'node:fs';
@@ -64,7 +64,8 @@ async function run(place, stored, title, steps) {
     const inWindow = !['intake', 'edit'].includes(place);
     page.on('pageerror', (error) => problems.push(`page error ${String(error).slice(0, 120)}`));
     const BOX = 'input[type="date"], input[placeholder="DD"]';
-    const box = page.locator(inWindow ? `.dialog-table-modal :is(${BOX})` : place === 'edit' ? `.edit-controls-container >> xpath=ancestor::*[.//input[@type="date" or @placeholder="DD"]][1] >> ${BOX}` : BOX).first();
+    const boxes = page.locator(inWindow ? `.dialog-table-modal :is(${BOX})` : place === 'edit' ? `.edit-controls-container >> xpath=ancestor::*[.//input[@type="date" or @placeholder="DD"]][1] >> ${BOX}` : BOX);
+    let box = boxes.first();
     const parts = async () => await box.getAttribute('placeholder') === 'DD';
     const inBox = async () => await parts() ? box.evaluate((day) => ['YYYY', 'MM', 'DD'].map((part) => day.parentElement.querySelector(`[placeholder="${part}"]`).value).filter(Boolean).join('-')) : box.inputValue();
     const saveButton = page.locator(inWindow ? '.dialog-table-modal .mt-6 button:last-child' : place === 'edit' ? '.edit-controls-buttons button:last-child' : '.intake-form-save-btn').first();
@@ -78,13 +79,18 @@ async function run(place, stored, title, steps) {
         return /"born":(?:"([^"]*)"|null)/.exec(text)?.[1] ?? '';
     }, inWindow);
     const act = {
-        page, box, parts,
+        page, parts,
+        get box() { return box; },
+        date: (number) => { box = boxes.nth(number); },
+        reopen: async () => { await page.getByRole('button', { name: /edit/i }).first().click(); await box.waitFor(); await wait(); },
+        row: () => page.evaluate(() => document.querySelector('.dialog-table-modal') ? undefined : window.store.getState().widget.values['date-box'].rows.at(-1)),
+        see,
         day: async () => { const size = await box.boundingBox(); await page.mouse.click(size.x + (await parts() ? size.width / 2 : 16), size.y + size.height / 2); },
         type: (keys) => page.keyboard.type(keys, { delay: 12 }),
         over: async (keys) => { await act.day(); await act.type(keys); },
         press: async (...keys) => { for (const key of keys) await page.keyboard.press(key, { delay: 5 }); },
         empty: async () => { await act.day(); await act.press('Backspace', 'ArrowRight', 'Backspace', 'ArrowRight', 'Backspace'); },
-        rename: async () => page.locator(inWindow ? '.dialog-table-modal input[type="text"]' : place === 'edit' ? '.edit-controls-container >> xpath=ancestor::*[.//input[@type="date" or @placeholder="DD"]][1] >> input[type="text"]' : 'input[type="text"]').first().fill('B'),
+        rename: async (name = 'B') => page.locator(inWindow ? '.dialog-table-modal input[type="text"]' : place === 'edit' ? '.edit-controls-container >> xpath=ancestor::*[.//input[@type="date" or @placeholder="DD"]][1] >> input[type="text"]' : 'input[type="text"]').first().fill(name),
         leave: async () => { await page.mouse.click(3, 3); await wait(); },
         // Where the button is when the mouse goes down, as a person clicks: nothing waits for it to be enabled.
         save: async () => { const size = await saveButton.boundingBox(); await page.mouse.click(size.x + size.width / 2, size.y + size.height / 2, { delay: 40 }); await wait(); await wait(); },
@@ -96,7 +102,7 @@ async function run(place, stored, title, steps) {
     try {
         await page.goto(`http://127.0.0.1:${server.address().port}/?place=${place}&stored=${stored}`, { timeout: 30000 });
         if (place === 'edit') await page.getByRole('button', { name: /edit/i }).first().click();
-        if (inWindow) await page.getByRole('button', { name: place === 'new' ? /add/i : /edit/i }).first().click();
+        if (inWindow) await page.getByRole('button', { name: ['new', 'calving'].includes(place) ? /add/i : /edit/i }).first().click();
         await box.waitFor();
         await steps(act);
     } catch (error) { problems.push(String(error).split('\n')[0]); }
@@ -215,6 +221,38 @@ if (!only || only === 'today') {
     });
     jobs.push(() => run('old', '', 'a stored row without a date gets none', async (a) => { await a.value(''); await a.rename(); await a.save(); await a.sent(''); }));
     jobs.push(() => run('old', '1985-10-05', 'a stored date deleted stays deleted', async (a) => { await a.value('1985-10-05'); await a.empty(); await a.leave(); await a.save(); await a.sent(''); }));
+}
+// A date suggested from another one, which can be changed: Expected Calving Date.
+if (!only || only === 'calving') {
+    const add = (title, steps) => jobs.push(() => run('calving', '', title, steps));
+    const bred = async (a, keys) => { a.date(0); await a.over(keys); await a.leave(); a.date(1); };
+    const start = async (a) => { await a.rename('CATTLE'); await bred(a, '10072019'); await a.value('2020-04-18'); };
+    const store = async (a, due) => { await a.save(); await a.see('due', due, (await a.row())?.due || ''); };
+    const again = async (a, due) => { await store(a, due); a.date(1); await a.reopen(); await a.value(due); };
+    add('suggested, saved and reopened', async (a) => { await start(a); await again(a, '2020-04-18'); await store(a, '2020-04-18'); });
+    add('nothing changed by hand: follows the first date, also after reopening', async (a) => {
+        await start(a); await bred(a, '20072019'); await a.value('2020-04-28'); await again(a, '2020-04-28'); await bred(a, '10072019'); await a.value('2020-04-18'); await store(a, '2020-04-18');
+    });
+    add('follows the species, and is empty for one without a period', async (a) => {
+        await start(a); await a.rename('GOATS'); await a.leave(); await a.value('2019-12-07'); await a.rename('OTHER'); await a.leave(); await a.value(''); await store(a, '');
+    });
+    add('changed by hand: stays, also after reopening and a new first date', async (a) => {
+        await start(a); await a.over('01052020'); await a.leave(); await a.value('2020-05-01'); await bred(a, '12072019'); await a.value('2020-05-01');
+        await again(a, '2020-05-01'); await bred(a, '20072019'); await a.value('2020-05-01'); await store(a, '2020-05-01');
+    });
+    add('changed by hand, Save straight from the box', async (a) => { await start(a); await a.over('01052020'); await store(a, '2020-05-01'); });
+    add('cleared: stays empty, also after reopening and a new first date', async (a) => {
+        await start(a); await a.empty(); await a.leave(); await a.value(''); await bred(a, '12072019'); await a.value('');
+        await again(a, ''); await bred(a, '20072019'); await a.value(''); await store(a, '');
+    });
+    add('cleared, then a date typed', async (a) => { await start(a); await a.empty(); await a.leave(); await a.over('01052020'); await a.leave(); await again(a, '2020-05-01'); });
+    add('typed back to the suggestion: follows again', async (a) => {
+        await start(a); await a.over('01052020'); await a.leave(); await a.over('18042020'); await a.leave(); await bred(a, '20072019'); await a.value('2020-04-28'); await store(a, '2020-04-28');
+    });
+    add('half a date: the suggestion stays, with the message', async (a) => {
+        await start(a); await a.over('220119'); await a.leave(); await a.value('2020-04-18'); await a.message(FULL); await bred(a, '20072019'); await a.value('2020-04-28');
+    });
+    add('typed first, before the other fields: stays', async (a) => { a.date(1); await a.over('01052020'); await a.leave(); await a.rename('CATTLE'); await bred(a, '10072019'); await a.value('2020-05-01'); await store(a, '2020-05-01'); });
 }
 await Promise.all(Array.from({ length: Number(process.env.JOBS ?? 6) }, async () => { for (let job; (job = jobs.shift());) await job(); }));
 await browser.close();

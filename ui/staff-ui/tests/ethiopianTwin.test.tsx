@@ -64,7 +64,6 @@ async function openRowDialog(seed: SeededSection, view: ReturnType<typeof render
 function handler() {
   return async (_service: string, _endpoint: string, _method: string, params: Record<string, unknown>) => {
     if (params.list_code === 'VACCINE_TYPE') return [{ value_id: 'VACCINE_A', value_code: 'VACCINE_A', attributes: { interval_days: 365 } }];
-    if (params.list_code === 'LIVESTOCK_SPECIES') return [{ value_id: 'CATTLE', value_code: 'CATTLE', attributes: { gestation_days: 280 } }];
     return [];
   };
 }
@@ -227,8 +226,30 @@ it('shows a breeding twin and follows the calving suggestion in the actual row e
   expect(date).toBeDefined();
   typeDate(date, '2023-09-12');
   await waitFor(() => expect(dialog.textContent).toContain('2016-01-01'));
-  await waitFor(() => expect(shownDate(dialog.querySelector(`[data-widget-id$="-expected_calving_date"] ${DATE_BOX}`) as HTMLInputElement)).toBe('2024-06-18'));
+  await waitFor(() => expect(shownDate(dialog.querySelector(`[data-widget-id$="-expected_calving_date"] ${DATE_BOX}`) as HTMLInputElement)).toBe('2024-06-21'));
   expect(rendered.store.getState().widget.values[date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!]).toBe('2023-09-12');
+});
+
+it('keeps a calving date that somebody changed, but not a next due date, which the server derives', async () => {
+  for (const [seed, field, option, base, first, kept] of [
+    [BREEDING, 'expected_calving_date', ['species', 'GOATS'], 'breeding_date', '2024-02-09', '2024-03-01'],
+    [VACCINATION, 'next_due_date', ['vaccine_type', 'VACCINE_A'], 'vaccination_date', '2024-09-11', '2024-09-11'],
+  ] as const) {
+    const { store, view } = renderSection(seed, handler());
+    const dialog = await openRowDialog(seed, view.container);
+    const box = (key: string) => dialog.querySelector(`[data-widget-id$="-${key}"] ${DATE_BOX}`) as HTMLInputElement;
+    const prefix = dialog.querySelector<HTMLElement>('[data-widget-id$="-event_type"], [data-widget-id$="-vaccine_type"]')!.dataset.widgetId!.replace(/(event|vaccine)_type$/, '');
+    act(() => { store.dispatch(setValues({ [`${prefix}event_type`]: 'NATURAL', [`${prefix}${option[0]}`]: option[1] } as never)); });
+    await waitFor(() => expect(box(base)).not.toBeNull());
+    typeDate(box(base), '2023-09-12');
+    leave(box(base));
+    await waitFor(() => expect(shownDate(box(field))).toBe(first));
+    typeDate(box(field), '2024-03-01');
+    leave(box(field));
+    await act(async () => { await new Promise((done) => setTimeout(done, 50)); });
+    expect(shownDate(box(field))).toBe(kept);
+    cleanup();
+  }
 });
 
 it('shows Gregorian registration dates and the empty-date dash in the real Farmer livestock table', async () => {
