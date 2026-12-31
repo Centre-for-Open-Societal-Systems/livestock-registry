@@ -9,6 +9,7 @@ import { SectionRenderer, WidgetProvider, createWidgetStore, setValue, setValues
 import '../overrides/src/oan/widgets/register';
 import { AgeWidget } from '../overrides/src/oan/widgets/AgeWidget';
 import { installDateEntry } from '../overrides/src/oan/widgets/dateEntry';
+import { DATE_BOX, leave, leaveUnfinished, shownDate, typeDate } from './dateBoxes';
 import type { WidgetStore } from '@openg2p/registry-widgets';
 
 vi.mock('../overrides/src/oan/widgets/AnimalPickerWidget', () => ({ AnimalPickerWidget: () => null }));
@@ -92,10 +93,10 @@ it('shows birth twin and live age in the actual animal row edit window and keeps
   const dialog = await openRowDialog(ANIMAL, rendered.view.container);
   const speciesRules = dialog.querySelector('[data-widget-id$="-species_rules"]')?.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId;
   if (speciesRules) rendered.store.dispatch(setValue({ widgetId: speciesRules, value: 'is_flock_species=false requires_ear_tag=true' } as never));
-  await waitFor(() => expect(dialog.querySelector('[data-widget-id$="-date_of_birth"] input[type="date"]')).not.toBeNull());
-  const date = dialog.querySelector('[data-widget-id$="-date_of_birth"] input[type="date"]') as HTMLInputElement;
+  await waitFor(() => expect(dialog.querySelector(`[data-widget-id$="-date_of_birth"] ${DATE_BOX}`)).not.toBeNull());
+  const date = dialog.querySelector(`[data-widget-id$="-date_of_birth"] ${DATE_BOX}`) as HTMLInputElement;
   expect(date).toBeDefined();
-  fireEvent.change(date, { target: { value: '2023-09-12' } });
+  typeDate(date, '2023-09-12');
   await waitFor(() => expect(dialog.textContent).toContain('2016-01-01'));
   expect(rendered.store.getState().widget.values[date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!]).toBe('2023-09-12');
   expect(rendered.store.getState().widget.values[date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!.replace('date_of_birth', 'date_of_birth_ec')]).toBeUndefined();
@@ -123,23 +124,23 @@ it('shows a vaccination twin and follows the next-due suggestion in the actual r
   const dialog = await openRowDialog(VACCINATION, rendered.view.container);
   const vaccineType = dialog.querySelector('[data-widget-id$="-vaccine_type"]')?.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId;
   if (vaccineType) rendered.store.dispatch(setValue({ widgetId: vaccineType, value: 'VACCINE_A' } as never));
-  const date = dialog.querySelector('[data-widget-id$="-vaccination_date"] input[type="date"]') as HTMLInputElement;
+  const date = dialog.querySelector(`[data-widget-id$="-vaccination_date"] ${DATE_BOX}`) as HTMLInputElement;
   expect(date).toBeDefined();
-  fireEvent.change(date, { target: { value: '2023-09-12' } });
+  typeDate(date, '2023-09-12');
   await waitFor(() => expect(dialog.textContent).toContain('2016-01-01'));
-  await waitFor(() => expect((dialog.querySelector('[data-widget-id$="-next_due_date"] input[type="date"]') as HTMLInputElement).value).toBe('2024-09-11'));
+  await waitFor(() => expect(shownDate(dialog.querySelector(`[data-widget-id$="-next_due_date"] ${DATE_BOX}`) as HTMLInputElement)).toBe('2024-09-11'));
   expect(rendered.store.getState().widget.values[date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!]).toBe('2023-09-12');
 });
 
 it('puts the Gregorian date and no Ethiopian date into the saved vaccination row', async () => {
   const { store, view } = renderSection(VACCINATION, handler());
   const dialog = await openRowDialog(VACCINATION, view.container);
-  const date = dialog.querySelector('[data-widget-id$="-vaccination_date"] input[type="date"]') as HTMLInputElement;
+  const date = dialog.querySelector(`[data-widget-id$="-vaccination_date"] ${DATE_BOX}`) as HTMLInputElement;
   const prefix = date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!.replace(/vaccination_date$/, '');
   act(() => { store.dispatch(setValues({
     [`${prefix}ear_tag_id`]: 'ET0000000013', [`${prefix}vaccine_type`]: 'VACCINE_A', [`${prefix}batch_number`]: 'B1', [`${prefix}administered_by`]: 'Synthetic Person',
   } as never)); });
-  fireEvent.change(date, { target: { value: '2023-09-12' } });
+  typeDate(date, '2023-09-12');
   await waitFor(() => expect(dialog.textContent).toContain('2016-01-01'));
   fireEvent.click(Array.from(dialog.querySelectorAll('button')).find((button) => /^save$/i.test(button.textContent ?? ''))!);
   await waitFor(() => expect(document.querySelector('.dialog-table-modal')).toBeNull());
@@ -152,15 +153,16 @@ it('puts the Gregorian date and no Ethiopian date into the saved vaccination row
 
 it('blocks the actual vaccination row Save button while a Gregorian date is unfinished', async () => {
   const rendered = renderSection(VACCINATION, handler());
-  installDateEntry(rendered.store, 'Enter the full date', rendered.view.container);
+  installDateEntry(rendered.store, { message: 'Enter the full date' }, rendered.view.container);
   const dialog = await openRowDialog(VACCINATION, rendered.view.container);
-  const date = dialog.querySelector('[data-widget-id$="-vaccination_date"] input[type="date"]') as HTMLInputElement;
+  const date = dialog.querySelector(`[data-widget-id$="-vaccination_date"] ${DATE_BOX}`) as HTMLInputElement;
   expect(date).toBeDefined();
   const dateId = date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!;
+  typeDate(date, '2020-03-04');
+  leave(date);
   const before = rendered.store.getState().widget.values[dateId];
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(date, '0019-09-12');
-  date.dispatchEvent(new Event('input', { bubbles: true }));
-  date.dispatchEvent(new Event('focusout', { bubbles: true }));
+  expect(before).toBe('2020-03-04');
+  leaveUnfinished(date);
   await waitFor(() => expect(rendered.store.getState().widget.errors[dateId]).toContain('Enter the full date'));
   let saved = false;
   const save = Array.from(dialog.querySelectorAll('button')).find((button) => /^save$/i.test(button.textContent ?? ''))!;
@@ -170,6 +172,28 @@ it('blocks the actual vaccination row Save button while a Gregorian date is unfi
   expect(rendered.store.getState().widget.values[dateId]).toBe(before);
 });
 
+it('holds the vaccination row while its date is in the future, and saves it once the date is right', async () => {
+  const { store, view } = renderSection(VACCINATION, handler());
+  installDateEntry(store, { message: 'Enter the full date' }, view.container);
+  const dialog = await openRowDialog(VACCINATION, view.container);
+  const date = dialog.querySelector(`[data-widget-id$="-vaccination_date"] ${DATE_BOX}`) as HTMLInputElement;
+  const prefix = date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!.replace(/vaccination_date$/, '');
+  act(() => { store.dispatch(setValues({
+    [`${prefix}ear_tag_id`]: 'ET0000000013', [`${prefix}vaccine_type`]: 'VACCINE_A', [`${prefix}batch_number`]: 'B1', [`${prefix}administered_by`]: 'Synthetic Person',
+  } as never)); });
+  const save = () => fireEvent.click(Array.from(dialog.querySelectorAll('button')).find((button) => /^save$/i.test(button.textContent ?? ''))!);
+  typeDate(date, '2999-01-01');
+  leave(date);
+  save(); save();
+  await waitFor(() => expect(dialog.textContent).toContain('Date must be in the past'));
+  expect(document.querySelector('.dialog-table-modal')).not.toBeNull();
+  typeDate(date, '2023-09-12');
+  leave(date);
+  save();
+  await waitFor(() => expect(document.querySelector('.dialog-table-modal')).toBeNull());
+  expect(JSON.stringify(store.getState().widget.values)).toContain('"vaccination_date":"2023-09-12"');
+});
+
 it('shows a breeding twin and follows the calving suggestion in the actual row edit window', async () => {
   const rendered = renderSection(BREEDING, handler());
   const dialog = await openRowDialog(BREEDING, rendered.view.container);
@@ -177,12 +201,12 @@ it('shows a breeding twin and follows the calving suggestion in the actual row e
   const species = dialog.querySelector('[data-widget-id$="-species"]')?.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId;
   if (eventType) rendered.store.dispatch(setValue({ widgetId: eventType, value: 'NATURAL' } as never));
   if (species) rendered.store.dispatch(setValue({ widgetId: species, value: 'CATTLE' } as never));
-  await waitFor(() => expect(dialog.querySelector('[data-widget-id$="-breeding_date"] input[type="date"]')).not.toBeNull());
-  const date = dialog.querySelector('[data-widget-id$="-breeding_date"] input[type="date"]') as HTMLInputElement;
+  await waitFor(() => expect(dialog.querySelector(`[data-widget-id$="-breeding_date"] ${DATE_BOX}`)).not.toBeNull());
+  const date = dialog.querySelector(`[data-widget-id$="-breeding_date"] ${DATE_BOX}`) as HTMLInputElement;
   expect(date).toBeDefined();
-  fireEvent.change(date, { target: { value: '2023-09-12' } });
+  typeDate(date, '2023-09-12');
   await waitFor(() => expect(dialog.textContent).toContain('2016-01-01'));
-  await waitFor(() => expect((dialog.querySelector('[data-widget-id$="-expected_calving_date"] input[type="date"]') as HTMLInputElement).value).toBe('2024-06-18'));
+  await waitFor(() => expect(shownDate(dialog.querySelector(`[data-widget-id$="-expected_calving_date"] ${DATE_BOX}`) as HTMLInputElement)).toBe('2024-06-18'));
   expect(rendered.store.getState().widget.values[date.closest<HTMLElement>('[data-widget-id]')!.dataset.widgetId!]).toBe('2023-09-12');
 });
 

@@ -134,7 +134,7 @@
                       "calendar": "gregory",
                       "dateFormat": "DD/MM/YYYY",
                       "inputMethod": "picker",
-                      "dateConstraint": "any"
+                      "dateConstraint": "past-only"
                     },
                     "widget-data-options": {
                       "actions": [
@@ -418,7 +418,8 @@
                     "widget-data-format": {
                       "calendar": "gregory",
                       "dateFormat": "DD/MM/YYYY",
-                      "inputMethod": "picker"
+                      "inputMethod": "picker",
+                      "dateConstraint": "past-only"
                     },
                     "widget-data-options": {
                       "actions": [

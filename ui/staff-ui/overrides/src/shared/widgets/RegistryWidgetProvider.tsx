@@ -42,9 +42,9 @@ export function RegistryWidgetProvider({
   const translateDateAction = useCallback((action: unknown) =>
     translateValidationAction(action, (key) => lookup.current(key)), []);
   const dateMessage = lookup.current('validation_date_full') ?? 'Enter the full date';
-  installDateEntry(widgetStore, dateMessage, undefined, translateDateAction);
+  installDateEntry(widgetStore, { message: dateMessage, translateAction: translateDateAction });
   useEffect(() => {
-    if (rootRef.current) installDateEntry(widgetStore, dateMessage, rootRef.current, translateDateAction);
+    if (rootRef.current) installDateEntry(widgetStore, { message: dateMessage, translateAction: translateDateAction }, rootRef.current);
   }, [widgetStore, dateMessage, translateDateAction]);
 
   return (
