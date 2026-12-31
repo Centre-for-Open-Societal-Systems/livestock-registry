@@ -59,6 +59,9 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/staff-api
       tag: bf78e69a5fd6@sha256:189809772e28eafdeea66070dddfbe92d7ea840b2633dbc068a6f4fb85ae5ed2
     envVars:
+      # Seconds. The ingress keeps idle connections for 1 hour, the screens for a few seconds; this has to be longer.
+      # gunicorn's default is 2 seconds, and a request sent just when it closes the connection fails.
+      GUNICORN_CMD_ARGS: '--keep-alive 3660'
       REGISTRY_STAFF_PORTAL_API_VALIDATE_ATTRIBUTE_VALUES: 'true'
       REGISTRY_STAFF_PORTAL_API_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:5}'
       REGISTRY_CORE_DOCUMENT_UPLOAD_ALLOWED_EXTENSIONS: png,jpg,jpeg,webp,pdf,csv,xlsx,xls
@@ -135,6 +138,9 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/partner-api
       tag: bf78e69a5fd6@sha256:99c37673cb62b52476a408531ffb73fa92d8d06d5ba0e61ea8790d116297f785
     envVars:
+      # Seconds. The ingress keeps idle connections for 1 hour, the screens for a few seconds; this has to be longer.
+      # gunicorn's default is 2 seconds, and a request sent just when it closes the connection fails.
+      GUNICORN_CMD_ARGS: '--keep-alive 3660'
       REGISTRY_PARTNER_API_VALIDATE_ATTRIBUTE_VALUES: 'true'
       REGISTRY_PARTNER_API_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:5}'
       ODK_HOOKS_ENABLED: 'true'
