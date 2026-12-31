@@ -276,7 +276,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-default": "NONE"
         },
         {
-         "widget": "date",
+         "widget": "oan-suggested-date",
          "column-key": "registration_date",
          "widget-type": "input",
          "widget-label": "Registration date",
@@ -1367,7 +1367,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "vaccine_type", "operator": "empty"}}]}
         },
         {
-         "widget": "date",
+         "widget": "oan-suggested-date",
          "column-key": "vaccination_date",
          "widget-type": "input",
          "widget-label": "Vaccination date",
@@ -1629,7 +1629,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "event_type", "operator": "empty"}}]}
         },
         {
-         "widget": "date",
+         "widget": "oan-suggested-date",
          "column-key": "event_date",
          "widget-type": "input",
          "widget-label": "Event date",
