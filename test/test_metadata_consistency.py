@@ -154,7 +154,7 @@ def test_dates_up_to_today_refuse_the_future_in_a_row_window_too():
     """The row window drops a field's options, so maxDate alone lets a future date through there."""
     def dates(node):
         if isinstance(node, dict):
-            if node.get("widget") == "date" and (node.get("widget-data-options") or {}).get("maxDate") == "today":
+            if node.get("widget") in {"date", "oan-suggested-date"} and (node.get("widget-data-options") or {}).get("maxDate") == "today":
                 yield node
             node = list(node.values())
         for item in node if isinstance(node, list) else []:

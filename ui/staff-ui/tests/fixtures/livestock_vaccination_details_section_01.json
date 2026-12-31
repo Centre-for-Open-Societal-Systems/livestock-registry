@@ -120,7 +120,7 @@
                     }
                   },
                   {
-                    "widget": "date",
+                    "widget": "oan-suggested-date",
                     "column-key": "vaccination_date",
                     "widget-type": "input",
                     "widget-label": "Vaccination date",

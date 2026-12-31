@@ -14,7 +14,7 @@ const isNew = place === 'new';
 const rowWindow = isNew || place === 'row' || place === 'old';
 const date = {
     widget: 'date', 'widget-type': 'input', 'widget-label': 'Date', 'widget-required': isNew,
-    ...(isNew || place === 'old' ? { 'widget-data-default': 'today' } : {}),
+    ...(isNew || place === 'old' ? { widget: 'oan-suggested-date', 'widget-data-default': 'today' } : {}),
     'widget-data-format': { calendar: 'gregory', dateFormat: 'DD/MM/YYYY', inputMethod: 'picker', dateConstraint: 'past-only' },
     'widget-data-options': { minDate: '1900-01-01', maxDate: 'today' },
 };

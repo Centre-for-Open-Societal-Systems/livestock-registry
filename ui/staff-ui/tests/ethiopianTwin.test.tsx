@@ -73,7 +73,7 @@ afterEach(cleanup);
 it('makes every seeded date Gregorian and keeps each twin display-only beside its source', () => {
   for (const seed of [ANIMAL, BREEDING, VACCINATION]) {
     const widgets = allWidgets(seed.section);
-    for (const date of widgets.filter((widget) => ['date', 'oan-next-due-date'].includes(widget.widget) && widget['widget-readonly'] !== true)) {
+    for (const date of widgets.filter((widget) => ['date', 'oan-next-due-date', 'oan-suggested-date'].includes(widget.widget) && widget['widget-readonly'] !== true)) {
       const twin = widgets.find((widget) => widget.widget === 'oan-ethiopian-twin' && widget['column-key'] === `${date['column-key']}_ec`);
       expect(date['widget-data-format']?.calendar).toBe('gregory');
       expect(twin).toBeDefined();

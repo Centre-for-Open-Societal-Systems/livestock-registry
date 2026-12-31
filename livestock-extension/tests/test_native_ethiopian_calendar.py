@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def date_widgets():
     return [w for schema in sections().values() for w in widgets(schema)
-            if w.get("widget") in {"date", "oan-next-due-date"}]
+            if w.get("widget") in {"date", "oan-next-due-date", "oan-suggested-date"}]
 
 
 def twin_for(source, schema_widgets):
