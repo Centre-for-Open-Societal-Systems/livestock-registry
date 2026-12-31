@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Remove settings the chart no longer has from a release's saved values.
+"""Remove settings the chart no longer has, or now sets itself, from a release's saved values.
 
 The New Dev deploy feeds the live release's values (`helm get values --all`) back in, so a setting of an
 earlier chart would stay on the release for ever. Passing `null` to helm is not enough: the chart has no
 default for the key, the null stays in the merged values and the platform template renders an empty entry.
+The same feedback keeps an old value of a setting whose value the chart has changed since: dropping the saved
+one lets the chart's value through.
 Prints key names only, never a value.
 """
 from pathlib import Path
@@ -18,12 +20,14 @@ except ModuleNotFoundError:
 
 LEGACY = [("registry", workload, source, "APPROVER_RESOLVER_SECRET")
           for workload in ("staffApi", "dbSeed") for source in ("envVars", "envVarsFrom")]
+# The chart sets this one to 0 (values.yaml says why); releases saved the platform's 1800 before that.
+FROM_CHART = [("registry", "celeryWorker", "envVars", "REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE")]
 
 
 def drop(values):
-    """Delete the legacy keys from the values in place; return the paths removed."""
+    """Delete the legacy and chart-owned keys from the values in place; return the paths removed."""
     removed = []
-    for path in LEGACY:
+    for path in LEGACY + FROM_CHART:
         node = values
         for key in path[:-1]:
             node = node.get(key) if isinstance(node, dict) else None
