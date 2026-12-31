@@ -13,6 +13,7 @@ the git log and the pull requests.
 
 ### Fixed
 
+- A cleared Registration, Vaccination or Event date stays empty instead of turning into today, and a stored row without such a date no longer gets today when it is opened. Today is suggested once, in a new row.
 - A date outside its limits holds Save and shows its message, also in the window of a table row. Nine dates that end today,
   such as breeding, vaccination and event date, now refuse a future date there too.
 - A date left unfinished brings back the date from before it was entered, never a mixture of both.

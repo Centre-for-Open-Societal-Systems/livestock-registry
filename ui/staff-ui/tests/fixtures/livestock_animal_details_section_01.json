@@ -328,7 +328,7 @@
                     "widget-data-default": "NONE"
                   },
                   {
-                    "widget": "date",
+                    "widget": "oan-suggested-date",
                     "column-key": "registration_date",
                     "widget-type": "input",
                     "widget-label": "Registration date",
