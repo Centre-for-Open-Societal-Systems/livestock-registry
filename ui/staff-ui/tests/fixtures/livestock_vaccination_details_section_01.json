@@ -167,7 +167,8 @@
                     "column-key": "next_due_date",
                     "widget-type": "input",
                     "widget-label": "Next due date",
-                    "widget-readonly": false,
+                    "widget-readonly": true,
+                    "widget-data-helptext": "Calculated from the vaccination date and the vaccine. It cannot be changed here.",
                     "widget-data-path": "next_due_date",
                     "widget-data-format": {
                       "calendar": "gregory",

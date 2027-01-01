@@ -4,10 +4,12 @@ import { createRoot } from 'react-dom/client';
 import { NextIntlClientProvider } from 'next-intl';
 import { SectionRenderer, SectionsContainer, createWidgetStore } from '@openg2p/registry-widgets';
 import { RegistryWidgetProvider } from '@/shared/widgets/RegistryWidgetProvider';
+import vaccinationFixture from '../fixtures/livestock_vaccination_details_section_01.json';
 
 const query = new URLSearchParams(location.search);
 const stored = query.get('stored') || null;
 const place = query.get('place');
+const dueTest = place === 'due';
 const ROOT = 'date-box';
 // place=new: a new row, whose required date suggests today.
 const isNew = place === 'new';
@@ -26,7 +28,7 @@ const due = {
     'widget-data-format': { calendar: 'gregory', dateFormat: 'DD/MM/YYYY', inputMethod: 'picker' },
     'widget-date-offset': { baseField: 'born', optionsField: 'name', days: { CATTLE: 283, GOATS: 150 }, changeable: true },
 };
-const section = {
+const section = dueTest ? vaccinationFixture.section : {
     'section-id': 'date_box', 'section-title': 'Dates', 'section-editable': true,
     panels: [{ panels: [{ widgets: rowWindow
         ? [{ widget: 'dialog-table', 'widget-type': 'dialog-table', 'widget-id': 'rows', 'widget-label': 'Rows', 'widget-data-path': `${ROOT}.rows`,
@@ -38,14 +40,16 @@ const other = { ...section, 'section-id': 'other', 'section-title': 'Other', pan
 
 function Page() {
     const store = useMemo(() => createWidgetStore(), []);
-    const [data] = useState({ [ROOT]: rowWindow ? { rows: isNew || isCalving ? [] : [{ internal_record_id: '1', name: 'A', born: stored }] } : { name: 'A', born: stored } });
+    const sectionId = dueTest ? '51c1f6d6-856a-5e2f-84e9-ff5abdc4fb75' : ROOT;
+    const initial = dueTest ? { [sectionId]: { records: [{ internal_record_id: '1', vaccination_date: stored, vaccine_type: 'VACCINE_A', species: 'CATTLE' }] } } : { [ROOT]: rowWindow ? { rows: isNew || isCalving ? [] : [{ internal_record_id: '1', name: 'A', born: stored }] } : { name: 'A', born: stored } };
+    const [data] = useState(initial);
     const saves: unknown[] = ((window as any).saves ??= []);
     (window as any).store = store;
     const onSectionSave = async (change: unknown) => { saves.push(change); };
     return (
         <RegistryWidgetProvider store={store as never} schemaData={data as never} hostContext={{}}>
             {place === 'edit'
-                ? <SectionRenderer section={section as never} mode="RegistryView" isDraft isAccessible sectionRegisterId={ROOT} schemaData={data as never} onSectionSave={onSectionSave as never} />
+                ? <SectionRenderer section={section as never} mode="RegistryView" isDraft isAccessible sectionRegisterId={sectionId} schemaData={data as never} onSectionSave={onSectionSave as never} />
                 : <SectionsContainer sections={[section, other] as never} mode="IntakeForm" isDraft onSectionSave={onSectionSave as never} />}
         </RegistryWidgetProvider>
     );
