@@ -49,7 +49,7 @@ def main(domain, pipeline=False):
         # At 256m a backend was OOM-killed in the cgroup and the postmaster restarted into crash recovery mid-suite
         # ("Consistent recovery state has not been yet reached"), failing every later test.
         database_id = run("docker","run","--detach","--memory=1g","--name",database,"--network",network,"--label","oan-refactor.disposable=metadata",
-            "-e",f"POSTGRES_PASSWORD={password}","-e",f"PGPASSWORD={password}","-e","POSTGRES_DB=refactor_metadata","postgres:15-alpine").stdout.strip()
+            "-e",f"POSTGRES_PASSWORD={password}","-e",f"PGPASSWORD={password}","-e","POSTGRES_DB=refactor_metadata","postgres:15-alpine@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1").stdout.strip()
         created_database = True
         def wait_ready(when):
             # Ready means a real query over TCP succeeds three times in a row. pg_isready alone also answers while the
