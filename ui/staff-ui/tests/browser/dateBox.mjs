@@ -55,7 +55,7 @@ const FULL = 'Enter the full date';
 const PLACES = ['intake', 'row', 'edit'];
 const only = process.argv[2];
 
-async function run(place, stored, title, steps) {
+async function run(place, stored, title, steps, extra = '') {
     if (process.env.ONLY && !title.includes(process.env.ONLY)) return;
     const context = await browser.newContext({ locale: 'en-GB', viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
@@ -100,9 +100,9 @@ async function run(place, stored, title, steps) {
         sent: async (wanted) => see('sent', wanted, await saved()),
     };
     try {
-        await page.goto(`http://127.0.0.1:${server.address().port}/?place=${place}&stored=${stored}`, { timeout: 30000 });
-        if (place === 'edit') await page.getByRole('button', { name: /edit/i }).first().click();
-        if (inWindow) await page.getByRole('button', { name: ['new', 'calving', 'due'].includes(place) ? /add/i : /edit/i }).first().click();
+        await page.goto(`http://127.0.0.1:${server.address().port}/?place=${place}&stored=${stored}${extra ? `&${extra}` : ''}`, { timeout: 30000 });
+        if (place === 'edit' || place === 'due-edit') await page.getByRole('button', { name: /edit/i }).first().click();
+        if (inWindow) await page.getByRole('button', { name: (['new', 'calving'].includes(place) || (['due', 'due-edit'].includes(place) && !stored)) ? /add/i : /edit/i }).first().click();
         await box.waitFor();
         await steps(act);
     } catch (error) { problems.push(String(error).split('\n')[0]); }
@@ -256,47 +256,104 @@ if (!only || only === 'calving') {
 }
 // Next due date is calculated from vaccination date and vaccine interval, and is read only.
 if (!only || only === 'due') {
-    for (const place of ['due', 'edit']) {
+    const HELP = 'Calculated from the vaccination date and the vaccine. It cannot be changed here.';
+    const pad = (n) => String(n).padStart(2, '0');
+    const now = new Date();
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const todayPlus30 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
+    const todayPlus30Display = `${pad(todayPlus30.getDate())}/${pad(todayPlus30.getMonth() + 1)}/${todayPlus30.getFullYear()}`;
+    const vaccineOf = (a) => a.page.locator('.dialog-table-modal [data-widget-id$="-vaccine_type"] select');
+    const dueWrap = (a) => a.page.locator('.dialog-table-modal [data-widget-id$="-next_due_date"]');
+    const dueEcWrap = (a) => a.page.locator('.dialog-table-modal [data-widget-id$="-next_due_date_ec"]');
+    const dueText = (a) => dueWrap(a).locator('.owt-text').textContent();
+    const dueEcText = (a) => dueEcWrap(a).locator('.owt-text').textContent();
+    const waitDue = () => new Promise((r) => setTimeout(r, 150));
+    const fill = async (a, vaccine, keys) => {
+        await vaccineOf(a).selectOption(vaccine);
+        if (keys) { a.date(0); await a.over(keys); await a.leave(); }
+        await waitDue();
+    };
+    for (const place of ['due', 'due-edit']) {
         const add = (title, steps) => jobs.push(() => run(place, '', title, steps));
-        const dueBox = (a) => a.page.locator('.dialog-table-modal input').filter({ has: undefined });
-        add('Gregorian and Ethiopian due dates are read only and have help text', async (a) => {
-            const inputs = a.page.locator('.dialog-table-modal input');
-            const due = inputs.filter({});
-            const field = a.page.getByText('Next due date', { exact: true }).locator('..').locator('input').first();
-            const help = a.page.getByText('Calculated from the vaccination date and the vaccine. It cannot be changed here.', { exact: true });
-            await help.waitFor();
-            await field.click(); await a.type('01012020'); await a.empty(); await a.leave();
-            await a.see('Gregorian due date unchanged', '', await field.inputValue());
-            await a.see('no picker opens', 0, await a.page.locator('.react-datepicker, [role="dialog"][aria-label*="calendar" i]').count());
-            const ethiopian = a.page.getByText('Next due date (Ethiopian calendar)', { exact: true }).locator('..').locator('input').first();
-            if (await ethiopian.count()) { await ethiopian.click(); await a.type('01012020'); await a.empty(); await a.see('Ethiopian due date unchanged', '', await ethiopian.inputValue()); }
+        const addStored = (stored, extra, title, steps) => jobs.push(() => run(place, stored, title, steps, extra));
+        add('Gregorian and Ethiopian due dates are read only and open no picker', async (a) => {
+            await fill(a, 'VACCINE_A', '01012020');
+            await a.see('due before typing', '31/01/2020', await dueText(a));
+            await a.see('due_ec before typing', '2012-05-22', await dueEcText(a));
+            await a.see('due inputs', 0, await dueWrap(a).locator('input, textarea, select, [contenteditable]').count());
+            await a.see('due buttons', 0, await dueWrap(a).locator('button').count());
+            await a.see('due_ec inputs', 0, await dueEcWrap(a).locator('input, textarea, select, [contenteditable]').count());
+            await a.see('due_ec buttons', 0, await dueEcWrap(a).locator('button').count());
+            for (const [label, target] of [['due', dueWrap(a).locator('.owt-text')], ['due_ec', dueEcWrap(a).locator('.owt-text')]]) {
+                await target.click({ force: true });
+                await a.type('15052025');
+                await a.press('Backspace', 'Delete', 'Alt+ArrowDown');
+                await a.leave();
+                await a.see(`${label} picker count`, 0, await a.page.locator('.react-datepicker, [role="dialog"][aria-label*="calendar" i]').count());
+            }
+            await a.see('due after typing', '31/01/2020', await dueText(a));
+            await a.see('due_ec after typing', '2012-05-22', await dueEcText(a));
         });
-        add('calculated due date changes with date and vaccine', async (a) => {
-            const fields = a.page.locator('.dialog-table-modal input');
-            const vaccination = a.page.getByText('Vaccination date', { exact: true }).locator('..').locator('input').first();
-            const vaccine = a.page.locator('.dialog-table-modal select').first();
-            await vaccine.selectOption('VACCINE_A'); await vaccination.fill(''); await vaccination.click(); await a.type('01012020'); await a.leave();
-            await a.see('due date with 30 days', '2020-01-31', await a.page.getByText('Next due date', { exact: true }).locator('..').locator('input').first().inputValue());
-            await vaccine.selectOption('VACCINE_B');
-            await a.see('due date with 90 days', '2020-03-31', await a.page.getByText('Next due date', { exact: true }).locator('..').locator('input').first().inputValue());
+        add('help text is visible under Next due date', async (a) => {
+            await a.see('help text visible', true, await dueWrap(a).getByText(HELP, { exact: true }).isVisible());
         });
-        add('vaccine without interval result', async (a) => {
-            const vaccine = a.page.locator('.dialog-table-modal select').first();
-            await vaccine.selectOption('VACCINE_NONE');
-            const date = a.page.getByText('Next due date', { exact: true }).locator('..').locator('input').first();
-            await a.see('due date without interval', '', await date.inputValue());
+        add('calculated due date follows vaccination date and vaccine interval', async (a) => {
+            await fill(a, 'VACCINE_A', '01012020');
+            await a.see('VACCINE_A 01/01/2020', '31/01/2020', await dueText(a));
+            await a.see('VACCINE_A 01/01/2020 ec', '2012-05-22', await dueEcText(a));
+            await vaccineOf(a).selectOption('VACCINE_B');
+            await waitDue();
+            await a.see('VACCINE_B 01/01/2020', '31/03/2020', await dueText(a));
+            await a.see('VACCINE_B 01/01/2020 ec', '2012-07-22', await dueEcText(a));
+            await fill(a, 'VACCINE_B', '10052020');
+            await a.see('VACCINE_B 10/05/2020', '08/08/2020', await dueText(a));
+            await vaccineOf(a).selectOption('VACCINE_A');
+            await waitDue();
+            await a.see('VACCINE_A 10/05/2020', '09/06/2020', await dueText(a));
         });
-        add('new row before and after vaccination details', async (a) => {
-            const date = a.page.getByText('Next due date', { exact: true }).locator('..').locator('input').first();
-            await a.see('empty new row due date', '', await date.inputValue());
-            await a.page.locator('.dialog-table-modal select').first().selectOption('VACCINE_A');
-            const vaccination = a.page.getByText('Vaccination date', { exact: true }).locator('..').locator('input').first();
-            await vaccination.click(); await a.type('01012020'); await a.leave();
-            await a.see('new row due date after details', '2020-01-31', await date.inputValue());
+        add('vaccine without interval clears due date', async (a) => {
+            await fill(a, 'VACCINE_A', '01012020');
+            await a.see('with interval', '31/01/2020', await dueText(a));
+            await vaccineOf(a).selectOption('VACCINE_NONE');
+            await waitDue();
+            await a.see('without interval', '-', await dueText(a));
+            await a.see('without interval ec', '', await dueEcText(a));
+        });
+        add('new row before and after vaccination date and vaccine are filled', async (a) => {
+            a.date(0);
+            await a.see('initial vaccination date', today, await a.box.inputValue());
+            await a.see('initial vaccine', '', await vaccineOf(a).inputValue());
+            await a.see('initial due', '-', await dueText(a));
+            await a.see('initial due_ec', '', await dueEcText(a));
+            await vaccineOf(a).selectOption('VACCINE_A');
+            await waitDue();
+            await a.see('after vaccine only', todayPlus30Display, await dueText(a));
+            await fill(a, 'VACCINE_A', '01012020');
+            await a.see('after vaccine and date', '31/01/2020', await dueText(a));
+            await a.see('after vaccine and date ec', '2012-05-22', await dueEcText(a));
+        });
+        add('saving a new row sends the calculated due date', async (a) => {
+            await fill(a, 'VACCINE_A', '01012020');
             await a.save();
-            await a.see('saved calculated date', '2020-01-31', JSON.stringify(await a.row()));
+            await a.message('');
+            await a.see('next_due_date', '2020-01-31', (await a.row())?.next_due_date ?? '');
         });
-        add('stored row with and without due date opens and saves', async (a) => { await a.save(); await a.message(''); });
+        addStored('2020-01-01', 'vaccine=VACCINE_A&next=2020-01-31', 'stored row with due date opens and saves without error', async (a) => {
+            await waitDue();
+            await a.see('opened due', '31/01/2020', await dueText(a));
+            await a.see('opened due_ec', '2012-05-22', await dueEcText(a));
+            await a.save();
+            await a.message('');
+            await a.see('next_due_date', '2020-01-31', (await a.row())?.next_due_date ?? '');
+        });
+        addStored('2020-01-01', 'vaccine=VACCINE_NONE', 'stored row without due date opens and saves without error', async (a) => {
+            await waitDue();
+            await a.see('opened due', '-', await dueText(a));
+            await a.see('opened due_ec', '', await dueEcText(a));
+            await a.save();
+            await a.message('');
+            await a.see('next_due_date', '', (await a.row())?.next_due_date ?? '');
+        });
     }
 }
 await Promise.all(Array.from({ length: Number(process.env.JOBS ?? 6) }, async () => { for (let job; (job = jobs.shift());) await job(); }));
