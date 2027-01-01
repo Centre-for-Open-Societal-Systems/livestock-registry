@@ -42,6 +42,27 @@ def test_a_value_the_answer_lacks_is_left_out_and_unlisted_fields_are_not_sent()
     assert "fayda_fin" not in identity and "email" not in identity and "marital_status" not in identity
 
 
+def test_estimated_age_arrives_and_is_displayed_read_only():
+    identity = render({**REFERENCE, "estimated_age": 41})["ls_farmer_identity"][0]
+    assert identity["estimated_age"] == 41
+    section = next(r for r in rows("g2p_register_sections") if r["section_id"] == "livestock_farmer_identity_section_01")
+    widgets = [w for p in json.loads(section["section_ui_schema"])["panels"] for q in p["panels"] for w in q["widgets"]]
+    widget = next(w for w in widgets if w.get("widget-id") == "estimated_age")
+    assert widget["widget-readonly"] is True
+    assert widget["widget-label"] == "estimated_age"
+    languages = (PACKAGE / "meta_data/registry-configurations/registry_languages.sql").read_text(encoding="utf-8")
+    assert '"estimated_age": "Estimated age"' in languages
+
+
+@pytest.mark.parametrize("reference", [
+    {**REFERENCE, "birth_date": "1985-03-15"},
+    {"farmer_id": "FR-0123456789"},
+])
+def test_missing_estimated_age_does_not_fail_or_add_a_value(reference):
+    identity = render(reference)["ls_farmer_identity"][0]
+    assert "estimated_age" not in identity
+
+
 def test_a_mobile_number_without_its_leading_zero_gets_it_and_others_are_kept():
     def mobile(value):
         return render({"farmer_id": "FR-0123456789", "mobile_number": value})["ls_farmer_identity"][0]["mobile_number"]
