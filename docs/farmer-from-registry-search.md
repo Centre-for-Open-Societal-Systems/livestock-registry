@@ -20,7 +20,7 @@ Submit (Livestock)                  Livestock pipeline                          
   receiver subscribes to its topic here: subscribing would add every farmer the Farmer Registry approves or changes.
 * **New farmer: an intake (form submission).** The ADD fills the two Farmer sections (identity, location) from
   `templates/livestock_farmer_search_response_intake.j2`.
-  The identity section also carries the Farmer Registry's estimated age when the answer includes it.
+  The identity section also carries the Farmer Registry's estimated age when the answer includes it; a birth date without age clears an old age.
 * **Farmer already here: a change request** for the identity section, one request per notice (seed `96b`).
 * **A repeated notice is stored once** (`pipeline_change_request.py`), by its event ID. The notice Submit sends
   has one event ID per farmer and five minutes.
