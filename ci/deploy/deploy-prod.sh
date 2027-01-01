@@ -52,6 +52,7 @@ if [ -n "${BUILT_CHART_DIR:-}" ]; then
   [ "${#built[@]}" = 1 ] && [ -f "${built[0]}" ] \
     || { echo "STOP: $BUILT_CHART_DIR must hold exactly one $chart_name archive" >&2; exit 1; }
   export OAN_BUILT_CHART="${built[0]}"
+  unset PROD_LEAVE_VERSION   # a main build only moves forward
 elif [ "${DRY_RUN:-0}" != 1 ] && [ -z "${PROD_BACKUP_REF:-}" ]; then
   echo "STOP: set PROD_BACKUP_REF to the livestock database backup taken for this deploy (docs/prod-rollback.md)" >&2
   exit 1

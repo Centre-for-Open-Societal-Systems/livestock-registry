@@ -259,7 +259,7 @@ def built_pin(pin, archive):
     return validate_prod(built)
 
 
-def require_current(pin, metadata_text):
+def require_current(pin, metadata_text, leave=None):
     """Prod moves only between reviewed versions: the pinned one again, or up from one named in upgradeFrom.
 
     Version order says nothing about age here: ATI runs 1.0.0-rc.484 (the earlier rc line) and staging now publishes
@@ -278,11 +278,20 @@ def require_current(pin, metadata_text):
         return "prod runs the pinned %s %s: redeploy" % (pin["name"], version)
     if version in pin["upgradeFrom"]:
         return "prod runs %s, listed in upgradeFrom: upgrade to %s" % (version, pin["version"])
+    # The operator's way back (PROD_LEAVE_VERSION): prod runs what a merge into main deployed, which the pin does not
+    # list, and the person going back names it. Never for a main build, which only moves forward.
+    if leave and not pin.get("built"):
+        if not re.fullmatch(PROD_VERSION, leave):
+            raise ValueError("PROD_LEAVE_VERSION must be a staging rc (<version>-staging.<n> or <version>-rc.<n>), not %r" % leave)
+        if version == leave:
+            return "prod runs %s, named in PROD_LEAVE_VERSION: go back to the pinned %s" % (version, pin["version"])
+        raise ValueError("Deployment blocked: PROD_LEAVE_VERSION is %s, but prod runs %s %s" % (leave, pin["name"], version))
     # A main build: release candidates are numbered by the main build, so an older one may be replaced; never a newer one.
     if pin.get("built") and rc_key(version) and rc_key(version) < rc_key(pin["version"]):
         return "prod runs the release candidate %s, older than this build's %s: upgrade" % (version, pin["version"])
     raise ValueError("Deployment blocked: prod runs %s %s, which is neither the pinned %s nor in its upgradeFrom %s. "
-                     "Pin the chart prod runs, or add it to upgradeFrom after reviewing the change between them."
+                     "Pin the chart prod runs, add it to upgradeFrom after reviewing the change between them, or, to go "
+                     "back to the pin, name it in PROD_LEAVE_VERSION (operator prod-dry-run / prod-deploy)."
                      % (pin["name"], version, pin["version"], pin["upgradeFrom"]))
 
 
@@ -315,7 +324,8 @@ def main():
             print(*prod_hosts_check(pin))
             return
         if args.action == "require-current":
-            print(require_current(pin, Path(args.argument).read_text(encoding="utf-8")))
+            print(require_current(pin, Path(args.argument).read_text(encoding="utf-8"),
+                                  os.environ.get("PROD_LEAVE_VERSION", "").strip() or None))
             return
         if args.action == "check-cluster":
             print(check_cluster(pin, Path(args.argument).read_text(encoding="utf-8"), args.credential))

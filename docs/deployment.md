@@ -81,7 +81,7 @@ The operator job on `main` stays for the pinned chart (a person starts it and th
 | `OPERATOR_ACTION` (on `main`) | Effect |
 | --- | --- |
 | `prod-dry-run` | `helm upgrade --dry-run=server` of the pinned chart with ATI's values. Changes nothing. |
-| `prod-deploy` | Upgrades the release to the pinned chart, `--atomic --wait --timeout 30m`. Needs `PROD_BACKUP_REF`, the reference of the database backup taken for this deploy ([prod rollback](prod-rollback.md)). |
+| `prod-deploy` | Upgrades the release to the pinned chart, `--atomic --wait --timeout 30m`. To go back to the pin from a release candidate a merge into `main` deployed, set `PROD_LEAVE_VERSION` to the version prod runs ([prod rollback](prod-rollback.md)). Needs `PROD_BACKUP_REF`, the reference of the database backup taken for this deploy ([prod rollback](prod-rollback.md)). |
 
 [`ci/deploy/oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) pins:
 

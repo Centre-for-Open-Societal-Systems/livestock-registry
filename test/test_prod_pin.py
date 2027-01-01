@@ -245,6 +245,35 @@ class BuiltChartTests(unittest.TestCase):
             oan_chart.require_current(copy.deepcopy(PIN), metadata("1.0.0-rc.1"))
 
 
+class GoingBackTests(unittest.TestCase):
+    """After a merge into main deployed a release candidate the pin does not list, the operator can go back to the pin."""
+    def test_going_back_from_a_newer_release_candidate_needs_its_name(self):
+        pin = copy.deepcopy(PIN)
+        with self.assertRaisesRegex(ValueError, "PROD_LEAVE_VERSION"):
+            oan_chart.require_current(pin, metadata("9.9.9-rc.999"))
+        self.assertIn("go back", oan_chart.require_current(pin, metadata("9.9.9-rc.999"), leave="9.9.9-rc.999"))
+
+    def test_the_named_version_must_be_the_one_prod_runs(self):
+        with self.assertRaisesRegex(ValueError, "but prod runs"):
+            oan_chart.require_current(copy.deepcopy(PIN), metadata("9.9.9-rc.999"), leave="9.9.9-rc.998")
+        with self.assertRaisesRegex(ValueError, "must be a staging rc"):
+            oan_chart.require_current(copy.deepcopy(PIN), metadata("0.0.0-develop.1"), leave="0.0.0-develop.1")
+
+    def test_a_main_build_ignores_it(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        pin = oan_chart.built_pin(copy.deepcopy(PIN), str(built_archive(tmp.name, version="1.0.27-rc.5")))
+        with self.assertRaisesRegex(ValueError, "neither the pinned"):
+            oan_chart.require_current(pin, metadata("1.0.27-rc.6"), leave="1.0.27-rc.6")
+
+    def test_operator_passes_it_and_main_build_drops_it(self):
+        operator = (ROOT / "ci/pipelines/operator.groovy").read_text(encoding="utf-8")
+        self.assertIn("string(name: 'PROD_LEAVE_VERSION'", operator)
+        self.assertIn("env.PROD_LEAVE_VERSION = params.PROD_LEAVE_VERSION", operator)
+        script = (ROOT / "ci/deploy/deploy-prod.sh").read_text(encoding="utf-8")
+        self.assertLess(script.index('export OAN_BUILT_CHART="${built[0]}"'), script.index("unset PROD_LEAVE_VERSION"))
+
+
 class MainDeploysProdTests(unittest.TestCase):
     def test_main_publishes_then_dry_runs_then_deploys_its_release_candidate(self):
         main = (ROOT / "ci/pipelines/main.groovy").read_text(encoding="utf-8")
