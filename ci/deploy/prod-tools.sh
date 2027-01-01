@@ -2,8 +2,8 @@
 # only host ATI allows, has neither helm nor kubectl: both run from pinned images with the kubeconfig read-only, as in
 # ci/deploy/deploy-prod.sh.
 : "${KUBECONFIG:?bind the prod kubeconfig (Jenkins credential prod-livestock-kubeconfig)}"
-HELM_IMAGE=${HELM_IMAGE:-alpine/helm:3.19.0}
-KUBECTL_IMAGE=${KUBECTL_IMAGE:-registry.k8s.io/kubectl:v1.31.4}
+HELM_IMAGE=${HELM_IMAGE:-alpine/helm:3.19.0@sha256:aef9b56f64e866207d9591d0abd8f6d767b36aadd12edf68f8a719716d9d29c9}
+KUBECTL_IMAGE=${KUBECTL_IMAGE:-registry.k8s.io/kubectl:v1.31.4@sha256:a519329b1bf8f7889e4c902f7147e6933d6a6e1dde25e8171973642396e31f0d}
 
 helm() {
   docker run --rm --network host -u "$(id -u):$(id -g)" -e HOME=/tmp -e KUBECONFIG=/kubeconfig \

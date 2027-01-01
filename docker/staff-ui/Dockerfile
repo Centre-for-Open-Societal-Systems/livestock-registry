@@ -7,7 +7,7 @@
 #   docker build -f docker/staff-ui/Dockerfile \
 #     -t openg2p/openg2p-livestock-registry-staff-ui:local .
 
-FROM node:20-alpine AS builder
+FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS builder
 
 RUN apk add --no-cache git bash
 
@@ -33,7 +33,7 @@ RUN npm run build \
  && mkdir -p /out/.next \
  && cp -a .app/.next/static /out/.next/static
 
-FROM node:20-alpine AS runner
+FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
