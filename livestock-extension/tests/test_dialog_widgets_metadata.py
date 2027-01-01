@@ -56,10 +56,9 @@ def assert_vaccination_columns(columns):
     assert vaccine["widget-data-source"]["params"]["attribute_id"] == "VACCINE_TYPE"
     due = columns["next_due_date"]
     assert due["widget"] == "oan-next-due-date"
+    assert due["widget-label"] == "Next due date (calculated)"
     assert due["widget-readonly"] is True
-    assert due["widget-data-helptext"] == (
-        "Calculated from the vaccination date and the vaccine. It cannot be changed here."
-    )
+    assert "widget-data-helptext" not in due
     assert due["widget-date-offset"] == {"daysKey": "interval_days", "baseField": "vaccination_date",
                                          "optionsField": "vaccine_type", "listCode": "VACCINE_TYPE"}
 

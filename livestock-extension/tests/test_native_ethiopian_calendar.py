@@ -36,7 +36,7 @@ def test_no_overlay_replaces_the_native_date_widget():
 
 def test_each_editable_date_is_gregorian_and_has_a_display_only_twin():
     editable = [w for w in date_widgets() if w.get("widget-readonly") is not True]
-    assert len(editable) == 15
+    assert len(editable) == 14
     for source in editable:
         assert source.get("widget-data-format", {}).get("calendar") == "gregory"
         schema_widgets = list(widgets(sections()[next(

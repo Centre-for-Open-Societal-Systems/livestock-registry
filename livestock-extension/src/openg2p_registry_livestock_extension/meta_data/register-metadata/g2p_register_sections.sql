@@ -1390,9 +1390,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget": "oan-next-due-date",
          "column-key": "next_due_date",
          "widget-type": "input",
-         "widget-label": "Next due date",
+         "widget-label": "Next due date (calculated)",
          "widget-readonly": true,
-         "widget-data-helptext": "Calculated from the vaccination date and the vaccine. It cannot be changed here.",
          "widget-data-path": "next_due_date",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-date-offset": {

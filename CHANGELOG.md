@@ -8,7 +8,7 @@ the git log and the pull requests.
 
 ### Changed
 
-- Vaccination Next Due Date is calculated from the vaccination date and vaccine, and is read only in the vaccination form.
+- Vaccination Next Due Date is shown as `Next due date (calculated)` and is read only in the vaccination form.
 - Staff date pickers use Gregorian dates and show a read-only Ethiopian date beside them; the Ethiopian value is not saved.
 - The approver is told when the Farmer Registry has no approved farmer with the Farmer ID, and an empty FAN is filled from the farmer at Submit and approval.
 

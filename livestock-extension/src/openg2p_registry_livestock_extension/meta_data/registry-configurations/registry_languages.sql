@@ -1856,6 +1856,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "Date of resolution (Ethiopian calendar)": "Date of resolution (Ethiopian calendar)",
  "Date of retagging (Ethiopian calendar)": "Date of retagging (Ethiopian calendar)",
  "Vaccination date (Ethiopian calendar)": "Vaccination date (Ethiopian calendar)",
+ "Next due date (calculated)": "Next due date (calculated)",
  "Next due date (Ethiopian calendar)": "Next due date (Ethiopian calendar)",
  "Event date (Ethiopian calendar)": "Event date (Ethiopian calendar)",
  "validation_date_resolution_after_onset": "Date of resolution cannot be before the date of onset or 01/01/1900.",
@@ -2007,6 +2008,7 @@ SELECT localized.language_id, localized.language_code, localized.language_label,
                 WHEN 'ti' THEN 'ዕለት ክታበት (ብኣቆጻጽራ ኢትዮጵያ)'
                 ELSE 'Vaccination date (Ethiopian calendar)'
             END,
+           'Next due date (calculated)', 'Next due date (calculated)',
            'Next due date (Ethiopian calendar)', CASE localized.language_code
                 WHEN 'am' THEN 'ቀጣይ የሚደርስበት ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
                 WHEN 'om' THEN 'Guyyaa itti aanu (Lakkoofsa bara Itoophiyaa)'
@@ -2051,6 +2053,7 @@ ON CONFLICT (language_code) DO UPDATE SET
         'Date of resolution (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Date of resolution (Ethiopian calendar)',
         'Date of retagging (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Date of retagging (Ethiopian calendar)',
         'Vaccination date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Vaccination date (Ethiopian calendar)',
+        'Next due date (calculated)', EXCLUDED.domain_translation ->> 'Next due date (calculated)',
         'Next due date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Next due date (Ethiopian calendar)',
         'Event date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Event date (Ethiopian calendar)',
         'Total animals', EXCLUDED.domain_translation ->> 'Total animals',

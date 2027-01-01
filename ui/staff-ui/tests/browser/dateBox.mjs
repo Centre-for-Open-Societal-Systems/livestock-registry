@@ -256,7 +256,7 @@ if (!only || only === 'calving') {
 }
 // Next due date is calculated from vaccination date and vaccine interval, and is read only.
 if (!only || only === 'due') {
-    const HELP = 'Calculated from the vaccination date and the vaccine. It cannot be changed here.';
+    const LABEL = 'Next due date (calculated):';
     const pad = (n) => String(n).padStart(2, '0');
     const now = new Date();
     const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -294,8 +294,8 @@ if (!only || only === 'due') {
             await a.see('due after typing', '31/01/2020', await dueText(a));
             await a.see('due_ec after typing', '2012-05-22', await dueEcText(a));
         });
-        add('help text is visible under Next due date', async (a) => {
-            await a.see('help text visible', true, await dueWrap(a).getByText(HELP, { exact: true }).isVisible());
+        add('label Next due date (calculated) is visible', async (a) => {
+            await a.see('label visible', true, await dueWrap(a).getByText(LABEL, { exact: true }).isVisible());
         });
         add('calculated due date follows vaccination date and vaccine interval', async (a) => {
             await fill(a, 'VACCINE_A', '01012020');
