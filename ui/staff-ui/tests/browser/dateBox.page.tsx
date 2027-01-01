@@ -15,7 +15,7 @@ const ROOT = 'date-box';
 const isNew = place === 'new';
 // place=calving: a new row, whose second date is suggested from the first one and the name.
 const isCalving = place === 'calving';
-const rowWindow = isNew || isCalving || place === 'row' || place === 'old';
+const rowWindow = isNew || isCalving || dueTest || place === 'row' || place === 'old';
 const date = {
     widget: 'date', 'widget-type': 'input', 'widget-label': 'Date', 'widget-required': isNew,
     ...(isNew || place === 'old' ? { widget: 'oan-suggested-date', 'widget-data-default': 'today' } : {}),
@@ -40,14 +40,19 @@ const other = { ...section, 'section-id': 'other', 'section-title': 'Other', pan
 
 function Page() {
     const store = useMemo(() => createWidgetStore(), []);
-    const sectionId = dueTest ? '51c1f6d6-856a-5e2f-84e9-ff5abdc4fb75' : ROOT;
-    const initial = dueTest ? { [sectionId]: { records: [{ internal_record_id: '1', vaccination_date: stored, vaccine_type: 'VACCINE_A', species: 'CATTLE' }] } } : { [ROOT]: rowWindow ? { rows: isNew || isCalving ? [] : [{ internal_record_id: '1', name: 'A', born: stored }] } : { name: 'A', born: stored } };
+    const sectionId = dueTest ? vaccinationFixture.sectionRegisterId : ROOT;
+    const vaccineOptions = [
+        { value_id: 'VACCINE_A', value_display: 'Vaccine A', interval_days: 30, species: 'CATTLE' },
+        { value_id: 'VACCINE_B', value_display: 'Vaccine B', interval_days: 90, species: 'CATTLE' },
+        { value_id: 'VACCINE_NONE', value_display: 'Vaccine without interval', species: 'CATTLE' },
+    ];
+    const initial = dueTest ? { [sectionId]: { records: stored ? [{ internal_record_id: '1', vaccination_date: stored, vaccine_type: 'VACCINE_A', species: 'CATTLE', next_due_date: '1985-11-04' }] : [] } } : { [ROOT]: rowWindow ? { rows: isNew || isCalving ? [] : [{ internal_record_id: '1', name: 'A', born: stored }] } : { name: 'A', born: stored } };
     const [data] = useState(initial);
     const saves: unknown[] = ((window as any).saves ??= []);
     (window as any).store = store;
     const onSectionSave = async (change: unknown) => { saves.push(change); };
     return (
-        <RegistryWidgetProvider store={store as never} schemaData={data as never} hostContext={{}}>
+        <RegistryWidgetProvider store={store as never} schemaData={data as never} hostContext={{ attributes: { VACCINE_TYPE: vaccineOptions } } as never}>
             {place === 'edit'
                 ? <SectionRenderer section={section as never} mode="RegistryView" isDraft isAccessible sectionRegisterId={sectionId} schemaData={data as never} onSectionSave={onSectionSave as never} />
                 : <SectionsContainer sections={[section, other] as never} mode="IntakeForm" isDraft onSectionSave={onSectionSave as never} />}
