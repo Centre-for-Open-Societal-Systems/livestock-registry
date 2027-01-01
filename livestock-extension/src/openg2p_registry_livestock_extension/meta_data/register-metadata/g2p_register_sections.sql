@@ -2104,7 +2104,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget": "display",
        "widget-id": "estimated_age",
        "widget-type": "display",
-       "widget-label": "estimated_age",
+       "widget-label": "Estimated age",
        "widget-readonly": true,
        "widget-required": false,
        "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.estimated_age"

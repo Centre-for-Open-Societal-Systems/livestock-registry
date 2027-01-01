@@ -49,9 +49,7 @@ def test_estimated_age_arrives_and_is_displayed_read_only():
     widgets = [w for p in json.loads(section["section_ui_schema"])["panels"] for q in p["panels"] for w in q["widgets"]]
     widget = next(w for w in widgets if w.get("widget-id") == "estimated_age")
     assert widget["widget-readonly"] is True
-    assert widget["widget-label"] == "estimated_age"
-    languages = (PACKAGE / "meta_data/registry-configurations/registry_languages.sql").read_text(encoding="utf-8")
-    assert '"estimated_age": "Estimated age"' in languages
+    assert widget["widget-label"] == "Estimated age"
 
 
 @pytest.mark.parametrize("reference", [
