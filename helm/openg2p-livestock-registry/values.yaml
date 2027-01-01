@@ -212,7 +212,7 @@ registry:
     # Gate the producer on the same Redis broker that Celery uses.
     initContainers: |
       - name: wait-for-redis
-        image: docker.io/library/redis:7.4-alpine
+        image: docker.io/library/redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         securityContext:
           runAsUser: 65534
           runAsNonRoot: true
@@ -502,7 +502,7 @@ sampleApproverPassword:
   enabled: false
   realm: staff
   users: []
-  image: python:3.11.14-slim
+  image: python:3.11.14-slim@sha256:c8271b1f627d0068857dce5b53e14a9558603b527e46f1f901722f935b786a39
   imagePullSecrets: []
   waitSeconds: 600
 
@@ -518,5 +518,5 @@ ecrPullSecret:
   registry: ""             # required when enabled: <account>.dkr.ecr.<region>.amazonaws.com
   serviceAccounts: []      # ServiceAccounts to patch with the secret, e.g. [default]
   schedule: "0 */6 * * *"
-  awsCliImage: amazon/aws-cli:2.36.43
-  kubectlImage: alpine/k8s:1.31.1
+  awsCliImage: amazon/aws-cli:2.36.43@sha256:d948ee299a7ffcaec0d6052a00b9f4c513c61cacfaedfe68b098c85808394441
+  kubectlImage: alpine/k8s:1.31.1@sha256:dfe8c7a06c41d0b6e8757da99531f8f302e9a2687fa0155af4c4087df585c9c8
