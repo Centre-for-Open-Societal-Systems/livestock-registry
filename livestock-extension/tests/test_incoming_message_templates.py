@@ -64,7 +64,7 @@ def test_the_change_request_may_carry_every_field_the_notice_sends():
     # The platform refuses a change request holding a field that no widget of the section shows.
     row = notice(fan="0000202611240001", fin="000012345678", first_name="Abebe", middle_name="Kebede",
                  last_name="Tadesse", gender="Female", birth_date="1985-03-15", mobile_number="912345678",
-                 record_status="INACTIVE", record_status_reason="Moved away")
+                 estimated_age=41, record_status="INACTIVE", record_status_reason="Moved away")
     shown = {w.get("widget-data-path") for w in widgets(section_schema("ls_farmer_identity"))}
     # functional_record_id is taken out of a change request (pipeline_change_request.py).
     assert {f"{FARMER_REGISTER}.{field}" for field in row if field != "functional_record_id"} <= shown

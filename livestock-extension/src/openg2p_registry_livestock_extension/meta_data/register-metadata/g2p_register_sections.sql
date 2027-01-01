@@ -2101,6 +2101,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
       },
 {"widget":"oan-ethiopian-twin","widget-type":"input","widget-label":"Date of birth (Ethiopian calendar)","widget-readonly":true,"widget-required":false,"widget-gregorian-field":"f9c6a359-9563-5a43-b0fe-6c7e452037a3.date_of_birth","widget-twin-save":false,"widget-id":"date_of_birth_ethiopian_twin"},
       {
+       "widget": "display",
+       "widget-id": "estimated_age",
+       "widget-type": "display",
+       "widget-label": "Estimated age",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "f9c6a359-9563-5a43-b0fe-6c7e452037a3.estimated_age"
+      },
+      {
        "widget": "text",
        "widget-id": "mobile_number",
        "widget-type": "input",
