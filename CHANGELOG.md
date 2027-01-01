@@ -8,6 +8,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- A Farmer Registry birth date without estimated age clears the old estimated age.
 - The farmer's estimated age from the Farmer Registry appears read-only in the identity section.
 - Staff date pickers use Gregorian dates and show a read-only Ethiopian date beside them; the Ethiopian value is not saved.
 - The approver is told when the Farmer Registry has no approved farmer with the Farmer ID, and an empty FAN is filled from the farmer at Submit and approval.
