@@ -1,8 +1,9 @@
 # Production rollback
 
-Production is release `livestock-registry` in namespace `live` on ATI's oan-cluster, deployed by the operator actions
-on `main` ([deployment](deployment.md#production)). This page is what to do before `prod-deploy`, and when a release
-has to go back.
+Production is release `livestock-registry` in namespace `live` on ATI's oan-cluster, deployed by every merge into
+`main` and by the operator actions on `main` ([deployment](deployment.md#production)). This page is what to do before
+`prod-deploy`, and when a release has to go back. A merge into `main` takes no backup (decided 2027-01-01): before
+merging a release whose startup or hooks change the database, take the backup below by hand.
 
 ## What a Helm rollback does and does not undo
 

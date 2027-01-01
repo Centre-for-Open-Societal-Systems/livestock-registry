@@ -1,6 +1,10 @@
 """Prod deploys only a staging-channel rc that UAT ran, with ATI's pinned values, and moves only between reviewed versions."""
 import copy
+import io
 import json
+import os
+import tarfile
+import tempfile
 from pathlib import Path
 import re
 import sys
@@ -173,6 +177,91 @@ class ProdPipelineTests(unittest.TestCase):
         self.assertIn("PROD_BACKUP_REF", script)
         self.assertNotIn("--reuse-values", script)
         self.assertNotIn("--reset-values", script)
+
+
+def built_archive(directory, version="1.0.27-rc.5", name="openg2p-livestock-registry", ready="true", platform=None):
+    platform = platform or PIN["platformVersion"]
+    chart = "\n".join([
+        "apiVersion: v2", "name: %s" % name, "version: %s" % version, "appVersion: %s" % platform,
+        "dependencies:", "- alias: registry", "  name: openg2p-registry",
+        "  repository: https://openg2p.github.io/openg2p-helm", "  version: %s" % platform,
+        "annotations:", "  oan.org/promotion-ready: \"%s\"" % ready,
+        "  oan.org/source-commit: %s" % ("a" * 40), "  oan.org/promoted-from: 1.0.27-staging.50", ""])
+    sub = "apiVersion: v2\nname: openg2p-registry\nversion: %s\n" % platform
+    path = Path(directory) / ("%s-%s.tgz" % (name, version))
+    with tarfile.open(path, "w:gz") as tar:
+        for member, text in ((name + "/Chart.yaml", chart), (name + "/charts/openg2p-registry/Chart.yaml", sub)):
+            data = text.encode()
+            info = tarfile.TarInfo(member)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return path
+
+
+class BuiltChartTests(unittest.TestCase):
+    """A merge to main deploys its own release candidate with the rest of the committed pin."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_built_chart_replaces_only_the_chart(self):
+        archive = built_archive(self.tmp.name)
+        pin = oan_chart.built_pin(copy.deepcopy(PIN), str(archive))
+        self.assertEqual(pin["version"], "1.0.27-rc.5")
+        self.assertEqual(pin["sourceCommit"], "a" * 40)
+        self.assertEqual(pin["values"], PIN["values"])
+        self.assertEqual(pin["cluster"], PIN["cluster"])
+        self.assertIn(PIN["version"], pin["upgradeFrom"])
+        oan_chart.verify(str(archive), pin)
+
+    def test_profile_reads_the_built_chart_from_the_environment(self):
+        archive = built_archive(self.tmp.name)
+        os.environ[oan_chart.BUILT_CHART] = str(archive)
+        self.addCleanup(os.environ.pop, oan_chart.BUILT_CHART)
+        self.assertEqual(oan_chart.prod_profile()["version"], "1.0.27-rc.5")
+
+    def test_only_a_release_candidate(self):
+        with self.assertRaisesRegex(ValueError, "only its release candidate"):
+            oan_chart.built_pin(copy.deepcopy(PIN), str(built_archive(self.tmp.name, version="1.0.27-staging.50")))
+
+    def test_other_chart_and_unready_chart_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "built chart is not"):
+            oan_chart.built_pin(copy.deepcopy(PIN), str(built_archive(self.tmp.name, name="openg2p-farmer-registry")))
+        with self.assertRaisesRegex(ValueError, "not promotion ready"):
+            oan_chart.built_pin(copy.deepcopy(PIN), str(built_archive(self.tmp.name, ready="false")))
+
+    def test_replaces_the_pin_or_an_older_release_candidate_never_a_newer_one(self):
+        pin = oan_chart.built_pin(copy.deepcopy(PIN), str(built_archive(self.tmp.name)))
+        self.assertIn("upgrade", oan_chart.require_current(pin, metadata(PIN["version"])))
+        self.assertIn("older", oan_chart.require_current(pin, metadata("1.0.27-rc.4")))
+        self.assertIn("redeploy", oan_chart.require_current(pin, metadata("1.0.27-rc.5")))
+        with self.assertRaisesRegex(ValueError, "neither the pinned"):
+            oan_chart.require_current(pin, metadata("1.0.27-rc.6"))
+        with self.assertRaisesRegex(ValueError, "neither the pinned"):
+            oan_chart.require_current(pin, metadata("1.0.27-staging.1"))
+
+    def test_the_committed_pin_alone_accepts_no_release_candidate_it_does_not_list(self):
+        with self.assertRaisesRegex(ValueError, "neither the pinned"):
+            oan_chart.require_current(copy.deepcopy(PIN), metadata("1.0.0-rc.1"))
+
+
+class MainDeploysProdTests(unittest.TestCase):
+    def test_main_publishes_then_dry_runs_then_deploys_its_release_candidate(self):
+        main = (ROOT / "ci/pipelines/main.groovy").read_text(encoding="utf-8")
+        order = ["stage('Checks green')", "stage('Promote release candidate')", "stash name: 'built-chart'",
+                 "stage('Publish release candidate')", "stage('Deploy prod')", "agent { label 'ati-prod-deploy' }",
+                 "unstash 'built-chart'", 'BUILT_CHART_DIR="$PWD/built-chart" DRY_RUN=1 bash ci/deploy/deploy-prod.sh',
+                 'BUILT_CHART_DIR="$PWD/built-chart" DRY_RUN=0 bash ci/deploy/deploy-prod.sh']
+        positions = [main.index(step) for step in order]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("credentialsId: 'prod-livestock-kubeconfig'", main)
+        self.assertNotIn("input ", main)
+
+    def test_deploy_script_skips_the_backup_only_for_a_main_build(self):
+        script = (ROOT / "ci/deploy/deploy-prod.sh").read_text(encoding="utf-8")
+        self.assertIn('export OAN_BUILT_CHART="${built[0]}"', script)
+        self.assertIn('elif [ "${DRY_RUN:-0}" != 1 ] && [ -z "${PROD_BACKUP_REF:-}" ]; then', script)
+        self.assertLess(script.index("export OAN_BUILT_CHART"), script.index("check-cluster prod"))
 
 
 if __name__ == "__main__":

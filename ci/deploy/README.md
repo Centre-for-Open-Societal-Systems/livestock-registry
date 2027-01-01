@@ -39,7 +39,8 @@ the same immutable profile. Cached archives are not editable Helm sources.
 an rc of oan-helm's `repository/main/` (or `repository/staging/` for one published before main had its own channel) at a full commit with its SHA-256, ATI's values
 (`environments/ati/values/{domain,hosts/livestock,livestock}.yaml`) and `install/hosts-check.sh` at one oan-helm
 commit with their SHA-256, the versions production may be upgraded from (`upgradeFrom`), and the kubeconfig
-credential and API server. `deploy-prod.sh` uses it (operator actions `prod-dry-run`, `prod-deploy` on `main`); see
+credential and API server. `deploy-prod.sh` uses it (operator actions `prod-dry-run`, `prod-deploy` on `main`; a merge into `main` deploys its
+own release candidate with the rest of the pin, `BUILT_CHART_DIR`); see
 [deployment](../../docs/deployment.md#production) and [prod rollback](../../docs/prod-rollback.md).
 
 Read-only checks: `python3 ci/deploy/oan_chart.py values-files prod`, `python3 ci/deploy/oan_chart.py url prod`.

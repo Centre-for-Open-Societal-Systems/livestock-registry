@@ -2,8 +2,10 @@
 // release candidate: the same image digests get the tag <init.yaml version>-rc.<BUILD_NUMBER> in ECR,
 // and the chart is packaged again under that version and published to repository/main/ of oan-helm.
 // See ci/release/promote_rc.py and scripts/ci/promote_chart.py of oan-helm.
-// The build fails if staging never ran this tree: main only gets what staging ran first. Nothing is deployed here:
-// UAT (ATI) moves to a release candidate by its pin in oan-helm environments/ati/, and prod by the operator job.
+// The build fails if staging never ran this tree: main only gets what staging ran first. Then the release candidate is
+// deployed to prod (ATI's oan-cluster) with no approval step, as Farmer's main build does: the merge into main is the
+// approval. ATI's values, cluster and release come from ci/deploy/oan-chart-prod.json; only the chart is this build's.
+// The operator actions prod-dry-run and prod-deploy (ci/pipelines/operator.groovy) stay, for the pinned chart.
 def call() {
     pipeline {
         agent { label 'oan-ci-deploy' }
@@ -11,7 +13,7 @@ def call() {
             timestamps()
             disableConcurrentBuilds()
             buildDiscarder(logRotator(numToKeepStr: '30'))
-            timeout(time: 45, unit: 'MINUTES')
+            timeout(time: 90, unit: 'MINUTES')
         }
         stages {
             stage('Checks green') {
@@ -44,6 +46,7 @@ def call() {
                         currentBuild.description = "release candidate ${env.RC_VERSION}"
                     }
                     archiveArtifacts artifacts: 'built-chart/*.tgz', allowEmptyArchive: false
+                    stash name: 'built-chart', includes: 'built-chart/*.tgz'
                 }
             }
             stage('Publish release candidate') {
@@ -63,6 +66,32 @@ def call() {
                     }
                 }
             }
+            stage('Deploy prod') {
+                // ATI allows only the Jenkins controller's address, so this stage runs on the built-in node's label
+                // (one executor, "only jobs with this label"), shared with the operator job. The dry run goes first in
+                // the same shell: if it, the cluster check, the hosts check or the version check fails, nothing is
+                // applied. No database backup is taken (decided 2027-01-01, as Farmer): --atomic in deploy-prod.sh
+                // restores the previous revision's objects and images when the upgrade fails; database changes made by
+                // the startup migrations and the db-seed hook stay.
+                when { allOf { branch 'main'; not { changeRequest() } } }
+                agent { label 'ati-prod-deploy' }
+                options { timeout(time: 45, unit: 'MINUTES') }
+                steps {
+                    checkout scm
+                    sh 'rm -rf built-chart'
+                    unstash 'built-chart'
+                    withEnv(['KUBECONFIG_CREDENTIAL=prod-livestock-kubeconfig']) {
+                        withCredentials([file(credentialsId: 'prod-livestock-kubeconfig', variable: 'KUBECONFIG')]) {
+                            sh '''
+                              set -eu
+                              BUILT_CHART_DIR="$PWD/built-chart" DRY_RUN=1 bash ci/deploy/deploy-prod.sh
+                              BUILT_CHART_DIR="$PWD/built-chart" DRY_RUN=0 bash ci/deploy/deploy-prod.sh
+                            '''
+                        }
+                    }
+                    script { currentBuild.description = "release candidate ${env.RC_VERSION}, prod runs it" }
+                }
+            }
         }
         post {
             failure {
@@ -76,7 +105,7 @@ def call() {
                     mail(
                         to: recipients.unique().join(', '),
                         subject: "Build FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-                        body: "Livestock Registry release candidate (main) failed.\n\nJob:     ${env.JOB_NAME}\nBranch:  ${env.BRANCH_NAME}\nBuild:   #${env.BUILD_NUMBER}\nURL:     ${env.BUILD_URL}\nConsole: ${env.BUILD_URL}console\n\nJenkins"
+                        body: "Livestock Registry main (release candidate and prod deploy) failed.\n\nJob:     ${env.JOB_NAME}\nBranch:  ${env.BRANCH_NAME}\nBuild:   #${env.BUILD_NUMBER}\nURL:     ${env.BUILD_URL}\nConsole: ${env.BUILD_URL}console\n\nJenkins"
                     )
                 } catch (err) {
                     echo "notification not sent: ${err.message}"

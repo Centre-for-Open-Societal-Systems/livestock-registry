@@ -3,9 +3,11 @@
 No dependency resolution, local-chart fallback, extraction or environment writes.
 """
 import argparse
+import copy
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -211,7 +213,50 @@ def validate_prod(pin):
 
 
 def prod_profile():
-    return validate_prod(json.loads(PROD_PROFILE.read_text(encoding="utf-8"))["registry"])
+    pin = validate_prod(json.loads(PROD_PROFILE.read_text(encoding="utf-8"))["registry"])
+    if os.environ.get(BUILT_CHART):
+        pin = built_pin(pin, os.environ[BUILT_CHART])
+    return pin
+
+
+# A merge to main deploys the release candidate its build packaged (ci/pipelines/main.groovy; BUILT_CHART_DIR in
+# ci/deploy/deploy-prod.sh), as Farmer's main build does. OAN_BUILT_CHART names that archive: it replaces the chart part
+# of the committed pin (version, sha256, source commit, platform). ATI's values, the hosts check, the cluster and the
+# release stay as committed, so a change in oan-helm still reaches prod only through a pin change.
+BUILT_CHART = "OAN_BUILT_CHART"
+RC_VERSION = r"(\d+)\.(\d+)\.(\d+)-rc\.(\d+)"
+
+
+def rc_key(version):
+    match = re.fullmatch(RC_VERSION, version or "")
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
+def built_pin(pin, archive):
+    """The committed prod pin with the chart of this main build in place of the pinned chart."""
+    with tarfile.open(archive, "r:gz") as tar:
+        try:
+            member = tar.getmember(pin["name"] + "/Chart.yaml")
+        except KeyError:
+            raise ValueError("The built chart is not %s" % pin["name"]) from None
+        if not member.isfile() or member.size > 1024 * 1024:
+            raise ValueError("Invalid packaged chart metadata")
+        info = yaml_document(tar.extractfile(member)) or {}
+    annotations = info.get("annotations") or {}
+    if info.get("name") != pin["name"]:
+        raise ValueError("The built chart is %r, prod runs %r" % (info.get("name"), pin["name"]))
+    if not rc_key(info.get("version")):
+        raise ValueError("A main build deploys only its release candidate (<version>-rc.<n>), not %s" % info.get("version"))
+    if annotations.get("oan.org/promotion-ready") != "true":
+        raise ValueError("The built chart is not promotion ready")
+    built = copy.deepcopy(pin)
+    built.update(version=info["version"], sha256=hashlib.sha256(Path(archive).read_bytes()).hexdigest(),
+                 sourceCommit=annotations.get("oan.org/source-commit") or "",
+                 promotedFrom=annotations.get("oan.org/promoted-from") or "",
+                 platformVersion=info.get("appVersion") or "", built=True)
+    # Prod may run the committed pin or anything it lists; require_current also accepts an older release candidate.
+    built["upgradeFrom"] = [v for v in [pin["version"]] + pin["upgradeFrom"] if v != built["version"]]
+    return validate_prod(built)
 
 
 def require_current(pin, metadata_text):
@@ -233,6 +278,9 @@ def require_current(pin, metadata_text):
         return "prod runs the pinned %s %s: redeploy" % (pin["name"], version)
     if version in pin["upgradeFrom"]:
         return "prod runs %s, listed in upgradeFrom: upgrade to %s" % (version, pin["version"])
+    # A main build: release candidates are numbered by the main build, so an older one may be replaced; never a newer one.
+    if pin.get("built") and rc_key(version) and rc_key(version) < rc_key(pin["version"]):
+        return "prod runs the release candidate %s, older than this build's %s: upgrade" % (version, pin["version"])
     raise ValueError("Deployment blocked: prod runs %s %s, which is neither the pinned %s nor in its upgradeFrom %s. "
                      "Pin the chart prod runs, or add it to upgradeFrom after reviewing the change between them."
                      % (pin["name"], version, pin["version"], pin["upgradeFrom"]))

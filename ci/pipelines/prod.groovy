@@ -1,5 +1,6 @@
-// Prod (ATI's oan-cluster, release livestock-registry in namespace live) is deployed only by the operator actions
-// prod-dry-run and prod-deploy on main (ci/pipelines/operator.groovy), never by a merge. ATI allows only the Jenkins
+// The operator actions prod-dry-run and prod-deploy on main (ci/pipelines/operator.groovy): the pinned chart of
+// ci/deploy/oan-chart-prod.json on prod (ATI's oan-cluster, release livestock-registry in namespace live), to redeploy it
+// or go back to it. A merge into main deploys its own release candidate (ci/pipelines/main.groovy). ATI allows only the Jenkins
 // controller's address, so the stage runs on the built-in node's label 'ati-prod-deploy', as Farmer's prod deploy does.
 // ci/deploy/deploy-prod.sh does the work; prod-deploy needs PROD_BACKUP_REF (docs/prod-rollback.md).
 def call() {
