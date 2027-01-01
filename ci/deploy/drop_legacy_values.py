@@ -20,8 +20,14 @@ except ModuleNotFoundError:
 
 LEGACY = [("registry", workload, source, "APPROVER_RESOLVER_SECRET")
           for workload in ("staffApi", "dbSeed") for source in ("envVars", "envVarsFrom")]
-# The chart sets this one to 0 (values.yaml says why); releases saved the platform's 1800 before that.
-FROM_CHART = [("registry", "celeryWorker", "envVars", "REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE")]
+# Settings the chart sets itself; releases saved earlier values before the chart changed them.
+FROM_CHART = [
+    ("registry", "celeryWorker", "envVars", "REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE"),
+    ("ecrPullSecret", "awsCliImage"),
+    ("ecrPullSecret", "kubectlImage"),
+    ("sampleApproverPassword", "image"),
+    ("registry", "celeryBeat", "initContainers"),
+]
 
 
 def drop(values):
