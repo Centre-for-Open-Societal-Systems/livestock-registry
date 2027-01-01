@@ -143,6 +143,42 @@ class ResolverSecretReuse(unittest.TestCase):
         self.assertEqual([entry["value"] for entry in entries(before, drop=True, key="REGISTRY_CELERY_WORKERS_DB_POOL_SIZE")],
                          ["7", "7"])
 
+    def test_the_helper_security_contexts_come_from_the_chart(self):
+        saved_values = {
+            "ecrPullSecret": {
+                "enabled": True, "registry": "379220350808.dkr.ecr.ap-south-1.amazonaws.com",
+                "podSecurityContext": {"runAsNonRoot": True, "runAsUser": 1000, "runAsGroup": 1000},
+                "securityContext": {"allowPrivilegeEscalation": True, "readOnlyRootFilesystem": False},
+            },
+            "sampleApproverPassword": {
+                "enabled": True, "users": ["check-user"],
+                "podSecurityContext": {"runAsNonRoot": True, "runAsUser": 1000, "runAsGroup": 1000},
+                "securityContext": {"allowPrivilegeEscalation": True, "readOnlyRootFilesystem": False},
+            },
+            "registry": {"global": {"aweApproverUserPassword": "check-only-value"}},
+        }
+        def rendered_pods(drop):
+            with tempfile.TemporaryDirectory() as directory:
+                file = Path(directory) / "current-values.yaml"
+                file.write_text(yaml.safe_dump(saved_values), encoding="utf-8")
+                if drop:
+                    subprocess.run([sys.executable, str(DROP), str(file)], check=True, capture_output=True)
+                result = subprocess.run([HELM, "template", "livestock-registry", str(CHART), "--namespace", "livestock",
+                                         "-f", str(file), "--show-only", "templates/ecr-pull-secret.yaml",
+                                         "--show-only", "templates/sample-approver-password.yaml"],
+                                        capture_output=True, text=True, encoding="utf-8")
+            if result.returncode:
+                raise AssertionError(result.stderr)
+            return [d["spec"]["jobTemplate"]["spec"]["template"]["spec"] if d["kind"] == "CronJob" else d["spec"]["template"]["spec"]
+                    for d in yaml.safe_load_all(result.stdout) if d and d["kind"] in ("Job", "CronJob")]
+        for pod in rendered_pods(drop=False):
+            self.assertEqual(pod["securityContext"]["runAsUser"], 1000)
+        for pod in rendered_pods(drop=True):
+            self.assertEqual(pod["securityContext"]["runAsUser"], 65532)
+            for c in (pod.get("initContainers") or []) + pod["containers"]:
+                self.assertIs(c["securityContext"]["allowPrivilegeEscalation"], False)
+                self.assertIs(c["securityContext"]["readOnlyRootFilesystem"], True)
+
     def test_the_deploy_drops_after_reading_and_before_every_render_and_upgrade(self):
         text = "\n".join(line for line in DEPLOY.read_text(encoding="utf-8").splitlines()
                          if not line.lstrip().startswith("#"))

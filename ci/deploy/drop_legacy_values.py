@@ -27,6 +27,10 @@ FROM_CHART = [
     ("ecrPullSecret", "kubectlImage"),
     ("sampleApproverPassword", "image"),
     ("registry", "celeryBeat", "initContainers"),
+    ("ecrPullSecret", "podSecurityContext"),
+    ("ecrPullSecret", "securityContext"),
+    ("sampleApproverPassword", "podSecurityContext"),
+    ("sampleApproverPassword", "securityContext"),
 ]
 
 
