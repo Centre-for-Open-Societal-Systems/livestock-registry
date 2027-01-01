@@ -81,6 +81,68 @@ class ResolverSecretReuse(unittest.TestCase):
         self.assertEqual([entry["value"] for entry in entries(before, drop=True, key="REGISTRY_CELERY_WORKERS_DB_POOL_SIZE")],
                          ["7", "7"])
 
+    def test_the_helper_images_come_from_the_chart(self):
+        chart_values = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
+        old_aws = "amazon/aws-cli:2.36.43"
+        old_kubectl = "alpine/k8s:1.31.1"
+        old_python = "python:3.11.14-slim"
+        old_init = "- name: wait-for-redis\n  image: docker.io/library/redis:7.4-alpine\n"
+        before = {
+            "ecrPullSecret": {
+                "enabled": True,
+                "registry": "379220350808.dkr.ecr.ap-south-1.amazonaws.com",
+                "awsCliImage": old_aws,
+                "kubectlImage": old_kubectl,
+            },
+            "sampleApproverPassword": {
+                "enabled": True,
+                "users": ["check-user"],
+                "image": old_python,
+            },
+            "registry": {
+                "global": {"aweApproverUserPassword": "check-only-value"},
+                "celeryBeat": {"initContainers": old_init},
+                "celeryWorker": {"envVars": {"REGISTRY_CELERY_WORKERS_DB_POOL_SIZE": "7"}},
+            },
+        }
+        expected_images = {
+            chart_values["ecrPullSecret"]["awsCliImage"],
+            chart_values["ecrPullSecret"]["kubectlImage"],
+            chart_values["sampleApproverPassword"]["image"],
+            "docker.io/library/redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+        }
+        def rendered_images(drop):
+            with tempfile.TemporaryDirectory() as directory:
+                file = Path(directory) / "current-values.yaml"
+                file.write_text(yaml.safe_dump(before), encoding="utf-8")
+                if drop:
+                    subprocess.run([sys.executable, str(DROP), str(file)], check=True, capture_output=True)
+                result = subprocess.run([HELM, "template", "livestock-registry", str(CHART), "--namespace", "livestock",
+                                         "-f", str(file)], capture_output=True, text=True, encoding="utf-8")
+            if result.returncode:
+                raise AssertionError(result.stderr)
+            found = set()
+            for document in yaml.safe_load_all(result.stdout):
+                if not document or document["kind"] not in ("Deployment", "Job", "CronJob"):
+                    continue
+                spec = document["spec"]["jobTemplate"]["spec"] if document["kind"] == "CronJob" else document["spec"]
+                pod = spec["template"]["spec"]
+                for container in pod.get("initContainers", []) + pod["containers"]:
+                    found.add(container["image"])
+            return found
+
+        old_rendered = rendered_images(drop=False)
+        for old_img in (old_aws, old_kubectl, old_python, "docker.io/library/redis:7.4-alpine"):
+            self.assertIn(old_img, old_rendered)
+        new_rendered = rendered_images(drop=True)
+        for expected in expected_images:
+            self.assertIn(expected, new_rendered)
+        for old_img in (old_aws, old_kubectl, old_python, "docker.io/library/redis:7.4-alpine"):
+            self.assertNotIn(old_img, new_rendered)
+        # Other saved settings stay intact.
+        self.assertEqual([entry["value"] for entry in entries(before, drop=True, key="REGISTRY_CELERY_WORKERS_DB_POOL_SIZE")],
+                         ["7", "7"])
+
     def test_the_deploy_drops_after_reading_and_before_every_render_and_upgrade(self):
         text = "\n".join(line for line in DEPLOY.read_text(encoding="utf-8").splitlines()
                          if not line.lstrip().startswith("#"))
