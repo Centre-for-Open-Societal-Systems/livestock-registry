@@ -79,13 +79,19 @@ newest commit of the source branch, without a pull request or a merge commit. It
 
 ### Production
 
-Production is ATI's oan-cluster. Nothing reaches it on a merge: the operator job on `main` runs it, a person starts
-it and the Jenkins `admin` user approves each run.
+Production is ATI's oan-cluster. A merge into `main` deploys it, as Farmer's does: the `main` build makes the release
+candidate (the chart staging ran, same image digests), publishes it to oan-helm `repository/main/`, then runs
+`deploy-prod.sh` with that chart (`BUILT_CHART_DIR`): the server dry run, then the upgrade, with no approval step and no
+database backup (decided 2027-01-01). ATI's values, the cluster and the release still come from the pin below, so a
+change of ATI's values reaches production through a pin change. Prod may run the pinned chart, one in `upgradeFrom`, or
+an older release candidate; a build never replaces a newer one.
+
+The operator job on `main` stays for the pinned chart (a person starts it and the Jenkins `admin` user approves each run):
 
 | `OPERATOR_ACTION` (on `main`) | Effect |
 | --- | --- |
 | `prod-dry-run` | `helm upgrade --dry-run=server` of the pinned chart with ATI's values. Changes nothing. |
-| `prod-deploy` | Upgrades the release to the pinned chart, `--atomic --wait --timeout 30m`. Needs `PROD_BACKUP_REF`, the reference of the database backup taken for this deploy ([prod rollback](prod-rollback.md)). |
+| `prod-deploy` | Upgrades the release to the pinned chart, `--atomic --wait --timeout 30m`. To go back to the pin from a release candidate a merge into `main` deployed, set `PROD_LEAVE_VERSION` to the version prod runs ([prod rollback](prod-rollback.md)). Needs `PROD_BACKUP_REF`, the reference of the database backup taken for this deploy ([prod rollback](prod-rollback.md)). |
 
 [`ci/deploy/oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) pins:
 

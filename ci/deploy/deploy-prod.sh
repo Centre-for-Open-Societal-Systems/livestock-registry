@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
-# Deploy the pinned chart (ci/deploy/oan-chart-prod.json) to prod: ATI's oan-cluster, release livestock-registry in
-# namespace live. Run by ci/pipelines/prod.groovy (operator actions prod-dry-run and prod-deploy on main), or by hand
-# from a host ATI allows:
+# Deploy to prod: ATI's oan-cluster, release livestock-registry in namespace live. Two callers:
+# - a merge to main (ci/pipelines/main.groovy): BUILT_CHART_DIR holds the release candidate that build packaged, and it
+#   replaces the chart of the pin (OAN_BUILT_CHART in ci/deploy/oan_chart.py); everything else comes from the pin;
+# - the operator actions prod-dry-run and prod-deploy on main (ci/pipelines/prod.groovy): the pinned chart
+#   (ci/deploy/oan-chart-prod.json), to redeploy it or go back to it.
+# By hand, from a host ATI allows:
 #
 #   KUBECONFIG=<prod kubeconfig> DRY_RUN=1 ci/deploy/deploy-prod.sh                       # server dry run, nothing applied
-#   KUBECONFIG=<prod kubeconfig> PROD_BACKUP_REF=<backup id> ci/deploy/deploy-prod.sh      # upgrade
+#   KUBECONFIG=<prod kubeconfig> PROD_BACKUP_REF=<backup id> ci/deploy/deploy-prod.sh      # upgrade to the pin
+#   KUBECONFIG=<prod kubeconfig> BUILT_CHART_DIR=built-chart ci/deploy/deploy-prod.sh      # upgrade to a main build
 #
 # The chart is a staging rc that UAT ran, checked against its sha256. Values, in order: oan-helm's environments/ati at
 # the pinned commit (the domain, the release's web addresses, its own values), each checked against its sha256; the
 # same layers as oan-helm environments/ati/install/livestock.sh. The release must already exist (the first install is
 # livestock.sh) and runs either the pinned chart or one named in the pin's upgradeFrom.
 #
-# An upgrade needs PROD_BACKUP_REF: the reference of the livestock database dumps taken for this deploy
-# (docs/prod-rollback.md). Startup migrations and the db-seed hook change the database in place, and neither --atomic
-# nor helm rollback undoes that. --atomic restores the previous revision's objects and images when the upgrade fails.
+# An upgrade of the pinned chart needs PROD_BACKUP_REF: the reference of the livestock database dumps taken for this
+# deploy (docs/prod-rollback.md). A main build deploys without one, as Farmer's does (decided 2027-01-01). Startup
+# migrations and the db-seed hook change the database in place, and neither --atomic nor helm rollback undoes that. --atomic restores the previous revision's objects and images when the upgrade fails.
 #
 # The dashboards (docs/operations/dashboard-production.md): the dashboard API image layer from
 # ci/deploy/dashboard-api-prod.json comes last (nothing while it is not promoted: the chart's own image, as before),
@@ -43,7 +47,13 @@ fetch() {  # fetch <url> <sha256> <path>
 }
 chart() { python3 ci/deploy/oan_chart.py "$@"; }
 
-if [ "${DRY_RUN:-0}" != 1 ] && [ -z "${PROD_BACKUP_REF:-}" ]; then
+if [ -n "${BUILT_CHART_DIR:-}" ]; then
+  built=("$BUILT_CHART_DIR"/"$chart_name"-*.tgz)
+  [ "${#built[@]}" = 1 ] && [ -f "${built[0]}" ] \
+    || { echo "STOP: $BUILT_CHART_DIR must hold exactly one $chart_name archive" >&2; exit 1; }
+  export OAN_BUILT_CHART="${built[0]}"
+  unset PROD_LEAVE_VERSION   # a main build only moves forward
+elif [ "${DRY_RUN:-0}" != 1 ] && [ -z "${PROD_BACKUP_REF:-}" ]; then
   echo "STOP: set PROD_BACKUP_REF to the livestock database backup taken for this deploy (docs/prod-rollback.md)" >&2
   exit 1
 fi
@@ -55,8 +65,13 @@ echo "== chart"
 chart require-deployable prod prod
 version=$(chart version prod)
 archive="$work/$chart_name-$version.tgz"
-read -r _ digest < <(python3 -c "import json; p=json.load(open('ci/deploy/oan-chart-prod.json'))['registry']; print(p['version'], p['sha256'])")
-fetch "$(chart url prod)" "$digest" "$archive"
+if [ -n "${OAN_BUILT_CHART:-}" ]; then
+  cp "$OAN_BUILT_CHART" "$archive"
+  echo "   $version, packaged by this main build"
+else
+  read -r _ digest < <(python3 -c "import json; p=json.load(open('ci/deploy/oan-chart-prod.json'))['registry']; print(p['version'], p['sha256'])")
+  fetch "$(chart url prod)" "$digest" "$archive"
+fi
 chart verify prod "$archive" | sed 's/^/   /'
 
 echo "== values"
@@ -117,7 +132,7 @@ if [ "${DRY_RUN:-0}" = 1 ]; then
   exit 0
 fi
 
-echo "== upgrade to $chart_name $version (backup: $PROD_BACKUP_REF)"
+echo "== upgrade to $chart_name $version (backup: ${PROD_BACKUP_REF:-none, merge to main})"
 helm upgrade "$release" "$archive" -n "$ns" "${flags[@]}" --atomic --wait --timeout 30m
 helm history "$release" -n "$ns" --max 2
 kubectl -n "$ns" logs job/livestock-registry-sanity --tail=3 2>/dev/null || echo "   (no sanity job log)"

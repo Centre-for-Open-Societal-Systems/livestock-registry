@@ -1,8 +1,9 @@
 # Production rollback
 
-Production is release `livestock-registry` in namespace `live` on ATI's oan-cluster, deployed by the operator actions
-on `main` ([deployment](deployment.md#production)). This page is what to do before `prod-deploy`, and when a release
-has to go back.
+Production is release `livestock-registry` in namespace `live` on ATI's oan-cluster, deployed by every merge into
+`main` and by the operator actions on `main` ([deployment](deployment.md#production)). This page is what to do before
+`prod-deploy`, and when a release has to go back. A merge into `main` takes no backup (decided 2027-01-01): before
+merging a release whose startup or hooks change the database, take the backup below by hand.
 
 ## What a Helm rollback does and does not undo
 
@@ -35,7 +36,7 @@ So when an upgrade's startup or hooks changed the database, going back needs the
 | Situation | What to do |
 | --- | --- |
 | `prod-deploy` failed | `--atomic` already restored the previous revision. Check `helm -n live history livestock-registry` and the pods. If the db-seed hook had started, check `oan_livestock_migrations` for the one-way changes from step 3; if any ran, continue as in the last row. |
-| Deployed, bad, no one-way change | Pin the previous version again in `oan-chart-prod.json` (add the running one to `upgradeFrom`) through a pull request to `main`, then `prod-dry-run` and `prod-deploy`. In an emergency the `admin` operator may run `helm -n live rollback livestock-registry <revision> --wait --timeout 15m` first, then revert the pin in git the same day. |
+| Deployed, bad, no one-way change | If the version to go back to is the pin in `oan-chart-prod.json` (the usual case after a merge into `main` deployed a release candidate), run `prod-dry-run`, then `prod-deploy` with `PROD_LEAVE_VERSION` set to the version prod runs now (`helm -n live history livestock-registry --max 1`) and `PROD_BACKUP_REF`; no pull request is needed. To go back to another version, pin it through a pull request to `main` first. The next merge into `main` deploys again, so revert or fix the bad change on `develop` before then. In an emergency the `admin` operator may run `helm -n live rollback livestock-registry <revision> --wait --timeout 15m` first, then revert the pin in git the same day. |
 | Deployed, bad, a one-way change ran | Close intake. Restore the backup from step 2, then `helm -n live rollback livestock-registry <revision> --wait --timeout 15m`, then revert the pin in git. |
 
 Do not use the "Return to this version" commands of oan-helm `releases/history/staging/`: they apply the staging
