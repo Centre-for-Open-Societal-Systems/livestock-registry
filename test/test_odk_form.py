@@ -80,7 +80,8 @@ def test_a_pregnancy_is_not_confirmed_before_the_breeding():
 
 def test_the_same_event_is_not_entered_twice_for_one_animal():
     rules = {
-        "date_onset": "count(../../health_events[event_type = current()/../event_type and date_onset = current()]) = 1",
+        "date_onset": "count(../../health_events[event_type = current()/../event_type and disease_type = "
+                      "current()/../disease_type and date_onset = current()]) = 1",
         "date_resolution": "count(../../health_events[event_type = 'recovery' and date_resolution = current()]) = 1",
         "vaccination_date": "count(../../vaccinations[vaccine = current()/../vaccine and vaccination_date = current()]) = 1",
         "breeding_date": "count(../../breeding_events[breeding_event_type = current()/../breeding_event_type "
@@ -90,3 +91,8 @@ def test_the_same_event_is_not_entered_twice_for_one_animal():
     }
     for name, rule in rules.items():
         assert rule in question(name)["constraint"], name
+
+
+def test_two_different_diseases_on_the_same_day_are_allowed():
+    """The duplicate rule compares the disease too, as the registry's check does."""
+    assert "disease_type = current()/../disease_type" in question("date_onset")["constraint"]
