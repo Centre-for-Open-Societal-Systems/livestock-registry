@@ -1,4 +1,5 @@
 import re
+from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from datetime import date, datetime
 from typing import NamedTuple
@@ -206,6 +207,20 @@ def animal_identified_by(model, identifier: str):
 ingest_session: ContextVar = ContextVar("livestock_ingest_session", default=None)
 
 
+@asynccontextmanager
+async def read_session():
+    """The section save's own session when there is one, else a new one: an ODK or File Import submission
+    is saved in one transaction, animals first, and a separate connection cannot see those animals."""
+    from openg2p_fastapi_common.context import dbengine
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    if ingest_session.get() is not None:
+        yield ingest_session.get()
+    else:
+        async with async_sessionmaker(dbengine.get(), expire_on_commit=False)() as session:
+            yield session
+
+
 async def ear_tag_exists(ear_tag_id: str, application_reference: str | None = None) -> bool:
     """True if `ear_tag_id` names a real animal — already approved into the
     register, or drafted under an in-progress intake submission. The value
@@ -226,9 +241,7 @@ async def ear_tag_exists(ear_tag_id: str, application_reference: str | None = No
 
     import importlib
 
-    from openg2p_fastapi_common.context import dbengine
     from sqlalchemy import exists, select
-    from sqlalchemy.ext.asyncio import async_sessionmaker
 
     G2PRegisterAnimal, G2PIntakeFormAnimal = _animal_models()
 
@@ -254,17 +267,7 @@ async def ear_tag_exists(ear_tag_id: str, application_reference: str | None = No
             return True
         return bool((await session.execute(select(exists().where(intake_cond)))).scalar())
 
-    # An ODK or File Import submission is saved by the ingest worker in one
-    # transaction, animals first and events after; a separate connection
-    # cannot see those uncommitted animals, so the event would be rejected.
-    # The worker's own session (set around the save by the ingest hooks) is
-    # used instead when there is one.
-    worker_session = ingest_session.get()
-    if worker_session is not None:
-        return await _found(worker_session)
-
-    session_maker = async_sessionmaker(dbengine.get(), expire_on_commit=False)
-    async with session_maker() as session:
+    async with read_session() as session:
         return await _found(session)
 
 async def ear_tag_clash(
@@ -864,9 +867,7 @@ async def _recorded_animal_row(ear_tag_id: str, column: str, *more: str):
     if is_blank(ear_tag_id):
         return None
 
-    from openg2p_fastapi_common.context import dbengine
     from sqlalchemy import and_, select
-    from sqlalchemy.ext.asyncio import async_sessionmaker
 
     G2PRegisterAnimal, G2PIntakeFormAnimal = _animal_models()
 
@@ -874,8 +875,7 @@ async def _recorded_animal_row(ear_tag_id: str, column: str, *more: str):
         field = getattr(model, column)
         return and_(animal_identified_by(model, ear_tag_id), field.is_not(None), field != "")
 
-    session_maker = async_sessionmaker(dbengine.get(), expire_on_commit=False)
-    async with session_maker() as session:
+    async with read_session() as session:
         for model in (G2PRegisterAnimal, G2PIntakeFormAnimal):
             row = (
                 await session.execute(
