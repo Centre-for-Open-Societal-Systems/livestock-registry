@@ -19,7 +19,8 @@ def constant(name):
 def animal_section_columns():
     for widget in widgets(sections()["livestock_animal_details_section_01"]):
         if widget.get("widget-id") == "ls_animal_details_table":
-            return [c["column-key"] for c in widget["widget-data-columns"]]
+            return [c["column-key"] for c in widget["widget-data-columns"]
+                    if c.get("widget") != "oan-ethiopian-twin"]
     raise AssertionError("Livestock Details table not found")
 
 

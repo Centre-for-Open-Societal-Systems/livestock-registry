@@ -5,7 +5,7 @@ import pathlib
 import re
 
 import pytest
-from seed_rows import sections, widgets
+from seed_rows import rows, sections, widgets
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 METADATA = ROOT / "livestock-extension" / "src" / "openg2p_registry_livestock_extension" / "meta_data" / "register-metadata"
@@ -87,3 +87,39 @@ def test_every_oan_widget_in_the_metadata_is_registered():
     for path in METADATA.glob("*.sql"):
         used |= set(re.findall(r'"widget": "(oan-[a-z-]+)"', path.read_text(encoding="utf-8")))
     assert used and used <= registered, used - registered
+
+
+WIDGET_COMMON_KEYS = {
+    "actions", "allSelected", "cancel", "change", "clear", "clearAll", "close", "dateMustBeInFuture",
+    "dateMustBeInPast", "day", "deselectAll", "edit", "editDetails", "gregorianValue", "loading",
+    "loadingOptions", "month", "moreSelected", "next", "nextLabel", "noOptionsFound", "noResults",
+    "ofPages", "ok", "openCalendar", "page", "pageNumber", "previous", "previousLabel", "record",
+    "records", "remove", "removeItem", "save", "search", "searchHint", "searchPlaceholder",
+    "sectionModified", "sectionSaved", "select", "selectAll", "selectTitle", "selectedCount",
+    "supportedDocuments", "upload", "view", "year",
+}
+
+
+def test_widget_common_text_is_available_in_every_seeded_language():
+    english = next(row for row in rows("registry_languages") if row["language_code"] == "en")
+    common = json.loads(english["core_translation"])["common"]
+    assert WIDGET_COMMON_KEYS <= common.keys()
+
+    # New locales inherit the English core translation. Existing locales receive its
+    # missing common keys while keeping any translations they already have.
+    source = (ROOT / "livestock-extension" / "src" / "openg2p_registry_livestock_extension" /
+              "meta_data" / "registry-configurations" / "registry_languages.sql").read_text(encoding="utf-8")
+    for language in ("am", "om", "ti"):
+        assert f"'{language}'" in source
+    assert "core_translation = COALESCE(existing.core_translation::jsonb, '{}'::jsonb)" in source
+    assert "(EXCLUDED.core_translation::jsonb -> 'common') - ARRAY(" in source
+
+
+def test_dialog_tables_do_not_use_radio_for_boolean_options():
+    boolean_radios = [
+        (table, key) for table, columns in tables().items() for key, column in columns.items()
+        if column.get("widget") == "radio"
+        and {option.get("value") for option in (column.get("widget-data-source") or {}).get("options", [])}
+        == {True, False}
+    ]
+    assert not boolean_radios, boolean_radios

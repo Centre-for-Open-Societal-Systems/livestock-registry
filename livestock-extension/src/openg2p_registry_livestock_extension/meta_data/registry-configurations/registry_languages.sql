@@ -120,6 +120,34 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
   "loadingOptions": "Loading options...",
   "error_404_title": "Oops! 404 error",
   "sectionModified": "Modified",
+  "allSelected": "All selected ({count})",
+  "clear": "Clear",
+  "clearAll": "Clear All",
+  "dateMustBeInFuture": "Date must be in the future",
+  "dateMustBeInPast": "Date must be in the past",
+  "dateMustBeOnOrAfter": "Date must be on or after {date}",
+  "dateMustBeOnOrBefore": "Date must be on or before {date}",
+  "day": "Day",
+  "delete": "Delete",
+  "deselectAll": "Deselect All",
+  "gregorian": "Gregorian",
+  "gregorianValue": "(Gregorian): {date}",
+  "month": "Month",
+  "moreFiles": "{count} more files",
+  "moreSelected": "+{count} more",
+  "new": "New",
+  "nextLabel": "Next {label}",
+  "noOptionsFound": "No options found",
+  "old": "Old",
+  "openCalendar": "Open calendar",
+  "previousLabel": "Previous {label}",
+  "removeItem": "Remove {label}",
+  "selectAll": "Select All",
+  "selectedCount": "{count} selected",
+  "upload": "Upload",
+  "view": "View",
+  "viewLink": "view",
+  "year": "Year",
   "searchPlaceholder": "Search...",
   "error_404_subtitle": "sorry we couldn''t find that page",
   "supportedDocuments": "Supporting Documents",
@@ -265,14 +293,12 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "policy_id": "Policy ID",
  "record_id": "Record ID",
  "registers": "Registers",
- "res_model": "Record Type",
  "signature": "Signature",
  "tab_label": "Tab Label",
  "tab_order": "Tab Order",
  "treatment": "Treatment Administered",
  "try_again": "Try again",
  "user_name": "User",
- "user_role": "User Role",
  "vc_import": "VC Import",
  "view_less": "View Less",
  "view_more": "View More",
@@ -355,7 +381,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "value_code": "Value Code",
  "Alias Names": "Alias Names",
  "Middle Name": "Middle Name",
- "action_type": "Action",
  "add_new_tab": "Add New Tab",
  "alias_names": "Alias Names",
  "animal_name": "Livestock Name",
@@ -622,7 +647,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "education_level": "Education Level",
  "enter_tab_label": "Enter Tab Label",
  "error_404_title": "Oops! 404 error",
- "event_timestamp": "Timestamp",
  "filter_logic_or": "OR",
  "filter_operator": "Operator",
  "foundational_id": "Foundational ID",
@@ -975,7 +999,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "language_translation": "Language Translation",
  "link_foundational_id": "Link Foundational ID",
  "livestock_intake_tab": "Livestock intake",
- "ls_audit_log_details": "Audit log details",
  "ls_retagging_details": "Ear tag replacement",
  "means_of_acquisition": "Means Of Acquisition",
  "no_filter_conditions": "No conditions yet. Add a condition to build the filter.",
@@ -1533,8 +1556,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "NONE": "None",
  "RABI": "Rabi",
  "SICK": "Sick",
- "SYNC": "Sync",
- "Sync": "Sync",
  "unit": "Unit",
  "ALIVE": "Alive",
  "BASIC": "Basic",
@@ -1599,7 +1620,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "ACCIDENT": "Accident",
  "APPROVED": "Approved",
  "ARCHIVED": "Archived",
- "AuditLog": "Audit logs",
  "Breeding": "Breeding records",
  "DECEASED": "Deceased",
  "DIVORCED": "Divorced",
@@ -1610,7 +1630,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "add_crop": "Add crop",
  "add_farm": "Add farm",
  "altitude": "Altitude",
- "auditlog": "Audit logs",
  "breeding": "Breeding events",
  "disabled": "Disabled",
  "district": "District",
@@ -1644,7 +1663,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "longitude": "Longitude",
  "retagging": "Ear tag replacements",
  "ACCOUNTANT": "Accountant",
- "Audit logs": "Audit logs",
  "CROP_SHARE": "Sharecropper",
  "FarmInputs": "Farm inputs",
  "ILLITERATE": "Illiterate",
@@ -1827,6 +1845,22 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "socio_economic_and_health": "Socio-economic & health details",
  "validation_applied_on_min": "Applied on: the date is before 1900. Enter a date on or after 01/01/1900.",
  "validation_date_onset_min": "Date of onset: the date is before 1900. Enter a date on or after 01/01/1900.",
+ "validation_date_not_future": "The date is in the future. Enter today or an earlier date.",
+ "validation_date_full": "Enter the full date",
+ "Date of birth (Ethiopian calendar)": "Date of birth (Ethiopian calendar)",
+ "Registration date (Ethiopian calendar)": "Registration date (Ethiopian calendar)",
+ "Breeding date (Ethiopian calendar)": "Breeding date (Ethiopian calendar)",
+ "Expected calving date (Ethiopian calendar)": "Expected calving date (Ethiopian calendar)",
+ "Pregnancy confirmation date (Ethiopian calendar)": "Pregnancy confirmation date (Ethiopian calendar)",
+ "Date of onset (Ethiopian calendar)": "Date of onset (Ethiopian calendar)",
+ "Date of resolution (Ethiopian calendar)": "Date of resolution (Ethiopian calendar)",
+ "Date of retagging (Ethiopian calendar)": "Date of retagging (Ethiopian calendar)",
+ "Vaccination date (Ethiopian calendar)": "Vaccination date (Ethiopian calendar)",
+ "Next due date (Ethiopian calendar)": "Next due date (Ethiopian calendar)",
+ "Event date (Ethiopian calendar)": "Event date (Ethiopian calendar)",
+ "validation_date_resolution_after_onset": "Date of resolution cannot be before the date of onset or 01/01/1900.",
+ "validation_registration_date_after_birth": "Registration date cannot be before the date of birth or 01/01/1900.",
+ "validation_pregnancy_confirmation_after_breeding": "Pregnancy confirmation date cannot be before the breeding date or 01/01/1900.",
  "validation_event_date_min": "Event date: the date is before 1900. Enter a date on or after 01/01/1900.",
  "validation_first_name_amh": "First name in Amharic: use 1-100 Ethiopic letters, spaces, hyphens or apostrophes. Remove digits and other symbols.",
  "validation_retag_date_min": "Date of retagging: the date is before 1900. Enter a date on or after 01/01/1900.",
@@ -1834,7 +1868,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "validation_state_date_min": "State date: the date is before 1900. Enter a date on or after 01/01/1900.",
  "household_ingestion_intake": "Household ingestion intake",
  "livestock_health_event_tab": "Health & vaccination",
- "livestock_import_batch_tab": "Audit",
  "validation_last_name_other": "Last name in the other language: use 1-100 letters, spaces, hyphens or apostrophes. Remove digits and other symbols.",
  "validation_middle_name_amh": "Middle name in Amharic: use 1-100 Ethiopic letters, spaces, hyphens or apostrophes. Remove digits and other symbols.",
  "validation_rule_fan_format": "{label}: enter exactly 16 digits, spaces allowed. For a 12-digit FIN use the Fayda FIN field.",
@@ -1914,14 +1947,92 @@ SELECT localized.language_id, localized.language_code, localized.language_label,
            'Record number', localized.record_number,
            'Record status', localized.record_header,
            'Registration date', localized.registration_date,
+           'validation_date_full', CASE localized.language_code
+                WHEN 'am' THEN 'ሙሉ ቀኑን ያስገቡ'
+                WHEN 'om' THEN 'Guyyaa guutuu galchi'
+                WHEN 'ti' THEN 'ምሉእ ዕለት ኣእትዉ'
+                ELSE 'Enter the full date'
+            END,
+           'Date of birth (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የትውልድ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa dhalootaa (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ልደት (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Date of birth (Ethiopian calendar)'
+            END,
+           'Registration date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የምዝገባ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa galmee (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ምዝገባ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Registration date (Ethiopian calendar)'
+            END,
+           'Breeding date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የመራቢያ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa walhormaataa (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ምጥራይ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Breeding date (Ethiopian calendar)'
+            END,
+           'Expected calving date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የሚጠበቀው የወሊድ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa dhalootaa eegamu (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዝጽበ ዕለት ምውላድ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Expected calving date (Ethiopian calendar)'
+            END,
+           'Pregnancy confirmation date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የእርግዝና ማረጋገጫ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa mirkaneessa ulfaa (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ምርግጋጽ ጥንሲ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Pregnancy confirmation date (Ethiopian calendar)'
+            END,
+           'Date of onset (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የመጀመሪያ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa jalqabaa (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት መጀመርታ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Date of onset (Ethiopian calendar)'
+            END,
+           'Date of resolution (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የመፍትሄ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa furmaataa (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ፍታሕ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Date of resolution (Ethiopian calendar)'
+            END,
+           'Date of retagging (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የመለያ መቀየሪያ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa mallattoo jijjiiruu (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ምቕያር መለለዪ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Date of retagging (Ethiopian calendar)'
+            END,
+           'Vaccination date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የክትባት ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa talaallii (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ክታበት (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Vaccination date (Ethiopian calendar)'
+            END,
+           'Next due date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'ቀጣይ የሚደርስበት ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa itti aanu (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ዝግብእ ቀጻሊ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Next due date (Ethiopian calendar)'
+            END,
+           'Event date (Ethiopian calendar)', CASE localized.language_code
+                WHEN 'am' THEN 'የክስተት ቀን (በኢትዮጵያ ዘመን አቆጣጠር)'
+                WHEN 'om' THEN 'Guyyaa taatee (Lakkoofsa bara Itoophiyaa)'
+                WHEN 'ti' THEN 'ዕለት ፍጻመ (ብኣቆጻጽራ ኢትዮጵያ)'
+                ELSE 'Event date (Ethiopian calendar)'
+            END,
            'Total animals', localized.total_animals,
            'Active', localized.active,
            'Inactive', localized.inactive,
            'Archived', localized.archived
        )
 FROM english CROSS JOIN localized
-ON CONFLICT (language_code) DO UPDATE SET domain_translation =
-    COALESCE(existing.domain_translation::jsonb, '{}'::jsonb) || jsonb_build_object(
+ON CONFLICT (language_code) DO UPDATE SET
+    core_translation = COALESCE(existing.core_translation::jsonb, '{}'::jsonb) || jsonb_build_object(
+        'common', COALESCE(existing.core_translation::jsonb -> 'common', '{}'::jsonb) ||
+            ((EXCLUDED.core_translation::jsonb -> 'common') - ARRAY(
+                SELECT jsonb_object_keys(COALESCE(existing.core_translation::jsonb -> 'common', '{}'::jsonb))
+            ))
+    ),
+    domain_translation = COALESCE(existing.domain_translation::jsonb, '{}'::jsonb) || jsonb_build_object(
         'ls_farmer_record_header', EXCLUDED.domain_translation ->> 'ls_farmer_record_header',
         'ls_record_header', EXCLUDED.domain_translation ->> 'ls_record_header',
         'livestock_farmer_livestock_records_tab', EXCLUDED.domain_translation ->> 'livestock_farmer_livestock_records_tab',
@@ -1930,6 +2041,18 @@ ON CONFLICT (language_code) DO UPDATE SET domain_translation =
         'Record number', EXCLUDED.domain_translation ->> 'Record number',
         'Record status', EXCLUDED.domain_translation ->> 'Record status',
         'Registration date', EXCLUDED.domain_translation ->> 'Registration date',
+        'validation_date_full', EXCLUDED.domain_translation ->> 'validation_date_full',
+        'Date of birth (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Date of birth (Ethiopian calendar)',
+        'Registration date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Registration date (Ethiopian calendar)',
+        'Breeding date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Breeding date (Ethiopian calendar)',
+        'Expected calving date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Expected calving date (Ethiopian calendar)',
+        'Pregnancy confirmation date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Pregnancy confirmation date (Ethiopian calendar)',
+        'Date of onset (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Date of onset (Ethiopian calendar)',
+        'Date of resolution (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Date of resolution (Ethiopian calendar)',
+        'Date of retagging (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Date of retagging (Ethiopian calendar)',
+        'Vaccination date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Vaccination date (Ethiopian calendar)',
+        'Next due date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Next due date (Ethiopian calendar)',
+        'Event date (Ethiopian calendar)', EXCLUDED.domain_translation ->> 'Event date (Ethiopian calendar)',
         'Total animals', EXCLUDED.domain_translation ->> 'Total animals',
         'Active', EXCLUDED.domain_translation ->> 'Active',
         'Inactive', EXCLUDED.domain_translation ->> 'Inactive',

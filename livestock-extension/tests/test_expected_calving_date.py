@@ -59,5 +59,8 @@ def test_the_dialog_previews_the_date():
     assert found
     for column in found:
         assert column["widget"] == "oan-next-due-date"
-        assert column["widget-date-offset"] == {"daysKey": "gestation_days", "baseField": "breeding_date",
-                                                "optionsField": "species", "listCode": "LIVESTOCK_SPECIES"}
+        offset = column["widget-date-offset"]
+        assert (offset["baseField"], offset["optionsField"], offset["changeable"]) == ("breeding_date", "species", True)
+        # The same periods as the ODK form.
+        assert offset["days"] == {"CATTLE": 283, "GOATS": 150, "SHEEP": 150, "CAMELS": 390, "HORSE": 340, "DONKEY": 340,
+                                  "MULE": 340, "EQUINES": 340, "POULTRY": 21}

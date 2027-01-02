@@ -1,13 +1,9 @@
-"""Domain service logs name a record by its internal id: no ear tag, identifier, payload or other record content.
-
-Audit, reminder and outbreak-alert modules are outside this check.
-"""
+"""Domain service logs name a record by its internal id: no ear tag, identifier, payload or other record content."""
 
 import ast
 from pathlib import Path
 
 SERVICES = Path(__file__).resolve().parents[1] / "src/openg2p_registry_livestock_extension"
-OUTSIDE = ("audit_", "reminder", "outbreak")
 LEVELS = {"debug", "info", "warning", "error", "exception", "critical"}
 # Variables and attributes that carry a record, or something that identifies an animal or a person.
 CONTENT = {
@@ -42,8 +38,6 @@ def test_no_log_call_writes_record_content():
     found = []
     for path in sorted(SERVICES.rglob("*.py")):
         relative = path.relative_to(SERVICES).as_posix()
-        if any(part in path.name for part in OUTSIDE):
-            continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in LEVELS
                     and isinstance(node.func.value, ast.Name) and node.func.value.id in ("_logger", "logger")):

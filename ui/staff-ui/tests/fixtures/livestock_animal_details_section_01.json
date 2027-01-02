@@ -1,0 +1,410 @@
+{
+  "section": {
+    "panels": [
+      {
+        "panels": [
+          {
+            "widgets": [
+              {
+                "widget": "dialog-table",
+                "widget-id": "ls_animal_details_table",
+                "widget-type": "dialog-table",
+                "widget-label": "Livestock details",
+                "widget-readonly": false,
+                "widget-required": true,
+                "widget-data-path": "041a9f79-2142-548a-a15b-a4c76fc9f6f7.records",
+                "widget-data-columns": [
+                  {
+                    "widget": "select",
+                    "column-key": "species",
+                    "widget-type": "input",
+                    "widget-label": "Species",
+                    "widget-readonly": false,
+                    "widget-required": true,
+                    "widget-data-path": "species",
+                    "widget-data-source": {
+                      "type": "api",
+                      "method": "POST",
+                      "params": {
+                        "page_size": 500,
+                        "attribute_id": "LIVESTOCK_SPECIES"
+                      },
+                      "service": "attributes",
+                      "endpoint": "values",
+                      "labelKey": "value_display",
+                      "valueKey": "value_id"
+                    },
+                    "widget-hide-values": [
+                      "EQUINES",
+                      "OTHER"
+                    ],
+                    "widget-copy-attributes": {
+                      "column": "species_rules",
+                      "attributes": [
+                        "requires_ear_tag",
+                        "is_flock_species"
+                      ]
+                    }
+                  },
+                  {
+                    "widget": "select",
+                    "column-key": "breed",
+                    "widget-type": "input",
+                    "widget-label": "Breed",
+                    "widget-readonly": false,
+                    "widget-required": true,
+                    "widget-data-path": "breed",
+                    "widget-filter-by": {
+                      "field": "species",
+                      "fallback": "unattributed",
+                      "attribute": "species"
+                    },
+                    "widget-data-source": {
+                      "type": "api",
+                      "method": "POST",
+                      "params": {
+                        "page_size": 500,
+                        "attribute_id": "LIVESTOCK_BREED"
+                      },
+                      "service": "attributes",
+                      "endpoint": "values",
+                      "labelKey": "value_display",
+                      "valueKey": "value_id"
+                    }
+                  },
+                  {
+                    "widget": "text",
+                    "column-key": "ear_tag_id",
+                    "widget-type": "input",
+                    "widget-label": "Ear tag",
+                    "widget-readonly": false,
+                    "widget-required": false,
+                    "widget-data-placeholder": "e.g. ET0000000123",
+                    "widget-data-path": "ear_tag_id",
+                    "widget-data-options": {
+                      "actions": [
+                        {
+                          "action": "hide",
+                          "condition": {
+                            "field": "species_rules",
+                            "value": "requires_ear_tag=false",
+                            "operator": "contains"
+                          }
+                        },
+                        {
+                          "action": "require",
+                          "condition": {
+                            "field": "species_rules",
+                            "value": "requires_ear_tag=true",
+                            "operator": "contains"
+                          }
+                        }
+                      ]
+                    },
+                    "widget-data-validation": {
+                      "pattern": "^ET\\d{10}$",
+                      "patternMessage": "Enter ET followed by 10 digits, for example ET0000000013."
+                    }
+                  },
+                  {
+                    "widget": "text",
+                    "column-key": "secondary_identifier",
+                    "widget-type": "input",
+                    "widget-label": "Secondary identifier",
+                    "widget-readonly": false,
+                    "widget-required": false,
+                    "widget-data-path": "secondary_identifier",
+                    "widget-data-options": {
+                      "actions": [
+                        {
+                          "action": "show",
+                          "condition": {
+                            "field": "species_rules",
+                            "value": "requires_ear_tag=false",
+                            "operator": "contains"
+                          }
+                        },
+                        {
+                          "action": "require",
+                          "condition": {
+                            "field": "species_rules",
+                            "value": "requires_ear_tag=false",
+                            "operator": "contains"
+                          }
+                        }
+                      ]
+                    },
+                    "widget-data-placeholder": "Flock, batch or hive ID, for example FLOCK-2026-01"
+                  },
+                  {
+                    "widget": "number",
+                    "column-key": "quantity",
+                    "widget-type": "input",
+                    "widget-label": "Number of animals (head count)",
+                    "widget-readonly": false,
+                    "widget-required": false,
+                    "widget-data-path": "quantity",
+                    "widget-data-format": {
+                      "textAlign": "right",
+                      "thousandSeparator": ","
+                    },
+                    "widget-data-options": {
+                      "actions": [
+                        {
+                          "action": "show",
+                          "condition": {
+                            "field": "species_rules",
+                            "value": "is_flock_species=true",
+                            "operator": "contains"
+                          }
+                        },
+                        {
+                          "action": "require",
+                          "condition": {
+                            "field": "species_rules",
+                            "value": "is_flock_species=true",
+                            "operator": "contains"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "widget": "number",
+                    "column-key": "weight",
+                    "widget-type": "input",
+                    "widget-label": "Weight (kg)",
+                    "widget-readonly": false,
+                    "widget-data-path": "weight",
+                    "widget-data-format": {
+                      "textAlign": "right",
+                      "numericType": "decimal",
+                      "decimalPlaces": 3,
+                      "thousandSeparator": ","
+                    }
+                  },
+                  {
+                    "widget": "date",
+                    "column-key": "date_of_birth",
+                    "widget-type": "input",
+                    "widget-label": "Date of birth",
+                    "widget-readonly": false,
+                    "widget-required": false,
+                    "widget-data-path": "date_of_birth",
+                    "widget-data-format": {
+                      "calendar": "gregory",
+                      "dateFormat": "DD/MM/YYYY",
+                      "inputMethod": "picker",
+                      "dateConstraint": "past-only"
+                    },
+                    "widget-data-options": {
+                      "actions": [
+                        {
+                          "action": "require",
+                          "condition": {
+                            "field": "species_rules",
+                            "value": "is_flock_species=false",
+                            "operator": "contains"
+                          }
+                        }
+                      ],
+                      "minDate": "1900-01-01",
+                      "minDateMessage": "validation_date_of_birth_min",
+                      "maxDate": "today",
+                      "maxDateMessage": "validation_date_not_future"
+                    },
+                    "widget-data-placeholder": "DD/MM/YYYY"
+                  },
+                  {
+                    "widget": "oan-ethiopian-twin",
+                    "widget-type": "input",
+                    "widget-label": "Date of birth (Ethiopian calendar)",
+                    "widget-readonly": true,
+                    "widget-required": false,
+                    "widget-gregorian-field": "date_of_birth",
+                    "widget-twin-save": false,
+                    "column-key": "date_of_birth_ec",
+                    "column-visible-in-table": false
+                  },
+                  {
+                    "widget": "oan-age",
+                    "column-key": "age",
+                    "widget-type": "input",
+                    "widget-label": "Age",
+                    "widget-readonly": true,
+                    "widget-data-path": "age",
+                    "widget-age-from-date": {
+                      "baseField": "date_of_birth"
+                    }
+                  },
+                  {
+                    "widget": "select",
+                    "column-key": "gender",
+                    "widget-type": "input",
+                    "widget-label": "Sex",
+                    "widget-readonly": false,
+                    "widget-required": true,
+                    "widget-data-path": "gender",
+                    "widget-options-by": {
+                      "list": "LIVESTOCK_SPECIES",
+                      "field": "species",
+                      "values": {
+                        "true": [
+                          "SEX_MALE",
+                          "SEX_FEMALE"
+                        ],
+                        "false": [
+                          "SEX_MALE",
+                          "SEX_FEMALE",
+                          "SEX_MIXED"
+                        ]
+                      },
+                      "default": [
+                        "SEX_MALE",
+                        "SEX_FEMALE"
+                      ],
+                      "attribute": "requires_ear_tag"
+                    },
+                    "widget-data-source": {
+                      "type": "api",
+                      "method": "POST",
+                      "params": {
+                        "page_size": 500,
+                        "attribute_id": "LIVESTOCK_SEX"
+                      },
+                      "service": "attributes",
+                      "endpoint": "values",
+                      "labelKey": "value_display",
+                      "valueKey": "value_code"
+                    }
+                  },
+                  {
+                    "widget": "select",
+                    "column-key": "health_status",
+                    "widget-type": "input",
+                    "widget-label": "Health status",
+                    "widget-readonly": false,
+                    "widget-required": true,
+                    "widget-data-path": "health_status",
+                    "widget-data-source": {
+                      "type": "api",
+                      "method": "POST",
+                      "params": {
+                        "page_size": 500,
+                        "attribute_id": "LIVESTOCK_HEALTH_STATUS"
+                      },
+                      "service": "attributes",
+                      "endpoint": "values",
+                      "labelKey": "value_display",
+                      "valueKey": "value_code"
+                    },
+                    "widget-badge-colors": {
+                      "SICK": "yellow",
+                      "HEALTHY": "green",
+                      "DECEASED": "red",
+                      "QUARANTINED": "orange"
+                    }
+                  },
+                  {
+                    "widget": "select",
+                    "column-key": "vaccination_status",
+                    "widget-type": "input",
+                    "widget-label": "Vaccination status",
+                    "widget-readonly": true,
+                    "widget-required": false,
+                    "widget-data-path": "vaccination_status",
+                    "widget-data-source": {
+                      "type": "api",
+                      "method": "POST",
+                      "params": {
+                        "page_size": 500,
+                        "attribute_id": "LIVESTOCK_VACCINATION_STATUS"
+                      },
+                      "service": "attributes",
+                      "endpoint": "values",
+                      "labelKey": "value_display",
+                      "valueKey": "value_code"
+                    },
+                    "widget-data-default": "NONE"
+                  },
+                  {
+                    "widget": "oan-suggested-date",
+                    "column-key": "registration_date",
+                    "widget-type": "input",
+                    "widget-label": "Registration date",
+                    "widget-readonly": false,
+                    "widget-required": true,
+                    "widget-data-path": "registration_date",
+                    "widget-data-format": {
+                      "calendar": "gregory",
+                      "dateFormat": "DD/MM/YYYY",
+                      "inputMethod": "picker",
+                      "dateConstraint": "past-only"
+                    },
+                    "widget-data-default": "today",
+                    "widget-data-options": {
+                      "minDate": "1900-01-01",
+                      "minDateField": "date_of_birth",
+                      "minDateMessage": "validation_registration_date_after_birth",
+                      "maxDate": "today",
+                      "maxDateMessage": "validation_date_not_future"
+                    },
+                    "widget-data-placeholder": "DD/MM/YYYY"
+                  },
+                  {
+                    "widget": "oan-ethiopian-twin",
+                    "widget-type": "input",
+                    "widget-label": "Registration date (Ethiopian calendar)",
+                    "widget-readonly": true,
+                    "widget-required": false,
+                    "widget-gregorian-field": "registration_date",
+                    "widget-twin-save": false,
+                    "column-key": "registration_date_ec",
+                    "column-visible-in-table": false
+                  },
+                  {
+                    "widget": "text",
+                    "column-key": "species_rules",
+                    "widget-type": "input",
+                    "widget-label": "Species rules",
+                    "widget-readonly": true,
+                    "widget-required": false,
+                    "widget-data-options": {
+                      "actions": [
+                        {
+                          "action": "hide",
+                          "condition": {
+                            "field": "species_rules",
+                            "value": "__shown_never__",
+                            "operator": "notEquals"
+                          }
+                        }
+                      ]
+                    },
+                    "column-visible-in-table": false
+                  }
+                ],
+                "widget-data-operations": {
+                  "add": true,
+                  "edit": true,
+                  "remove": true
+                },
+                "widget-data-dialog-title-add": "Add livestock details",
+                "widget-data-dialog-title-edit": "Edit livestock details"
+              }
+            ],
+            "panel-id": "vertical_panel_ls_animal_details_1",
+            "panel-orientation": "vertical"
+          }
+        ],
+        "panel-id": "horizontal_panel_ls_animal_details",
+        "panel-orientation": "horizontal"
+      }
+    ],
+    "section-id": "livestock_animal_details_section_01",
+    "section-title": "Livestock details",
+    "section-editable": true
+  },
+  "sectionId": "livestock_animal_details_section_01",
+  "sectionRegisterId": "041a9f79-2142-548a-a15b-a4c76fc9f6f7"
+}

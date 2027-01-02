@@ -59,6 +59,9 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/staff-api
       tag: bf78e69a5fd6@sha256:189809772e28eafdeea66070dddfbe92d7ea840b2633dbc068a6f4fb85ae5ed2
     envVars:
+      # Seconds. The ingress keeps idle connections for 1 hour, the screens for a few seconds; this has to be longer.
+      # gunicorn's default is 2 seconds, and a request sent just when it closes the connection fails.
+      GUNICORN_CMD_ARGS: '--keep-alive 3660'
       REGISTRY_STAFF_PORTAL_API_VALIDATE_ATTRIBUTE_VALUES: 'true'
       REGISTRY_STAFF_PORTAL_API_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:5}'
       REGISTRY_CORE_DOCUMENT_UPLOAD_ALLOWED_EXTENSIONS: png,jpg,jpeg,webp,pdf,csv,xlsx,xls
@@ -100,11 +103,6 @@ registry:
       # column is unique, so two submissions in the same second can collide.
       REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:4}'
     envVarsFrom:
-      # Deploy provisions this Secret in the registry namespace.
-      APPROVER_RESOLVER_SECRET:
-        secretKeyRef:
-          name: livestock-approver-resolver
-          key: secret
       AUTH_CLIENT_SECRET:
         secretKeyRef:
           name: '{{ tpl .Values.global.authClientSecret $ }}'
@@ -140,6 +138,9 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/livestock-registry/partner-api
       tag: bf78e69a5fd6@sha256:99c37673cb62b52476a408531ffb73fa92d8d06d5ba0e61ea8790d116297f785
     envVars:
+      # Seconds. The ingress keeps idle connections for 1 hour, the screens for a few seconds; this has to be longer.
+      # gunicorn's default is 2 seconds, and a request sent just when it closes the connection fails.
+      GUNICORN_CMD_ARGS: '--keep-alive 3660'
       REGISTRY_PARTNER_API_VALIDATE_ATTRIBUTE_VALUES: 'true'
       REGISTRY_PARTNER_API_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:5}'
       ODK_HOOKS_ENABLED: 'true'
@@ -211,7 +212,7 @@ registry:
     # Gate the producer on the same Redis broker that Celery uses.
     initContainers: |
       - name: wait-for-redis
-        image: docker.io/library/redis:7.4-alpine
+        image: docker.io/library/redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         securityContext:
           runAsUser: 65534
           runAsNonRoot: true
@@ -285,6 +286,8 @@ registry:
       tag: bf78e69a5fd6@sha256:07905855fdbc7dd452e92a36d7076eaddc86c17cc7b339332bf6fe2b2ddf4166
     iamPublicUrl: https://staff-iam.development.oanstaging.com
     envVars:
+      # Milliseconds. Longer than the 1 hour the ingress keeps idle connections, so it never reuses a closed one.
+      KEEP_ALIVE_TIMEOUT: '3660000'
       COOKIE_DOMAIN: .development.oanstaging.com
       IAM_URL: https://staff-iam.development.oanstaging.com
       KEYCLOAK_LOGOUT_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/logout
@@ -499,9 +502,21 @@ sampleApproverPassword:
   enabled: false
   realm: staff
   users: []
-  image: python:3.11.14-slim
+  image: python:3.11.14-slim@sha256:c8271b1f627d0068857dce5b53e14a9558603b527e46f1f901722f935b786a39
   imagePullSecrets: []
   waitSeconds: 600
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
 
 # Pull secret for the ECR images, created before install/upgrade by a hook Job
 # and refreshed by a CronJob from the node's IAM role (ECR tokens last 12 h).
@@ -515,5 +530,18 @@ ecrPullSecret:
   registry: ""             # required when enabled: <account>.dkr.ecr.<region>.amazonaws.com
   serviceAccounts: []      # ServiceAccounts to patch with the secret, e.g. [default]
   schedule: "0 */6 * * *"
-  awsCliImage: amazon/aws-cli:2.36.43
-  kubectlImage: alpine/k8s:1.31.1
+  awsCliImage: amazon/aws-cli:2.36.43@sha256:d948ee299a7ffcaec0d6052a00b9f4c513c61cacfaedfe68b098c85808394441
+  kubectlImage: alpine/k8s:1.31.1@sha256:dfe8c7a06c41d0b6e8757da99531f8f302e9a2687fa0155af4c4087df585c9c8
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL

@@ -20,6 +20,7 @@ Submit (Livestock)                  Livestock pipeline                          
   receiver subscribes to its topic here: subscribing would add every farmer the Farmer Registry approves or changes.
 * **New farmer: an intake (form submission).** The ADD fills the two Farmer sections (identity, location) from
   `templates/livestock_farmer_search_response_intake.j2`.
+  The identity section also carries the Farmer Registry's estimated age when the answer includes it; a birth date without age clears an old age.
 * **Farmer already here: a change request** for the identity section, one request per notice (seed `96b`).
 * **A repeated notice is stored once** (`pipeline_change_request.py`), by its event ID. The notice Submit sends
   has one event ID per farmer and five minutes.
@@ -38,8 +39,10 @@ Submit (Livestock)                  Livestock pipeline                          
   Farmer has been added: the decision call is stopped before the workflow engine records it, and each attempt sends
   the notice again (`awe_proxy.py`). Rejecting never waits. With the setting unset, such a record can be submitted
   but not approved. A Fayda Alias Number that is not the Farmer's own is refused at Submit, or at approval when the Farmer
-  arrives later. A Farmer ID the Farmer Registry has no approved farmer for never arrives (the ingestion row says
-  why), so the approver rejects it.
+  arrives later. When the Farmer Registry has no approved farmer with that Farmer ID, the approver is told so and no
+  further notice is sent: the approver rejects the intake, or approves it once the farmer is approved there.
+  An empty Fayda Alias Number is filled at Submit and at approval from the Farmer here, so that a search by it finds
+  the record.
 * **Intake auto-approve (accepted tradeoff).** The pipeline-only Farmer intake form is bound to a policy that
   approves without a task. What guards it is that no human can use that form, and that the details come from the
   Farmer Registry's signed, consented answer or from a notice signed by a registered partner.

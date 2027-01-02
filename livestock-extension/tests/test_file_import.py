@@ -35,7 +35,7 @@ ANIMAL = {'ear_tag_id', 'secondary_identifier', 'species', 'breed', 'quantity', 
 ANIMAL_REQUIRED = {'species', 'breed', 'gender', 'health_status', 'vaccination_status', 'registration_date'}
 CHILD_SECTIONS = {'ls_health_event_details', 'ls_vaccination_details',
                   'ls_vital_event_details', 'ls_breeding_details', 'ls_vaccine_schedule_details',
-                  'ls_retagging_details', 'ls_import_batch_details', 'ls_audit_log_details'}
+                  'ls_retagging_details', 'ls_import_batch_details'}
 IDENTITY_ROW = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000 1234 5678 9012'}
 ANIMAL_ROW = {'ear_tag_id': 'ET0000000013', 'species': 'CATTLE', 'breed': 'BREED_LOCAL', 'date_of_birth': '2020-01-01',
               'gender': 'FEMALE', 'health_status': 'HEALTHY', 'vaccination_status': 'UP_TO_DATE',
@@ -275,30 +275,37 @@ def test_gen1_location_codes_are_kept_as_given():
     assert location['kebele_id'] == location['geo_lowest_level_value_id'] == '03113151299_pula_new'
 
 
+DATE = 'must be a date as YYYY-MM-DD, for example 2026-10-29'
+
+
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
 @pytest.mark.parametrize('change,message', [
-    ({'fayda_id': '12345'}, 'column fayda_id'),
-    ({'species': ''}, 'column species is required'),
-    ({'breed': ''}, 'column breed is required'),
-    ({'gender': ''}, 'column gender is required'),
-    ({'gender': 'OTHER'}, 'column gender must be one of SEX_MALE, SEX_FEMALE, SEX_MIXED'),
-    ({'gender': 'SEX_MALE_NEUTER'}, 'column gender must be one of SEX_MALE, SEX_FEMALE, SEX_MIXED'),
-    ({'health_status': 'well'}, 'column health_status must be one of'),
-    ({'vaccination_status': ''}, 'column vaccination_status is required'),
-    ({'registration_date': ''}, 'column registration_date is required'),
-    ({'registration_date': '29/10/2026'}, 'column registration_date must be a date'),
-    ({'date_of_birth': 'last year'}, 'column date_of_birth must be a date'),
-    ({'weight': 'heavy'}, 'column weight must be a number'),
-    ({'quantity': 'many'}, 'column quantity must be a number'),
-    ({'latitude': 'north', 'longitude': '38'}, 'column latitude must be a number'),
-    ({'latitude': '91', 'longitude': '38'}, 'column latitude must be between'),
-    ({'latitude': '9', 'longitude': '181'}, 'column longitude must be between'),
-    ({'latitude': '9'}, 'columns latitude and longitude must be given together'),
-    ({'kebele': 'ET04040404'}, 'column kebele needs the level above it'),
-    ({'region': 'ET04', 'woreda': 'ET040404'}, 'column woreda needs the level above it'),
+    ({'fayda_id': '12345'}, 'Fayda ID must be a 16-digit FAN or a 12-digit FIN, or empty'),
+    ({'species': ''}, 'Species is required'),
+    ({'breed': ''}, 'Breed is required'),
+    ({'gender': ''}, 'Gender is required'),
+    ({'gender': 'OTHER'}, 'Gender: choose one of SEX_MALE, SEX_FEMALE, SEX_MIXED'),
+    ({'gender': 'SEX_MALE_NEUTER'}, 'Gender: choose one of SEX_MALE, SEX_FEMALE, SEX_MIXED'),
+    ({'health_status': ''}, 'Health status is required'),
+    ({'health_status': 'well'}, 'Health status: choose one of HEALTHY, SICK, QUARANTINED, DECEASED'),
+    ({'vaccination_status': ''}, 'Vaccination status is required'),
+    ({'registration_date': ''}, 'Registration date is required'),
+    ({'registration_date': '29/10/2026'}, f'Registration date {DATE}'),
+    ({'date_of_birth': 'last year'}, f'Date of birth {DATE}'),
+    ({'weight': 'heavy'}, 'Weight must be a number, not "heavy"'),
+    ({'quantity': 'many'}, 'Quantity must be a number, not "many"'),
+    ({'latitude': 'north', 'longitude': '38'}, 'Latitude must be a number, not "north"'),
+    ({'latitude': '91', 'longitude': '38'}, 'Latitude must be between -90 and 90'),
+    ({'latitude': '9', 'longitude': '181'}, 'Longitude must be between -180 and 180'),
+    ({'latitude': '9'}, 'Latitude and longitude must be given together'),
+    ({'zone': 'ET0404'}, 'Zone needs the region as well'),
+    ({'region': 'ET04', 'woreda': 'ET040404'}, 'Woreda needs the zone as well'),
+    ({'kebele': 'ET04040404'}, 'Kebele needs the woreda as well'),
 ])
-def test_a_value_the_register_cannot_take_fails_the_row_naming_the_column(change, message):
-    with pytest.raises(UndefinedError, match=message):
-        render({**BASE, **change})
+def test_a_value_the_register_cannot_take_fails_the_row_with_a_plain_sentence(change, message, undefined):
+    with pytest.raises(UndefinedError) as refused:
+        render({**BASE, **change}, undefined=undefined)
+    assert str(refused.value) == message
 
 
 FARMER_ID_MESSAGE = 'Farmer ID must be FR- plus 10 digits'
@@ -356,4 +363,4 @@ def test_import_batch_register_is_not_seeded():
     seeded = ''.join(p.read_text(encoding='utf-8') for p in META.rglob('*.sql'))
     for retired in (RETIRED_REGISTER, 'livestock_import_batch_details_section_01', 'ls_import_batch_details'):
         assert retired not in seeded, retired
-    assert 'livestock_import_batch_tab' in {r['tab_label'] for r in rows('g2p_register_ui_tabs')}
+    assert 'livestock_import_batch_tab' not in {r['tab_label'] for r in rows('g2p_register_ui_tabs')}

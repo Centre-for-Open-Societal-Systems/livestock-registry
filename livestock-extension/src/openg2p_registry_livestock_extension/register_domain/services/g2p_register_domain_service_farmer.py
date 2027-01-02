@@ -5,7 +5,6 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 
 from .local_date import local_today
 from .admin_area_sync import sync_admin_area
-from .audit_snapshot import AuditSnapshotMixin
 
 from .identifier_rules import title_case_label as _label
 from .domain_validation_utils import (
@@ -31,7 +30,7 @@ _FAYDA_FAN_ID_PATTERN = re.compile(r"^[0-9]{16}$")
 FARMER_REGISTER_ID = "f9c6a359-9563-5a43-b0fe-6c7e452037a3"
 
 
-class G2PRegisterDomainServiceFarmer(AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields

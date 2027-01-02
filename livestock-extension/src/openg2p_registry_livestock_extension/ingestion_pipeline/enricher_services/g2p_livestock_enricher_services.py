@@ -75,12 +75,12 @@ def sign(value: bytes, detached=True) -> str:
     return f"{protected}..{signature}" if detached else signed
 
 
-def build_request(farmer_id=None, fin=None) -> dict:
+def build_request(farmer_id=None, fan=None) -> dict:
     """The signed DCI search for the one approved farmer, active or inactive, with this Farmer ID, or (sample
-    loader) this FIN."""
+    loader) this FAN."""
     now = datetime.now(timezone.utc)
     timestamp = now.isoformat()
-    subject = {"type": "farmer_id", "value": farmer_id} if farmer_id else {"type": "fayda_fin", "value": fin}
+    subject = {"type": "farmer_id", "value": farmer_id} if farmer_id else {"type": "fayda_fan_id", "value": fan}
     consent = {
         "@context": "https://openg2p.org/contexts/consent_object.jsonld",
         "@type": "ConsentObject", "jti": uuid4().hex, "aud": _required("CONSENT_AUDIENCE"),
@@ -165,8 +165,8 @@ def verify_answer(body, request) -> list:
         raise FarmerSearchError(refused + f"it is incomplete ({type(error).__name__})") from None
 
 
-def search_farmer(farmer_id=None, fin=None) -> dict:
-    """The farmer_reference block of the one approved farmer with this Farmer ID, or this FIN."""
+def search_farmer(farmer_id=None, fan=None) -> dict:
+    """The farmer_reference block of the one approved farmer with this Farmer ID, or this FAN."""
     if farmer_id is not None and not re.fullmatch(r"FR-[0-9]{10}", str(farmer_id)):
         raise FarmerSearchError("Farmer ID: enter FR- followed by exactly 10 digits, preserving leading zeroes")
     url = _required("DCI_URL")
@@ -174,9 +174,9 @@ def search_farmer(farmer_id=None, fin=None) -> dict:
     if (parsed.username or parsed.password or parsed.query or parsed.fragment or not parsed.hostname
             or parsed.scheme not in ("https", "http")):
         raise FarmerSearchError("REGISTRY_FARMER_REFERENCE_DCI_URL is not a service URL")
-    subject = "this Farmer ID" if farmer_id else "this FIN"  # the platform logs these errors
+    subject = "this Farmer ID" if farmer_id else "this FAN"  # the platform logs these errors
     try:
-        request = build_request(farmer_id, fin)
+        request = build_request(farmer_id, fan)
         # Redirects may leak the signed identity and consent to another endpoint.
         with httpx.Client(timeout=TIMEOUT_SECONDS, follow_redirects=False) as client:
             with client.stream("POST", url, json=request) as response:
@@ -198,7 +198,7 @@ def search_farmer(farmer_id=None, fin=None) -> dict:
         raise FarmerSearchError(f"No approved farmer with {subject} is in the Farmer Registry", absent=True)
     try:
         profile = records[0]["farmer_reference"]
-        matches = profile["farmer_id"] == farmer_id if farmer_id else profile["fin"] == fin
+        matches = profile["farmer_id"] == farmer_id if farmer_id else profile["fan"] == fan
         approved = datetime.fromisoformat(profile["approved_at"].replace("Z", "+00:00"))
         current = approved <= datetime.now(timezone.utc) + timedelta(seconds=CLOCK_SKEW_SECONDS)
         if not matches or not re.fullmatch(r"FR-[0-9]{10}", profile["farmer_id"]):

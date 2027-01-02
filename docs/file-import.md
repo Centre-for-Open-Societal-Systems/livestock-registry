@@ -16,7 +16,7 @@ The Livestock registry takes intakes from a CSV or Excel file through the staff 
 - Dropdown columns take the Master Data **code**, never the label.
 - A blank cell means "not given". Required columns are checked when the intake is saved and submitted.
 - Numbers use a decimal point and no thousands separator. Dates are `YYYY-MM-DD` (a time after the date is dropped, as Excel writes it).
-- A row with a value the register cannot take (for example a letter in a number column) fails on its own, with the column named in the error; the other rows of the file continue. Check the row errors of the upload when the count of imported rows is lower than the count in the file.
+- A row with a value the register cannot take (for example a letter in a number column) fails on its own, with a sentence that names the column, for example `Species is required`; the other rows of the file continue. Check the row errors of the upload when the count of imported rows is lower than the count in the file.
 - The farmer is named by the Farmer ID and one Fayda Alias Number (FIN or FAN). Nothing else about the farmer is imported; the Farmer registry owns it.
 
 ## Livestock intake (`livestock_intake_import_template.csv`)

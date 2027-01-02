@@ -74,3 +74,27 @@ def test_vaccination_keeps_its_own_check_and_retagging_checks_its_date():
     assert "Vaccination date cannot be before the animal's date of birth" in vaccination
     retagging = (SOURCES / "g2p_register_domain_service_retagging.py").read_text(encoding="utf-8")
     assert 'check_dates_not_before_birth(record, ("retag_date",), parse_date(animal.date_of_birth))' in retagging
+
+
+breeding = importlib.import_module(SERVICES + "g2p_register_domain_service_breeding").G2PRegisterDomainServiceBreeding
+BREEDING_DATES = ("pregnancy_confirmation_date", "expected_calving_date")
+
+
+@pytest.mark.parametrize("field, label", [("pregnancy_confirmation_date", "Pregnancy confirmation date"),
+                                          ("expected_calving_date", "Expected calving date")])
+def test_a_pregnancy_is_not_confirmed_and_a_calf_not_expected_before_the_breeding(field, label):
+    with pytest.raises(G2PRegistryException, match=f"{label} must not be before breeding date"):
+        breeding._validate_date_order(None, {"breeding_date": "2026-05-10", field: "2026-05-09"},
+                                      "breeding_date", *BREEDING_DATES)
+
+
+@pytest.mark.parametrize("value", ["2026-05-10", "2026-06-20", None, ""])
+def test_the_breeding_day_a_later_day_or_a_blank_date_passes(value):
+    record = {"breeding_date": "2026-05-10", "pregnancy_confirmation_date": value, "expected_calving_date": value}
+    breeding._validate_date_order(None, record, "breeding_date", *BREEDING_DATES)
+    breeding._validate_date_order(None, {"pregnancy_confirmation_date": "2020-01-01"}, "breeding_date", *BREEDING_DATES)
+
+
+def test_breeding_checks_both_dates_against_the_breeding_date():
+    source = (SOURCES / "g2p_register_domain_service_breeding.py").read_text(encoding="utf-8")
+    assert '_validate_date_order(record, "breeding_date", "pregnancy_confirmation_date", "expected_calving_date")' in source

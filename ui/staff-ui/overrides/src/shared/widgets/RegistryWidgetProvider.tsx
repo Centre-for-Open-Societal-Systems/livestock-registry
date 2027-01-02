@@ -1,16 +1,17 @@
 'use client';
 
-import { useMemo, useRef, type ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ComponentProps } from 'react';
 import { WidgetProvider, createWidgetStore } from '@openg2p/registry-widgets';
 import { useTranslations } from 'next-intl';
 import { useRuntimeConfig } from '@/context/RuntimeConfigContext';
 import { dataSourceRequestHandler } from '@/shared/services';
-import { brandingToWidgetTheme } from './brandingToWidgetTheme';
+import { brandingToWidgetTheme } from '@/shared/widgets/brandingToWidgetTheme';
 // OAN: registers the OAN widgets once, after the package's defaults, wherever
 // registry widgets render.
 import '@/oan/widgets/register';
 // OAN: validation messages show their translated text, not their key.
-import { nextIntlLookup, translatingStore } from '@/oan/validationMessages';
+import { nextIntlLookup, translateValidationAction, translatingStore } from '@/oan/validationMessages';
+import { installDateEntry } from '@/oan/widgets/dateEntry';
 
 type RegistryWidgetProviderProps = ComponentProps<typeof WidgetProvider>;
 
@@ -37,6 +38,14 @@ export function RegistryWidgetProvider({
     () => translatingStore(store ?? createWidgetStore(), (key) => lookup.current(key)),
     [store],
   );
+  const rootRef = useRef<HTMLDivElement>(null);
+  const translateDateAction = useCallback((action: unknown) =>
+    translateValidationAction(action, (key) => lookup.current(key)), []);
+  const dateMessage = lookup.current('validation_date_full') ?? 'Enter the full date';
+  installDateEntry(widgetStore, { message: dateMessage, translateAction: translateDateAction });
+  useEffect(() => {
+    if (rootRef.current) installDateEntry(widgetStore, { message: dateMessage, translateAction: translateDateAction }, rootRef.current);
+  }, [widgetStore, dateMessage, translateDateAction]);
 
   return (
     <WidgetProvider
@@ -45,6 +54,8 @@ export function RegistryWidgetProvider({
       t={t ?? translations}
       theme={theme ?? brandingTheme}
       dataSourceRequestHandler={handler ?? dataSourceRequestHandler}
-    />
+    >
+      <div ref={rootRef} style={{ display: 'contents' }}>{props.children}</div>
+    </WidgetProvider>
   );
 }

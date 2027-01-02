@@ -4,6 +4,7 @@ import asyncio
 import importlib
 import os
 from datetime import UTC, date, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -121,6 +122,12 @@ def test_the_installed_validator_rewords_what_core_refuses(monkeypatch):
     assert caught.value.message == "Species: choose a species from the list (Cattle, Goats, Sheep)."
     run(validator.validate_records([{"species": "GOATS"}], field_map=field_map))
     assert messages.install_attribute_messages() is validator
+
+
+def test_the_service_start_installs_the_worded_messages():
+    app = Path(messages.__file__).parents[2] / "app.py"
+    start = app.read_text(encoding="utf-8").split("def initialize", 1)[1].split("def migrate_database", 1)[0]
+    assert "\n        install_attribute_messages()\n" in start
 
 
 # C. required-field message -----------------------------------------------------
@@ -282,6 +289,5 @@ def test_business_dates_read_the_registry_date_not_the_server_date():
     with patch.object(local_date, "datetime") as clock:
         clock.now.return_value = late
         expected = date(2026, 10, 30)
-        for module in ("reminder_alert_utils", "vaccination_status_service", "outbreak_alert_service"):
-            assert hasattr(importlib.import_module(SERVICES + module), "local_today")
-        assert importlib.import_module(SERVICES + "reminder_alert_utils").today() == expected
+        status = importlib.import_module(SERVICES + "vaccination_status_service")
+        assert status.local_today() == expected

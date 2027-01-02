@@ -103,6 +103,9 @@ def widget_fields(node):
             register_id, field = path.split(".", 1)
             if field == "records" and "widget-data-columns" in node:
                 for column in node["widget-data-columns"]:
+                    # An Ethiopian date that is only shown beside its Gregorian date is never saved, so it has no column.
+                    if column.get("widget") == "oan-ethiopian-twin" and column.get("widget-twin-save") is False:
+                        continue
                     yield register_id, column.get("widget-data-path") or column["column-key"]
                 return
             yield register_id, field
@@ -129,7 +132,7 @@ def test_model_source_yields_every_register():
     registers, tables = models()
     assert set(registers) == {mnemonic for mnemonic, _ in definitions().values()} == {
         "Farmer", "Livestock", "Animal", "HealthEvent", "Vaccination", "VitalEvent", "Breeding", "VaccineSchedule",
-        "AuditLog", "Retagging"}
+        "Retagging"}
     assert {"g2p_register_livestocks", "g2p_register_animals", "g2p_register_breedings"} <= set(tables)
     assert {"region", "kebele_id", "latitude", "search_text"} <= columns("Livestock")
     assert {"ear_tag_id", "ai_technician_name", "link_internal_record_id"} <= columns("Breeding")
@@ -145,6 +148,21 @@ def test_widget_data_paths_are_columns():
                      if (mnemonic, field) not in VIRTUAL_FIELDS
                      and (mnemonic not in models()[0] or field not in columns(mnemonic)))
     assert not missing, missing
+
+
+def test_dates_up_to_today_refuse_the_future_in_a_row_window_too():
+    """The row window drops a field's options, so maxDate alone lets a future date through there."""
+    def dates(node):
+        if isinstance(node, dict):
+            if node.get("widget") in {"date", "oan-suggested-date"} and (node.get("widget-data-options") or {}).get("maxDate") == "today":
+                yield node
+            node = list(node.values())
+        for item in node if isinstance(node, list) else []:
+            yield from dates(item)
+
+    found = [date for _, schema in ui_schemas() for date in dates(schema)]
+    assert len(found) >= 13
+    assert {date["widget-data-format"].get("dateConstraint") for date in found} == {"past-only"}
 
 
 def test_register_schema_field_names_are_columns():
@@ -172,11 +190,13 @@ def test_reporting_views_read_model_columns():
 
 
 
-def test_active_response_templates_are_seeded():
+def test_every_message_type_has_a_seeded_response_template():
+    """Without one the Partner API of platform 1.2.2 stores the message and then answers 500: it cannot write the
+    date in its reply. File imports come in through the staff portal, which writes its own reply."""
     documents = {row["document_id"]: row for row in seed_rows.rows("g2p_registry_documents")}
     for model in seed_rows.rows("data_models"):
         document_id = model["response_template_document_id"]
-        if not model["is_active"] or document_id is None:
+        if not model["is_active"] or model["data_model_mnemonic"].startswith("FILE_IMPORT_TO_"):
             continue
         assert document_id in documents, f'{model["data_model_mnemonic"]} references missing document {document_id}'
         document = documents[document_id]

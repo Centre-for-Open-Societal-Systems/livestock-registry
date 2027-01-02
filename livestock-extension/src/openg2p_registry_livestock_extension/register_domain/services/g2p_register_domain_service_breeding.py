@@ -6,7 +6,6 @@ from sqlalchemy import and_
 
 from .local_date import local_today
 from .plain_text import name_part
-from .audit_snapshot import AuditSnapshotMixin
 from .animal_sex import SEX_FEMALE, sex_code, sex_label
 
 from .domain_validation_utils import (
@@ -44,7 +43,7 @@ _REQUIRED_FIELDS = {
 _CYCLE_WINDOW_DAYS = 21
 
 
-class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, AuditSnapshotMixin, G2PRegisterDomainService):
+class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict]):
         from .field_rules import validate_record_fields
@@ -67,7 +66,7 @@ class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, AuditSnapshotMixin, G2
             self._validate_not_in_future(record, "breeding_date")
             self._validate_not_in_future(record, "pregnancy_confirmation_date")
             await self._populate_expected_calving_date(record)
-            self._validate_date_order(record, "breeding_date", "expected_calving_date", "pregnancy_confirmation_date")
+            self._validate_date_order(record, "breeding_date", "pregnancy_confirmation_date", "expected_calving_date")
         # Run only once every record above has passed — mirrors
         # G2PRegisterDomainServiceVitalEvent's own duplicate checks, which
         # run the same way after its per-record loop.
@@ -119,8 +118,8 @@ class G2PRegisterDomainServiceBreeding(EarTagExistsMixin, AuditSnapshotMixin, G2
 
     def _validate_date_order(self, record: dict, earlier: str, *later: str) -> None:
         start = parse_date(record.get(earlier))
-        for field in later:
-            if start and (end := parse_date(record.get(field))) and end < start:
+        for field in later if start else ():
+            if (parse_date(record.get(field)) or start) < start:
                 validation_error(f"{field_label(field)} must not be before {field_label(earlier).lower()}.")
 
     def _breeding_models(self):

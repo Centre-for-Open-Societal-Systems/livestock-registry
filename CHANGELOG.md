@@ -6,14 +6,36 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Changed
+
+- A Farmer Registry birth date without estimated age clears the old estimated age.
+- The farmer's estimated age from the Farmer Registry appears read-only in the identity section.
+- Staff date pickers use Gregorian dates and show a read-only Ethiopian date beside them; the Ethiopian value is not saved.
+- The approver is told when the Farmer Registry has no approved farmer with the Farmer ID, and an empty FAN is filled from the farmer at Submit and approval.
+
 ### Fixed
 
+- The staff and partner APIs keep idle connections longer than the ingress and the screens do. Before, they closed them after 2 seconds, and a request sent at that moment failed.
+- The Breeding window suggests the expected calving date from the breeding date and the species, with the periods of the ODK form. A date changed or cleared by hand stays.
+- A cleared Registration, Vaccination or Event date stays empty instead of turning into today, and a stored row without such a date no longer gets today when it is opened. Today is suggested once, in a new row.
+- A date outside its limits holds Save and shows its message, also in the window of a table row. Nine dates that end today,
+  such as breeding, vaccination and event date, now refuse a future date there too.
+- A date left unfinished brings back the date from before it was entered, never a mixture of both.
+- The date rules know the date box of widget package 1.2.0 (three boxes for day, month and year) as well.
+- An out-of-range date no longer triggers repeated identical validation updates.
+- The ARTI logo in the staff portal header shows 32 px tall and no longer overflows the header: openg2p-data is
+  pinned to `228300d` (its PR #120; was `7c216d4`).
 - A partner (DCI) search for a livestock holding linked to a farmer failed with `SYS-ERR-001`: the response
   template now reads the parent farmer, which the platform attaches as one object, not a list.
+- The Animals page left a failed read of its filter lists or holding numbers unhandled (an "Uncaught (in promise)"
+  error in the browser console when offline); the reads are now caught and tried again on the next page load.
 
 ### Removed
 
+- The Audit Log tab, register and retention task. Existing audit rows stay in the database.
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
+- Reminder emails (vaccination due, approval waiting, expected birth) and outbreak alerts. Overdue vaccinations are
+  still flagged every hour.
 
 ### Added
 
@@ -29,7 +51,7 @@ the git log and the pull requests.
 
 - A health or vital event can name several diseases: Disease type is a list of LIVESTOCK_DISEASE codes (a jsonb column, a
   multi-select on the form, a list in the ODK transform). Migration `0018_disease_type_list.sql` converts the existing text
-  columns; the outbreak alert counts a case once for each disease named.
+  columns.
 - `ci/validate.sh` runs every test in `test/` (#264).
 - Guard tests for contracts between files that nothing checks at runtime (#265):
   - base model columns match the platform pin; widget data paths, register schemas and the reporting views name real

@@ -5,7 +5,7 @@ The sample farmers are the Farmer Registry's sample people (the ETH-OAN pack in
 openg2p-data, seeded into the Farmer Registry from the same data). This loader
 never creates a Farmer and never invents a Farmer ID: the Farmer Registry
 generates every Farmer ID. The loader asks the Farmer Registry for a sample
-person's Farmer ID by the person's FIN, with the same signed, consent-carrying
+person's Farmer ID by the person's FAN, with the same signed, consent-carrying
 search the application's Farmer enricher uses (farmer_search.py,
 configured by REGISTRY_FARMER_REFERENCE_*), and enters the person's records with
 that ID. The registry's database is not read for this; every write goes through
@@ -304,9 +304,9 @@ def farmer_lookup():
     from farmer_search import FarmerSearchError, search_farmer
 
     class Lookup:
-        def lookup_sync(self, fin: str) -> str:
+        def lookup_sync(self, fan: str) -> str:
             try:
-                profile = search_farmer(fin=fin)
+                profile = search_farmer(fan=fan)
                 if profile.get("record_status") == "INACTIVE":
                     raise LookupError("The farmer is inactive in the Farmer Registry")
                 return profile["farmer_id"]
@@ -523,12 +523,12 @@ class Registry:
 
     def farmer_reference(self, fayda_id: str, birth_date: str | None = None, gender: str | None = None,
                          individual_id: str | None = None) -> dict:
-        """The person's Farmer ID, asked of the Farmer Registry by the person's FIN.
+        """The person's Farmer ID, asked of the Farmer Registry by the person's FAN.
 
         The Farmer Registry generates every Farmer ID and holds the sample people seeded from the same
         openg2p-data pack. The question is the application's own signed, consent-carrying lookup
         (farmer_search.py, the code the Farmer enricher uses), configured by the same
-        REGISTRY_FARMER_REFERENCE_* settings; the response signature is verified and the FIN must match.
+        REGISTRY_FARMER_REFERENCE_* settings; the response signature is verified and the FAN must match.
         A person the Farmer Registry does not have yet, or has not approved, is ReferencePending (the
         person waits for the next run); any other failure is an error for this person only."""
         try:
@@ -537,13 +537,13 @@ class Registry:
             raise ReferencePending(f"the Farmer Registry has no approved farmer for Fayda number {fayda_id} yet: {error}") from None
         return {"farmer_id": found}
 
-    def stage_intakes(self, form_id: str, fin: str, root: str) -> list[tuple[str, str, str, str]]:
+    def stage_intakes(self, form_id: str, fan: str, root: str) -> list[tuple[str, str, str, str]]:
         """This person's intakes on the form, and the loader's own one by its root record id:
         (submission, draft, approval, root record)."""
         return [(str(sid), draft, approval, str(rid)) for sid, draft, approval, rid in self.rows(
             "SELECT s.submission_id, s.draft_status, s.approval_status, l.internal_record_id"
             " FROM g2p_intake_form_submissions s JOIN g2p_intake_form_livestocks l ON l.submission_id = s.submission_id"
-            " WHERE s.form_id = %s AND (l.internal_record_id = %s OR l.fayda_fin = %s)", (form_id, root, fin))]
+            " WHERE s.form_id = %s AND (l.internal_record_id = %s OR l.fayda_fan_id = %s)", (form_id, root, fan))]
 
     def approval_status(self, submission_id: str) -> str | None:
         found = self.rows("SELECT approval_status FROM g2p_intake_form_submissions WHERE submission_id = %s",

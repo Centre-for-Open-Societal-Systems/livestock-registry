@@ -6,7 +6,6 @@ INSERT INTO "public"."g2p_register_ui_tab_sections" ("tab_section_id","register_
 ('9c220135-0705-50e5-9acd-d0941de979ee','997676d3-7008-59f9-b23e-613ad79bbb08','livestock_animal_tab','livestock_retagging_details_section_01',20),
 ('690af941-c5bf-5687-a08b-c59f5e69a81e','997676d3-7008-59f9-b23e-613ad79bbb08','livestock_health_event_tab','livestock_health_event_details_section_01',10),
 ('7a4aa1c3-511b-54e4-a81e-562fc7ba0454','997676d3-7008-59f9-b23e-613ad79bbb08','livestock_health_event_tab','livestock_vaccination_details_section_01',20),
-('0083d17f-86f0-5b7b-a14b-b98c8d58035f','997676d3-7008-59f9-b23e-613ad79bbb08','livestock_import_batch_tab','livestock_audit_log_details_section_01',20),
 ('bb65522f-0459-56a1-9852-0546b3922cdc','997676d3-7008-59f9-b23e-613ad79bbb08','livestock_livestock_tab','livestock_record_header',5),
 ('b925c124-853b-5f2f-aca0-ade3e7c37803','997676d3-7008-59f9-b23e-613ad79bbb08','livestock_livestock_tab','livestock_livestock_record_section_01',10),
 ('eee8d83e-72bb-59b5-a1ec-aa3e711a92fe','997676d3-7008-59f9-b23e-613ad79bbb08','livestock_livestock_tab','livestock_survey_personnel_section_02',20),

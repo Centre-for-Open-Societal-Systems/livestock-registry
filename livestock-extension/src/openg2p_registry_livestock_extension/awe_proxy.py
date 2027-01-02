@@ -6,7 +6,6 @@ details (ingestion_pipeline/enricher_services) and adds the Farmer. The intake i
 (docs/farmer-from-registry-search.md).
 """
 import asyncio
-import contextlib
 import logging
 import time
 from importlib import import_module
@@ -38,12 +37,13 @@ from .required_intake import RequiredFieldsMixin
 
 _logger = logging.getLogger("oan-awe-task-scope")
 
-CHANGE_REQUEST_ARTIFACT = "registry.change_request"
 LINKED_REGISTERS = {"Livestock"}
 _ROW_SENTENCE = ("This intake must have exactly one Livestock record with a Farmer ID. "
                  "Nothing was submitted; check the intake and try again")
 _INACTIVE_SENTENCE = ("This farmer is inactive in the Farmer Registry. "
                       "New livestock records and events cannot be added for an inactive farmer")
+_ABSENT_SENTENCE = ("No approved farmer with this Farmer ID is in the Farmer Registry. Check the Farmer ID. "
+                    "Reject this intake, or approve it once the farmer is approved there")
 
 
 def domain_models():
@@ -83,16 +83,18 @@ async def farmer_gate(session, farmer_id: str, fan: str | None = None, fin: str 
     """The sentence that stops approval, or None when the Farmer is here, active, and its Fayda Alias Number is
     not another's.
 
-    A Farmer not here is asked for, when the Farmer Registry connection is configured."""
+    A Farmer not here is asked for, when the Farmer Registry connection is configured and it has the Farmer."""
     local = await local_farmer(session, farmer_id)
     if local is None:
         if not setting("DCI_URL"):
             return (f"The farmer {farmer_id} is not in this registry and fetching farmers from the Farmer Registry "
                     "is not switched on")
-        # A search that fails or finds nobody refuses nothing: approval still waits.
-        with contextlib.suppress(FarmerSearchError):
+        try:
             if (await asyncio.to_thread(search_farmer, farmer_id))["record_status"] == "INACTIVE":
                 return _INACTIVE_SENTENCE
+        except FarmerSearchError as error:  # without an answer nothing is refused: approval still waits
+            if error.absent:
+                return _ABSENT_SENTENCE
         await send_farmer_notice(farmer_id)
         return f"The farmer {farmer_id} is being added from the Farmer Registry. Approve again in five minutes"
     if local[2] == "INACTIVE":
@@ -145,7 +147,16 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
         held = await self.approval_hold(submission_id, session)
         if held:
             raise _refusal(held)
+        for row in await self._linked_rows(submission_id, session) or ():
+            await self._fill_farmer_fan(row, session)
         return await super().approve_submission_with_session(submission_id, session, approved_by)
+
+    @staticmethod
+    async def _fill_farmer_fan(row, session):
+        """A record entered without the FAN takes it from the Farmer here, so a search by FAN finds the record."""
+        local = await local_farmer(session, row.farmer_id)
+        if local and local[0] and not row.fayda_fan_id:
+            row.fayda_fan_id = local[0]
 
     async def finalize_submission_with_session(self, submission_id, session, finalized_by=None,
                                                 bearer_token=None, requester_sub=None):
@@ -163,11 +174,14 @@ class FarmerLinkIntakeService(FaydaIdMixin, RequiredFieldsMixin, IntakeUpsertHoo
                                if farmer_id else
                                "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 digits)")
             row.farmer_id = farmer_id  # the link
-            await session.flush()
             # A Farmer not here yet is asked for now and the intake is submitted; approval waits (approval_hold).
             held = await farmer_gate(session, farmer_id, row.fayda_fan_id, row.fayda_fin)
             if held and (held == _INACTIVE_SENTENCE or await local_farmer(session, farmer_id) is not None):
                 raise _refusal(held)
+            if held == _ABSENT_SENTENCE:
+                await send_farmer_notice(farmer_id)
+            await self._fill_farmer_fan(row, session)
+            await session.flush()
         if not bearer_token:
             # Ingestion workers have no human bearer; the registry's own service client submits the normal
             # intake policy (service_bearer.py).
@@ -218,13 +232,6 @@ class ScopedAweProxyControllerService(ScopedAweTasksMixin, G2PAweProxyController
     async def submit_task_decision(self, payload, *, bearer_token):
         if payload.action == "approve" and payload.artifact_type == "registry.intake_form":
             await self._refuse_intake_without_farmer(payload.artifact_id)
-        # The approver's role for the audit log (audit_roles.py). Recorded before the
-        # decision is sent: AWE may call the decision webhook, which writes the audit
-        # lines, before it answers this request.
-        if payload.action == "approve" and payload.artifact_type == CHANGE_REQUEST_ARTIFACT:
-            from . import audit_roles
-
-            await audit_roles.record_decision_roles(payload.artifact_id, bearer_token)
         return await super().submit_task_decision(payload, bearer_token=bearer_token)
 
     def _awe_helper(self):

@@ -26,7 +26,7 @@ RUN npm install
 # overrides/src/oan/sampleFiles.ts), served from /import-templates/. Copied after
 # npm install has materialized .app/, before the build copies .app/public.
 COPY import-templates/livestock_intake_import_template.csv ./.app/public/import-templates/
-RUN npm run build \
+RUN bash ./scripts/build-with-font-retry.sh npm run build \
  && mkdir -p /out \
  && cp -a .app/.next/standalone/. /out/ \
  && cp -a .app/public /out/public \

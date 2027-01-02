@@ -2,13 +2,17 @@
 NONE with no vaccination on file, OVERDUE once the most recent vaccination's
 next due date has passed, UP_TO_DATE otherwise."""
 import importlib
+import os
 import re
+import sys
 import unittest
 from datetime import date, datetime
 from pathlib import Path
+from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
-from sqlalchemy import Date, DateTime, String
+from sqlalchemy import Date, DateTime, String, create_engine, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from seed_rows import sections, widgets
@@ -37,6 +41,54 @@ def test_the_staff_form_shows_the_status_read_only_and_defaults_to_none():
     assert column["widget-readonly"] is True
     assert column["widget-data-default"] == "NONE"
     assert column["widget-required"] is False
+
+def test_the_overdue_sweep_is_the_timer_left_and_runs_hourly(monkeypatch):
+    monkeypatch.setitem(sys.modules, "openg2p_registry_extensions", importlib.import_module(PACKAGE))
+    tasks = importlib.import_module(PACKAGE + ".tasks")
+    assert tasks.DOMAIN_SCHEDULE["vaccination_overdue_sweep"] == 3600.0
+    assert not [name for name in tasks.DOMAIN_SCHEDULE if "reminder" in name or "outbreak" in name]
+    with patch.object(tasks, "flag_overdue_vaccinations") as sweep:
+        tasks.vaccination_overdue_sweep()
+    sweep.assert_called_once()
+
+
+URL = os.environ.get("FARMER_TEST_DATABASE_URL", "")
+
+
+@pytest.mark.skipif(not URL.startswith("postgresql"), reason="Requires disposable PostgreSQL")
+def test_the_overdue_sweep_flags_only_animals_past_their_latest_due_date():
+    url, schema = URL.replace("+asyncpg", "+psycopg2"), "overdue_test_" + uuid4().hex
+    control = create_engine(url)
+    with control.begin() as conn:
+        conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+    db = create_engine(url, connect_args={"options": f"-csearch_path={schema}"})
+    try:
+        with db.begin() as conn:
+            conn.execute(text(
+                "CREATE TABLE g2p_register_animals (ear_tag_id VARCHAR, secondary_identifier VARCHAR, "
+                "link_internal_record_id VARCHAR, record_status VARCHAR, health_status VARCHAR, "
+                "vaccination_status VARCHAR, search_text TEXT)"))
+            conn.execute(text(
+                "CREATE TABLE g2p_register_vaccinations (ear_tag_id VARCHAR, link_internal_record_id VARCHAR, "
+                "next_due_date DATE, vaccination_date DATE, record_status VARCHAR, search_text TEXT)"))
+            conn.execute(text(
+                "INSERT INTO g2p_register_animals VALUES "
+                "('late', NULL, 'h', 'ACTIVE', 'HEALTHY', 'UP_TO_DATE'), "
+                "('redone', NULL, 'h', 'ACTIVE', 'HEALTHY', 'UP_TO_DATE'), "
+                "('dead', NULL, 'h', 'ACTIVE', 'DECEASED', 'UP_TO_DATE')"))
+            conn.execute(text(
+                "INSERT INTO g2p_register_vaccinations VALUES "
+                "('late', 'h', '2026-12-01', '2026-06-01', 'ACTIVE'), "
+                "('redone', 'h', '2026-12-01', '2026-06-01', 'ACTIVE'), "
+                "('redone', 'h', '2027-06-01', '2026-12-02', 'ACTIVE'), "
+                "('dead', 'h', '2026-12-01', '2026-06-01', 'ACTIVE')"))
+        assert service.flag_overdue_vaccinations(db, as_of=TODAY) == ["late"]
+        assert service.flag_overdue_vaccinations(db, as_of=TODAY) == []
+    finally:
+        db.dispose()
+        with control.begin() as conn:
+            conn.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
+        control.dispose()
 
 
 class Base(DeclarativeBase):
