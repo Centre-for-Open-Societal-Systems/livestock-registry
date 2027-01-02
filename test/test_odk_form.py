@@ -81,13 +81,13 @@ def test_a_pregnancy_is_not_confirmed_before_the_breeding():
 def test_the_same_event_is_not_entered_twice_for_one_animal():
     rules = {
         "date_onset": "count(../../health_events[event_type = current()/../event_type and disease_type = "
-                      "current()/../disease_type and date_onset = current()]) = 1",
-        "date_resolution": "count(../../health_events[event_type = 'recovery' and date_resolution = current()]) = 1",
-        "vaccination_date": "count(../../vaccinations[vaccine = current()/../vaccine and vaccination_date = current()]) = 1",
+                      "current()/../disease_type and date_onset = current()/.]) = 1",
+        "date_resolution": "count(../../health_events[event_type = 'recovery' and date_resolution = current()/.]) = 1",
+        "vaccination_date": "count(../../vaccinations[vaccine = current()/../vaccine and vaccination_date = current()/.]) = 1",
         "breeding_date": "count(../../breeding_events[breeding_event_type = current()/../breeding_event_type "
-                         "and breeding_date = current()]) = 1",
+                         "and breeding_date = current()/.]) = 1",
         "vital_date_onset": "count(../../../vital_events[vital_event_type = 'disease' and disease_details/disease_type "
-                            "= current()/../disease_type and disease_details/vital_date_onset = current()]) = 1",
+                            "= current()/../disease_type and disease_details/vital_date_onset = current()/.]) = 1",
     }
     for name, rule in rules.items():
         assert rule in question(name)["constraint"], name
@@ -96,3 +96,27 @@ def test_the_same_event_is_not_entered_twice_for_one_animal():
 def test_two_different_diseases_on_the_same_day_are_allowed():
     """The duplicate rule compares the disease too, as the registry's check does."""
     assert "disease_type = current()/../disease_type" in question("date_onset")["constraint"]
+
+
+def test_current_is_only_used_as_the_start_of_a_path():
+    """JavaRosa (ODK Collect) evaluates current() only as the start of a path; a bare current() stops the form
+    with XPathUnhandledException when the question is answered. ODK Validate does not catch it."""
+    for row in sheet("survey"):
+        for column in ("constraint", "relevant", "calculation", "choice_filter"):
+            text = row.get(column) or ""
+            assert not re.search(r"current\(\)(?!/)", text), (row.get("name"), column)
+
+
+def test_a_deceased_animal_takes_no_events_and_was_born_before_today():
+    dob = next(row for row in sheet("survey") if row.get("name") == "date_of_birth" and "${health_status}" in row.get("constraint", ""))
+    assert "(${health_status} != 'deceased' or . < today())" in dob["constraint"]
+    for name in ("event_type", "vaccine", "breeding_event_type"):
+        rule = next(row for row in sheet("survey") if row.get("name") == name)
+        assert "../../health_status != 'deceased'" in rule["constraint"], name
+        assert "deceased" in rule["constraint_message"] or "alive" in rule["constraint_message"], name
+
+
+def test_one_mortality_can_be_entered():
+    """At answer time the count does not include the answer itself, so "= 1" refused every mortality."""
+    rule = next(row for row in sheet("survey") if row.get("name") == "vital_event_type")
+    assert rule["constraint"].endswith("count(../../vital_events[vital_event_type = 'mortality']) <= 1")

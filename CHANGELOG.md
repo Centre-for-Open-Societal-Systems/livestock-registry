@@ -91,6 +91,9 @@ the git log and the pull requests.
   breeding date, and the same health event (for a disease, the same disease), recovery date, vaccination, disease or
   breeding entered twice for one animal, so the field officer sees the problem instead of the submission failing in
   ingestion.
+- ODK form v16 also refuses a health event, vaccination or breeding for an animal recorded as deceased, and a
+  deceased animal born today, as the registry does. Selecting Mortality in ODK Collect was always refused ("Only one
+  death (mortality) event..."), because the rule counted the answer before it was saved; it now accepts one.
 
 ### Known issues
 
